@@ -7,7 +7,7 @@ const held=new Set(),flightKeys=new Set(['KeyW','KeyA','KeyS','KeyD',...(desktop
 let jumpHeight=0,jumpSpeed=0,crouch=0;
 let flightEye=null,restoreFollow=false;
 let player=false,carry=null,handAt=null,cursor=null,seeking=false;
-const handRadius=180;
+
 // Palm contacts live in camera coordinates. They outlast the grip, but
 // never turn the hand into an immovable world-space pose lock.
 const palmPins=new Map();
@@ -159,35 +159,51 @@ function canLead(){
  return player&&!sim.ball&&!sim.statue&&(!carry||carry.attached&&!carry.lowering)&&!drag&&!pointer&&
   !orbit&&!fingerDrag&&!jawDrag&&$('holdMenu').hidden
 }
-function nearHands(){
- if(!seeking||pointer||fingerDrag||drag?.pair||(!drag&&!canLead()))return;
- const view=camera(),[x,y]=cursor||[stage.clientWidth/2,stage.clientHeight/2];
- const candidates=sim.limits.filter(l=>!l.isLeg);
- let changed=false;
- for(const arm of candidates){
-  if(drag?.arms.includes(arm)||sim.pose.fixed.has(arm.c)||sim.pose.fixed.has(arm.d))continue;
-  const p=mid(arm.c.p,arm.d.p),[u,v,z]=view.project(p);
-  if(z<.03||len(sub(p,view.eye))>2.6||Math.hypot(u-x,v-y)>handRadius)continue;
-  if(!drag){
-   const other=candidates.find(t=>t!==arm);
-   const sign=dot(sub(arm.a.p,other.a.p),view.rightV)<0?-1:1;
-   drag={a:arm.d,depth:window.pad?.handDepth??.33,spacing:window.pad?.spacing??.26,arms:[arm],other,sign,since:now,aim:[x,y]};
-   mouthHover=null
-  }else{
-   drag.arms.push(arm);drag.pair={a:arm.d,since:now};
-   drag.overHand=false
+// Project the hand bones directly. An intervening mesh must not steal
+// the click, and two overlapping hands still yield only one selection.
+function handUnderCursor(view,x,y){
+ let best=null;
+ for(const arm of sim.limits){
+  if(arm.isLeg||drag?.arms?.includes(arm)||sim.pose.fixed.has(arm.c)||sim.pose.fixed.has(arm.d))continue;
+  function segment(a,b,ra,rb){
+   const A=view.project(a),B=view.project(b);
+   if(Math.min(A[2],B[2])<.03)return;
+   const dx=B[0]-A[0],dy=B[1]-A[1];
+   const t=clamp(((x-A[0])*dx+(y-A[1])*dy)/(dx*dx+dy*dy||1),0,1);
+   const radius=Math.max(5,ra*A[3]*(1-t)+rb*B[3]*t);
+   const score=Math.hypot(x-A[0]-dx*t,y-A[1]-dy*t)/radius;
+   const depth=A[2]*(1-t)+B[2]*t;
+   if(score<=1&&(!best||score<best.score||score===best.score&&depth<best.depth))
+    best={arm,score,depth}
   }
-  changed=true
+  segment(arm.c.p,arm.d.p,arm.c.radius,arm.d.radius);
+  for(const f of sim.hands?.digits||[])if(f.hand===arm.d){
+   for(const part of f.parts)segment(part.p,part.q,.022,.017)
+  }
  }
- if(changed){
-  drag.eye=view.eye;updateGrip();
-  if(!running)mode(true);else updateState()
+ return best?.arm
+}
+function nearHands(){
+ if(!seeking||pointer||fingerDrag||drag?.pair||(!drag&&!canLead()))return false;
+ const view=camera(),[x,y]=cursor||[stage.clientWidth/2,stage.clientHeight/2];
+ const arm=handUnderCursor(view,x,y);
+ if(!arm)return false;
+ if(!drag){
+  const other=sim.limits.find(t=>!t.isLeg&&t!==arm);
+  const sign=dot(sub(arm.a.p,other.a.p),view.rightV)<0?-1:1;
+  drag={a:arm.d,depth:window.pad?.handDepth??.33,spacing:window.pad?.spacing??.26,arms:[arm],other,sign,since:now,aim:[x,y]};
+  mouthHover=null
+ }else{
+  drag.arms.push(arm);drag.pair={a:arm.d,since:now};drag.overHand=false
  }
+ drag.eye=view.eye;updateGrip();
+ if(!running)mode(true);else updateState();
+ return true
 }
 function leadHands(){
  handAt=null;
  if(!canLead())return;
- seeking=true;dirty=true;nearHands();updateState()
+ seeking=true;dirty=true;updateState()
 }
 $('playerToggle').onclick=togglePlayer;
 $('cradle').onclick=()=>lift('cradle');
@@ -346,10 +362,46 @@ function msg(text='',timeout=0){
  clearTimeout(msg.timer);$('msg').hidden=!text;$('msg').textContent=text;
  if(timeout)msg.timer=setTimeout(()=>msg(),timeout)
 }
+const motionUI=typeof mountMotionPanel==='function'?mountMotionPanel():()=>{};
+const driveToggle=$('activeRag'),drivePower=$('musclePower'),riseToggle=$('autoRise');
+function driveUI(){
+ if(!driveToggle)return;
+ const d=sim?.drive;
+ driveToggle.disabled=!d||sim.statue;
+ const shortcut=$('do-activeRag');
+ if(shortcut){
+  if(shortcut.disabled!==driveToggle.disabled)shortcut.disabled=driveToggle.disabled;
+  const pressed=String(!!d?.enabled);
+  if(shortcut.getAttribute('aria-pressed')!==pressed)shortcut.setAttribute('aria-pressed',pressed)
+ }
+ driveToggle.checked=!!d?.enabled;
+ drivePower.disabled=!d?.enabled||sim.statue;
+ if(riseToggle){riseToggle.disabled=drivePower.disabled;riseToggle.checked=!!d?.autoRise}
+ const value=Math.round((d?.strength??1)*100);
+ if(+drivePower.value!==value)drivePower.value=value;
+ const status=!d?'仅限角色':sim.statue?'雕像':!d.enabled?'已关闭':
+  ({reachPlayer:'伸手借力',assisted:'扶着玩家起身',seat:'坐稳',follow:'跟随拉力',step:'迈步稳身',stand:'站立',recover:'回正中',brace:'伸手支撑',fallen:'已倒地',plant:'手掌落地',support:'撑起上身',gather:'收腿',rising:'起身中',air:'腾空',free:'放松'})[d.phase]||'准备';
+ if($('balanceState').textContent!==status)$('balanceState').textContent=status;
+ if($('muscleValue').textContent!==value+'%')$('muscleValue').textContent=value+'%'
+}
+if(driveToggle){
+ if(riseToggle)riseToggle.onchange=()=>{if(sim?.drive)sim.drive.autoRise=riseToggle.checked};
+ driveToggle.onchange=()=>{
+  if(!sim?.drive||sim.statue)return;
+  sim.drive.enabled=driveToggle.checked;
+  sim.drive.gain=0;sim.drive.plan=null;sim.drive.rise=null;sim.drive.clock=0;
+  if(sim.drive.enabled&&!running)mode(true);
+  driveUI()
+ };
+ drivePower.oninput=()=>{
+  if(sim?.drive)sim.drive.strength=Number(drivePower.value)/100;
+  driveUI()
+ };
+}
 function updateState(){
  const count=sim?.pose.locks.size||0;
  const label=running?(drag?.turning?'旋转中':drag?'抓取中':'模拟中'):now?'已暂停':'就绪';
- const action=drag?.arms?(drag.pair?'牵住双手':drag.a.label+'已吸附'):seeking?'等待手进入范围':carry&&!carry.attached?'靠近中':carry?.lowering?'放下中':carry?.lying?(carry.tilt<0?'左侧身':carry.tilt>0?'右侧身':carry.prone?'趴在角色身上':'竖抱平躺'):carry?.style==='cradle'?'公主抱':carry?'竖着抱':'第一人称';
+ const action=drag?.arms?(drag.pair?'牵住双手':drag.a.label+'已吸附'):seeking?'左键点手牵起':carry&&!carry.attached?'靠近中':carry?.lowering?'放下中':carry?.lying?(carry.tilt<0?'左侧身':carry.tilt>0?'右侧身':carry.prone?'趴在角色身上':'竖抱平躺'):carry?.style==='cradle'?'公主抱':carry?'竖着抱':'第一人称';
  $('state').textContent=(player?action+' · ':'')+label+(count?' · 已锁定 '+count:'')
 }
 function lockParts(a,b){
@@ -392,7 +444,7 @@ function mode(on){
  running=on;if(on)sim.wake();dirty=true;debt=0;
  updateState();
  $('dot').style.background=on?'#18b289':'#385df1';
- $('play').textContent=on?'Ⅱ　暂停':now?'▶　继续':'▶　开始模拟'
+ $('play').textContent=on?'Ⅱ　暂停':now?'▶　继续':'▶　Alive'
 }
 function center(){
  if(sim.ball)return sim.top.p.slice();let root=sim.origin(),pt=mid(root,sim.top.p);
@@ -405,6 +457,7 @@ function home(){
 }
 function reset(){
  if(!sim)return;
+ rightTouch.stop();
  window.petHand?.stop();
  palmPins.clear();
  if(flightEye)home();
@@ -415,7 +468,7 @@ function reset(){
 function play(){
  if(!sim)return;
 
- if(!running&&!now&&!sim.ball)sim.push([.21,0,.83]);
+ if(!running&&!now&&!sim.ball&&!sim.drive?.enabled)sim.push([.21,0,.83]);
  mode(!running)
 }
 function push(){
@@ -570,7 +623,7 @@ function meter(){
  }
  if(drag?.arms&&!pointer&&!fingerDrag){
   $('contactArea').textContent=drag.pair?'牵住双手 · 间距 '+Math.round(drag.spacing*100)+' cm':drag.a.label+' · 已吸附';
-  $('depthInfo').textContent=window.pad?'滑动牵手 · 点放手结束':drag.pair?'左键按压或拉动 · 滚轮调间距':'移近另一只手吸附 · 松开 G 放手'
+  $('depthInfo').textContent=window.pad?'滑动牵手 · 点放手结束':drag.pair?'左键按压或拉动 · 滚轮调间距':'左键点另一只手吸附 · 松开 G 放手'
  }
  if(fingerDrag){
   const {digit}=fingerDrag;
@@ -776,10 +829,126 @@ function moveFace(d,x,y){
  else d.corner.set(a,b);
  dirty=true
 }
+// Delay the push until release so a stroke never starts with an impulse.
+function makeRightTouch(){
+ const slider=$('rightPower'),key='pmx-studio-right-power';
+ let strength=1;
+ if(slider){
+  try{
+   const saved=Number(localStorage.getItem(key));
+   if(saved>=20&&saved<=200)slider.value=saved
+  }catch{}
+  const readPower=()=>{
+   strength=clamp(Number(slider.value),20,200)/100;
+   $('rightPowerOut').textContent=slider.value+'%'
+  };
+  readPower();
+  slider.oninput=()=>{readPower();try{localStorage.setItem(key,slider.value)}catch{}}
+ }
+ let p=null;
+ const delay=220;
+ function stop(){
+  if(!p)return;
+  const old=p;p=null;
+  if(old.surface.hook?.stroke){old.surface.end();settling=.85}
+  if(old.relative)old.reset();
+  dirty=true
+ }
+ function trace(x,y){
+  const dir=ray(x,y),scene=window.castScene;
+  const {hit,owner}=scene?scene.trace(cam.eye,dir):{hit:sim.surface.pick(cam.eye,dir)};
+  return {hit,owner,dir}
+ }
+ function start(e,x,y,reset){
+  if(e.button!==2||e.altKey||e.defaultPrevented||!cam||!sim||drag||pointer||jawDrag||
+     fingerDrag||seeking||orbit||!$('holdMenu').hidden||e.target?.closest?.('button')||
+     carry&&(!carry.attached||carry.lowering))return false;
+  cam=camera();
+  const {hit,owner,dir}=trace(x,y);
+  if(!hit||carry&&owner&&owner.r!==sim)return false;
+  if(owner&&!carry)window.castScene.activate(owner);
+  if(sim.statue)return false;
+  stop();handAt=null;mouthHover=null;
+  p={surface:sim.surface,carry,player,hit,dir,x,y,relative:!!reset,reset,
+     depth:hit.d,eye:cam.eye.slice(),last:dir,shear:[0,0,0],swipe:false,began:Date.now(),sample:0,moved:false};
+  e.preventDefault();dirty=true;return true
+ }
+ function move(x,y){
+  if(!p)return;
+  p.x=x;p.y=y;p.moved=true;dirty=true
+ }
+ function valid(){
+  return p&&p.surface===sim?.surface&&carry===p.carry&&player===p.player&&
+   !drag&&!pointer&&!jawDrag&&!fingerDrag&&!seeking&&$('holdMenu').hidden
+ }
+ function tick(){
+  if(!p)return;
+  if(!valid())return stop();
+  const time=Date.now();
+  if(!p.moved&&time-p.sample<32)return;
+  cam=camera();
+  if(p.relative){p.x=stage.clientWidth/2;p.y=stage.clientHeight/2}
+  const dir=ray(p.x,p.y);
+  // Sample on a constant-depth plane to exclude motion of the model itself.
+  const delta=add(sub(cam.eye,p.eye),mul(sub(dir,p.last),p.depth));
+  if(len(delta)>.035)p.swipe=true;
+  if(!p.swipe&&time-p.began<delay)return;
+  p.eye=cam.eye.slice();p.last=dir;
+  const {hit,owner}=trace(p.x,p.y),s=p.surface;
+  const same=hit&&(!owner||owner.r===sim);
+  const connected=same&&p.depth!==null&&Math.abs(hit.d-p.depth)<.18;
+  if(!connected){
+   if(s.hook?.stroke){s.end();settling=.85}
+   p.shear=[0,0,0];p.depth=null
+  }
+  if(same){
+   if(s.hook)s.slide(hit);else s.start(hit);
+   s.hook.stroke=true;s.hook.pressureScale=strength*(len(delta)>.0005 ? .52 : .32);
+   if(connected&&len(delta)>.00001){
+    const result=s.stroke(hit,p.shear,delta,strength);
+    p.shear=result.stored;
+    if(result.pushed&&!running)mode(true)
+   }
+   p.depth=hit.d
+  }
+  p.moved=false;p.sample=time;dirty=true
+ }
+ function finish(e){
+  if(!p||e.button!==2)return;
+  if(valid()&&p.moved)tick();
+  const tap=valid()&&!p.swipe&&Date.now()-p.began<delay;
+  const old=p;stop();
+  if(tap)sim.action?.touch(old.hit.p);
+  if(tap&&old.surface.nudge(old.hit,old.dir,strength)&&!running)mode(true)
+ }
+ window.addEventListener('pointerup',finish,true);
+ window.addEventListener('mouseup',finish,true);
+ window.addEventListener('pointercancel',stop,true);
+ return {start,move,stop,tick,get held(){return !!p},get relative(){return !!p?.relative}}
+}
+const rightTouch=makeRightTouch();
+function nudgeAtReticle(){
+ if(!player||!cam||!sim||carry||drag||orbit||pointer||jawDrag||fingerDrag||seeking||
+    !$('holdMenu').hidden||rightTouch.held)return;
+ cam=camera();
+ const dir=cam.forwardV,scene=window.castScene;
+ const hit=scene?scene.pick(cam.eye,dir):sim.surface.pick(cam.eye,dir);
+ if(!hit||sim.statue||!sim.surface.nudge(hit,dir))return;
+ sim.action?.touch(hit.p);
+ if(!running)mode(true);
+ dirty=true
+}
 stage.onpointerdown=e=>{
+ if(e.button===0)rightTouch.stop();
+ if(e.button===2&&rightTouch.start(e,...xy(e)))return;
+ if(player&&e.button===4){e.preventDefault();if(!window.povMouse)nudgeAtReticle();return}
  if(!cam||e.target.closest('button')||orbit||(drag&&!drag.arms)||pointer||jawDrag||fingerDrag)return;
  if(!$('holdMenu').hidden){closeHolds();return}
  handAt=null;
+ if(seeking&&e.button===0){
+  cursor=xy(e);dirty=true;
+  if(nearHands()||!drag)return
+ }
  if(seeking&&!drag)return;
  if(carry&&!carry.attached)cancelApproach();
  stage.focus({preventScroll:true});
@@ -822,6 +991,7 @@ stage.onpointerdown=e=>{
  stage.style.cursor='grabbing';dirty=true
 };
 stage.onpointermove=e=>{
+ if(rightTouch.held){rightTouch.move(...xy(e));return}
  if(!cam)return;let [x,y]=xy(e);cursor=[x,y];
  if(seeking&&!drag){dirty=true;return}
  if(pointer){
@@ -913,6 +1083,7 @@ function releaseTouch(){
  mouthHover=orbit=null;dirty=true;stage.style.cursor='grab'
 }
 function release(){
+ rightTouch.stop();
  window.petHand?.stop();
  handAt=null;seeking=false;releaseTouch();
  if(drag){
@@ -920,14 +1091,14 @@ function release(){
   drag=null;mode(running)
  }
 }
-stage.onpointerleave=()=>{cursor=null;if(drag?.arms)drag.overHand=false;if(mouthHover){mouthHover=null;dirty=true;stage.style.cursor='grab'}};
+stage.onpointerleave=()=>{if(!rightTouch.relative)rightTouch.stop();cursor=null;if(drag?.arms)drag.overHand=false;if(mouthHover){mouthHover=null;dirty=true;stage.style.cursor='grab'}};
 function finishTouch(commit){
  if(seeking){releaseTouch();return}
  if(commit)attachPalms();
  release()
 }
 stage.onpointercancel=stage.onlostpointercapture=()=>finishTouch(false);
-stage.onpointerup=()=>finishTouch(true);
+stage.onpointerup=e=>{if(e?.button!==4)finishTouch(true)};
 stage.oncontextmenu=e=>e.preventDefault();
 function spaceHands(distance){
  if(!Number.isFinite(distance))return;
@@ -1039,8 +1210,15 @@ function overlay(){
  for(const a of sim.pose.locks.keys())spot(a,6,'#e19721','white');
  if(seeking&&!drag?.pair&&!pointer&&!fingerDrag){
   const [x,y]=cursor||[stage.clientWidth/2,stage.clientHeight/2];
-  ctx.beginPath();ctx.arc(x,y,handRadius,0,Math.PI*2);
-  ctx.lineWidth=1.4;ctx.strokeStyle='#138a8180';ctx.stroke()
+  const target=handUnderCursor(cam,x,y);
+  for(const arm of sim.limits){
+   if(arm.isLeg||drag?.arms?.includes(arm)||sim.pose.fixed.has(arm.c)||sim.pose.fixed.has(arm.d))continue;
+   const [u,v,z]=cam.project(mid(arm.c.p,arm.d.p));
+   if(z<.03)continue;
+   ctx.beginPath();ctx.arc(u,v,arm===target?10:6,0,Math.PI*2);
+   ctx.fillStyle=arm===target?'#00c69bba':'#18335372';ctx.fill();
+   ctx.lineWidth=1.5;ctx.strokeStyle='white';ctx.stroke()
+  }
  }
  if(drag){
   if(!drag.arms){
@@ -1077,11 +1255,13 @@ function draw(){
  if(!window.pmxPlay)$('time').textContent=now.toFixed(2)+' s'
 }
 async function tick(t){
+ rightTouch.tick();
+ driveUI();motionUI();
  let dt=clamp((t-last)/1000,0,.1);last=t;
  fly(dt);window.pad?.dolly(dt);
  window.petHand?.tick(t);
  if(handAt!==null&&t>=handAt)leadHands();
- else if(seeking&&!drag?.pair)nearHands();
+
  if(carry&&!carry.attached)approach(dt);
  const posing=!!fingerDrag||!!sim?.surface.hook?.palm||sim?.hands?.digits.some(f=>f.paused);
  if(sim&&(running||dirty||pointer||posing||sim.surface.active||sim.surface.posing||settling>0)){
@@ -1108,6 +1288,11 @@ async function tick(t){
     const fingers=fingerDrag||(surf.hook?.palm?surf.hook:null);
     if(running){
      const support=stepCarry(1/120);
+     if(sim.action){
+      sim.action.viewer=cam?.eye;
+      if(surf.hook)sim.action.touch(surf.hook.hit.p,!!(surf.hook.s?.head&&!surf.hook.faceControl&&(pointer||surf.hook.stroke)&&!jawDrag&&!drag));
+      if(jawDrag)sim.action.touch(jawDrag.corner?.point?.()||surf.jaw?.point?.())
+     }
      if(jawDrag){driveFace(jawDrag,1/120);driveFace(jawDrag.second,1/120)}
      sim.step(1/120,surf.settings.g,drag,fingers,support,player?(support?.view?.eye||flightEye):null,palmTargets(1/120),sim.environment);
      window.castScene?.others(1/120,surf.settings.g,batch);

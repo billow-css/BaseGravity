@@ -45,6 +45,7 @@ function rigWorkerMain(){
    if(job.dynamics){s.applyDynamics(job.dynamics);s.sync();s.out.set(job.previous)}
    const actor={r,peers:job.peers.map(mesh),samples:job.samples.map(([a,b,t,radius])=>({a:r.P[a],b:r.P[b],t,radius}))};
    const env=platform||objects.length||actor.peers.length?()=>contactPlanes(actor,platform,objects):null;
+   if((platform||objects.length)&&r.drive?.enabled)env.probe=contactPlanes(actor,platform,objects,'probe');
    for(let i=0;i<steps;i++){
     s.advance(1/120,true);
     r.step(1/120,g,null,null,null,null,null,env)
@@ -141,7 +142,7 @@ function createRigPool(){
  }
  function start(actors,active,props,platform,steps,g,dt=steps/120){
   if(disabled)return null;
-  const eligible=actors.filter(({r})=>r!==active&&!r.statue&&!r.pose.fixed.size&&!r.surface.hook);
+  const eligible=actors.filter(({r})=>r!==active&&!r.action?.clip&&!r.statue&&!r.pose.fixed.size&&!r.surface.hook);
   if(!eligible.length)return null;
   const groups=Array.from({length:Math.min(max,eligible.length)},()=>[]);
   try{while(lanes.length<groups.length)create()}catch(e){disable(e);return null}

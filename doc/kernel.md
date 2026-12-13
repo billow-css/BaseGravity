@@ -1,6 +1,6 @@
-# PMX Studio 内核 1.1.0
+# PMX Studio 内核 1.2.0
 
-此包供桌面网页集成。直接使用布娃娃应用时，请下载 [PMX Studio 完整项目](https://github.com/billow-css/pmx-studio/archive/refs/tags/v1.1.0.zip) 并打开 `index.html`。
+此包供桌面网页集成。直接使用布娃娃应用时，请下载 [PMX Studio 完整项目](https://github.com/billow-css/pmx-studio/archive/refs/tags/v1.2.0.zip) 并打开 `index.html`。
 
 ## 文件与加载顺序
 
@@ -13,6 +13,7 @@
 <script src="desktop/physics.js"></script>
 <script src="desktop/solver.js"></script>
 <script src="desktop/parallel.js"></script>
+<script src="hybrid/motion.js"></script>
 ```
 
 - `desktop/solver.wasm` 提供通用求解，包括关节、姿势、软体和场景接触。主线程与 Worker 都需要它。
@@ -38,6 +39,12 @@ console.log(sim.top.p);
 ```
 
 人形模型通过 `rig(model)` 初始化，模型数据格式见完整项目的 `src/pmx.js` 和 `tools/import.js`。初始化会缩放骨骼和顶点，每个角色应使用独立的输入副本。将返回值作为 `sim`，用 `hybridSurface(model,sim,images)` 建立表面。每个物理子步先更新表面接触，再更新骨架。每个显示帧调用 `sync`、`floorContacts` 和 `display`。渲染侧读取 `surface.matrices`、`surface.base` 和 `surface.out`。模型导入器、场景 UI 和渲染器由完整项目提供。
+
+## 主动动作
+
+人形角色默认使用被动物理。设置 `sim.drive.enabled = true` 开启主动控制，设置 `sim.drive.autoRise = true` 允许倒地恢复。传给 `sim.step(dt, gravity, drag, fingers, carry, eye)` 的 `eye` 是 POV 玩家世界坐标。没有玩家时传入 `null`。侧躺微动作使用 `makeCarry(sim, style)` 返回的对象，具体调用见完整项目的 `tests/active.test.cjs`。
+
+可选的 `hybrid/motion.js` 提供 VMD 2 骨骼轨道读取。将文件的 ArrayBuffer 传给 `readVMDBones`，把返回值赋给 `sim.action.clip`，再设置 `sim.action.clip.anchor = sim.origin().slice()`。独立接入时无需调用网页控制面板函数。
 
 ## 校验与维护
 

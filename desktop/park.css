@@ -1,11 +1,11 @@
 /* Desktop controls float above the original WebGL scene. */
-.park{--ink:#182943;--b:#375fdd;--glass:rgba(255,255,255,.89);--shade:0 6px 25px #19335712,0 1px 3px #14355910;color:var(--ink)}
+.park{--ink:#182943;--b:#375fdd;--glass:rgba(250,252,255,.78);--shade:0 6px 25px #19335712,0 1px 3px #14355910;color:var(--ink)}
 .park main{height:100dvh;display:block}
 .park #stage{height:100%;outline:none}
 .park [hidden],.park .omit,.park .actions>button:is(#play,#reset,#push,#playerToggle),.park .foot,.park:not(.details) #meter,.park #time{display:none!important}
 .park header{position:fixed;z-index:5;inset:0 0 auto;pointer-events:none;background:none;border:0;height:auto;padding:22px 26px}
-.park .brand{font:750 21px/1 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.8px;gap:9px;white-space:nowrap}
-.park .brand svg{width:32px;height:32px}
+.park .brand{font:700 18px/1 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.8px;gap:9px;white-space:nowrap}
+.park .brand svg{width:27px;height:27px}
 .park .brand b{font-weight:450}
 .park button{pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:background .14s,color .14s}
 .park button svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.85;fill:none;stroke-linecap:round;stroke-linejoin:round}
@@ -18,15 +18,24 @@
 .park #readout{top:68px;left:30px;border:0;background:none;padding:0;display:flex;align-items:center;gap:8px;font-size:12px;color:#53637c}
 .park #who{white-space:nowrap;text-overflow:ellipsis;max-width:23vw;overflow:hidden;font-weight:600}
 .park #dot{width:6px;height:6px;margin:0;border-radius:1px}
-.park .actions{bottom:46px;z-index:2;background:#18253df2;border:1px solid #ffffff2b;box-shadow:0 9px 23px #0d224328;padding:6px;gap:4px;border-radius:16px}
-.park .actions button{background:none;border:0;color:#eef4ff;min-width:0;font-size:14px;letter-spacing:.3px;padding:0 16px;height:40px;border-radius:10px}
-.park .actions button:hover,.park .actions button[aria-expanded=true],.park .actions button[aria-pressed=true]{background:#ffffff24}
-.park #do-play{background:#476ff1;padding:0 22px}
-.park #do-play:hover{background:#5b81ff}
-.park #do-play svg{fill:white;width:15px}
-.park #do-reset svg{stroke-width:2}
-#tips{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);white-space:pre;font-size:12px;color:#475975;pointer-events:none}
-#tips kbd{display:inline-block;border-radius:4px;padding:2px 5px;margin-right:4px;font:11px ui-monospace,Menlo,monospace;background:#ffffffa8;border:1px solid #bfcadd}
+/* Keep the toolbar footprint fixed as focus changes. */
+.park .actions{bottom:max(18px,env(safe-area-inset-bottom));z-index:2;padding:3px;gap:2px;border-radius:12px;background:#f7faffb8;border:1px solid #ffffffad;box-shadow:0 2px 10px #192d4912;transition:background .18s,box-shadow .18s}
+.park .actions:is(:hover,:focus-within){background:#fbfdfff5;box-shadow:0 4px 16px #192d4924}
+.park .actions button{background:none;border:0;color:#3d4e64;min-width:0;font:550 12px/1 -apple-system,BlinkMacSystemFont,sans-serif;padding:0 10px;height:32px;gap:5px;border-radius:8px}
+.park .actions button svg{width:15px;height:15px}
+.park .actions button:is(:hover,:focus-visible,[aria-expanded=true]):enabled{background:#dde6f5;color:#203e70}
+.park .actions #do-play{color:#3157a3;min-width:68px}
+.park #do-play svg{fill:currentColor;width:13px}
+.park .actions #do-activeRag[aria-pressed=true]{background:#d4ede6;color:#12624f}
+.park .actions #do-activeRag[aria-pressed=true]:hover{background:#bce4d8}
+.park .actions button:disabled{opacity:.48}
+.park .actions #do-reset{width:34px;padding:0}
+.park .actions #do-reset span{display:none}
+#tips{position:absolute;bottom:68px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11px;color:#364960;pointer-events:none;background:#f8fbffbb;padding:4px 9px;border-radius:6px;opacity:0;transition:opacity .22s}
+#tips kbd{font:600 11px ui-monospace,Menlo,monospace;margin-right:3px}
+#tips.showGuide,.park .actions:is(:hover,:focus-within)~#tips,.park #stage:has(.actions:is(:hover,:focus-within)) #tips{opacity:1}
+@media(pointer:coarse){.park .actions button{height:42px}}
+@media(prefers-reduced-motion:reduce){.park .actions,#tips{transition:none}}
 .park #meter{bottom:122px}
 .park #msg{z-index:3;top:16%;pointer-events:none}
 .park aside,.park #holdMenu{border-radius:18px;border:1px solid white;box-shadow:0 12px 34px #203a5b1c;background:#fbfcfffa;cursor:default}
@@ -48,11 +57,11 @@
  .park header{padding:12px}.park .brand{font-size:17px}.park .brand svg{width:24px}
  .park .tools{gap:0}.park .tools button{width:30px;height:30px}
  .park #readout{left:15px;top:58px}.park aside{top:64px;right:3vw;max-height:calc(100dvh - 76px)}
- .park .actions{bottom:15px}.park .actions button{padding:0 10px;font-size:13px}
+ .park .actions{bottom:15px}.park .actions button{padding:0 7px;font-size:12px}
  #tips,#quick span{display:none}.park .tools #quick{padding:0;width:30px}
  .park #holdMenu{bottom:80px;max-height:calc(100dvh - 147px);overflow:auto}
 }
-@media(max-width:515px){.park .actions button:not(#roster) span,.park #full{display:none}.park #do-play{padding:0 15px}}
+@media(max-width:515px){.park .actions button:not(#roster) span,.park #full{display:none}.park .actions #do-play{min-width:36px}.park .actions button{min-width:36px}}
 #sceneTools{padding:8px 0 13px;border-bottom:1px solid #dfe6f1}
 #actorList{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 12px}
 .park #actorList button{padding:6px 10px;font-size:12px;max-width:100%;overflow-wrap:anywhere}
@@ -61,7 +70,7 @@
 .park .sceneActions button{font-size:13px}
 #viewModes{display:flex;align-items:center;gap:2px;border-radius:10px;background:#e9eef7;padding:2px;margin-right:4px}
 .park .tools #viewModes button{width:50px;height:30px;border-radius:8px;font:600 12px -apple-system,BlinkMacSystemFont,sans-serif}
-.park .tools #viewModes button[aria-pressed=true]{background:#31456e;color:#fff;box-shadow:0 1px 3px #19295325}
+.park .tools #viewModes button[aria-pressed=true]{background:#fff;color:#294776;box-shadow:0 1px 3px #1929531c}
 #reticle{position:absolute;pointer-events:none;top:50%;left:50%;width:4px;height:4px;transform:translate(-50%,-50%);border-radius:50%;background:white;box-shadow:0 0 0 1px #17223fa8,0 1px 4px #11244966;z-index:2}
 #reticle::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1px solid #ffffffdf;box-shadow:0 0 1px 1px #14274666}
 @media(max-width:650px){.park .brand div{display:none}.park .tools #viewModes button{width:42px;height:26px}}
@@ -145,3 +154,6 @@
 .park #stage.petting #reticle{visibility:hidden}
 #petSprite{position:absolute;left:0;top:0;z-index:2;pointer-events:none;user-select:none}
 #petSprite img{width:100%;height:auto}
+
+#reticle .faceTether{position:absolute;left:50%;top:50%;height:1.5px;margin-top:-.75px;transform-origin:0 50%;background:linear-gradient(90deg,transparent 7px,#8bf5df 8px);filter:drop-shadow(0 0 1px #0b193a);pointer-events:none}
+#reticle .faceTether::after{content:"";position:absolute;right:0;top:50%;width:8px;height:8px;transform:translate(50%,-50%);background:#0eaa91;border:2px solid white;border-radius:50%}

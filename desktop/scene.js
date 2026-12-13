@@ -142,11 +142,12 @@ function makeScene(){
   const {owner,hit}=trace(eye,d);activate(owner);return hit
  }
  function prepare(){
+  for(const {r} of actors)if(r.action&&r.drive.enabled&&typeof cam!=='undefined'&&cam)r.action.viewer=cam.eye;
   if(sim.ball){
    const a=sim.top,ball={r:sim,samples:[{a,b:a,t:0,radius:a.radius}],peers:[]};
    sim.environment=props.length?()=>planes(ball):null
   }
-  if(actors.length<2&&!platform&&!props.length)return;
+  if(actors.length<2&&!platform&&!props.length){if(actors.length)actors[0].r.environment=null;return}
   for(const a of actors){
    const p=a.r.body;
    a.lo=[0,1,2].map(i=>Math.min(...p.map(q=>q.p[i]))-.42);
@@ -154,7 +155,8 @@ function makeScene(){
   }
   for(const a of actors){
    a.peers=actors.filter(b=>b!==a&&a.lo.every((x,i)=>x<=b.hi[i]&&b.lo[i]<=a.hi[i]));
-   a.r.environment=a.peers.length||platform||props.length?rigid=>planes(a,rigid):null
+   a.r.environment=a.peers.length||platform||props.length?rigid=>planes(a,rigid):null;
+   if((platform||props.length)&&a.r.drive?.enabled)a.r.environment.probe=planes(a,'probe')
   }
  }
  function planes(actor,rigidBody=false){return contactPlanes(actor,platform,props,rigidBody)}

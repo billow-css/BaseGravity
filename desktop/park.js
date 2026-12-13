@@ -16,6 +16,7 @@
   eye:'M1 12Q12 -4 23 12Q12 28 1 12ZM9 12a3 3 0 1 1 6 0 3 3 0 1 1-6 0',
   reset:'M4 4v6h6M4 10a8.3 8.3 0 1 1 1 7',
   home:'M12 2v5m0 10v5M2 12h5m10 0h5M4 12a8 8 0 1 1 16 0 8 8 0 1 1-16 0',
+  pulse:'M2 12h5l3-8 4 16 3-8h5',
   heart:'M12 21 3 12C-2 4 8 0 12 7 16 0 26 4 21 12Z',
   folder:'M2 6V4h7l3 3h10v13H2V6Zm0 5h20',
   file:'M5 2h9l5 5v15H5ZM12 10v8m-4-4h8',
@@ -121,9 +122,12 @@
   options.after(scenery)
  }
  const proxy=(id,ico,label)=>button('do-'+id,ico,label,()=>{$id(id).click();stage.focus({preventScroll:true})});
- const start=proxy('play','play','开始'),pushBtn=proxy('push','push','推一下');
+ const start=proxy('play','play','Alive'),pushBtn=proxy('push','push','推一下');
  const resetBtn=proxy('reset','reset','重来');
- bar.append(picker,start,pushBtn,resetBtn);
+ const activeRag=proxy('activeRag','pulse','主动布娃娃');
+ $id('activeRag').hidden=true;
+ bar.append(picker,start,activeRag,pushBtn,resetBtn);
+ driveUI();
  const modes=document.createElement('div');modes.id='viewModes';
  modes.setAttribute('role','group');modes.setAttribute('aria-label','视角 · V');
  function setView(pov){
@@ -138,6 +142,7 @@
  modes.append(flight,pov);tools.prepend(modes);
  const reticle=document.createElement('div');reticle.id='reticle';reticle.hidden=true;
  reticle.setAttribute('aria-hidden','true');stage.append(reticle);
+ let previousGuide='',guideTimer;
  const hint=document.createElement('div');hint.id='tips';stage.append(hint);
  const restore=button('restore','eye','显示界面 · Tab',toggleHUD,true);document.body.append(restore);
  let panel=null;
@@ -147,7 +152,7 @@
   for(const b of [picker,help,settings])b.setAttribute('aria-expanded','false')
  }
  function open(key){
-  window.petHand?.stop();
+  rightTouch.stop();
   document.body.classList.remove('clean');
   if(key===panel){close();return}
   if(key==='cast')window.modelLibrary?.refresh();
@@ -165,15 +170,21 @@
   name.textContent=ball?'测试球':$id('name').textContent;
   quick.hidden=ball&&!loading;quick.lastChild.textContent=loading?'取消加载':'切回球体';
   back.classList.toggle('omit',!!(ball&&!storedModel&&!loading));
-  start.innerHTML=svg(running?'pause':'play')+'<span>'+(running?'暂停':now?'继续':'开始')+'</span>';
+  start.innerHTML=svg(running?'pause':'play')+'<span>'+(running?'暂停':now?'继续':'Alive')+'</span>';
   pushBtn.innerHTML=svg(player&&!ball?'heart':'push')+'<span>'+$id('push').textContent.replace(/^↗　| H$/g,'')+'</span>';
   for(const b of [start,pushBtn]){b.title=b.lastChild.textContent;b.setAttribute('aria-label',b.title)}
   flight.setAttribute('aria-pressed',!player);pov.setAttribute('aria-pressed',player);
   window.povMouse.sync();
-  const tips=drag?.arms?'滚轮调手间距   ·   松开 G 放手':drag?'滚轮调距离   ·   按住 E 旋转   ·   右键或 F 冻结   ·   R 解冻':carry?.lying?'A / D 侧身   ·   空白处右键转头   ·   H 起身':player&&!ball?'WASD 移动   ·   长按 G 牵手   ·   H 抱起或放下':'左键拖拽   ·   滚轮缩放   ·   K 开始或暂停';
-  const guideText=player&&!carry&&!drag&&$id('holdMenu').hidden
-   ?(window.povMouse.active?'鼠标转头   ·   左键抓取   ·   右键摸头   ·   Alt 释放鼠标   ·   H 抱起':'点击场景控制视角   ·   V 切换飞行'):tips;
-  hint.innerHTML=guideText.replace(/Alt|长按 G|按住 E|右键|左键|滚轮|空格|WASD|A \/ D|[FHRK]/g,key=>'<kbd>'+key+'</kbd>');
+  const tips=drag?.arms?'滚轮调手间距   ·   松开 G 放手':drag?'滚轮调距离   ·   按住 E 旋转   ·   右键或 F 冻结   ·   R 解冻':carry?.lying?'A / D 侧身   ·   空白处右键转头   ·   H 起身':player&&!ball?'WASD 移动   ·   长按 G 后左键点手   ·   H 抱起或放下':'左键拖拽   ·   滚轮缩放   ·   K Alive 或暂停';
+  const guideText=seeking?tips:player&&!carry&&!drag&&$id('holdMenu').hidden
+   ?(window.povMouse.active?'鼠标转头   ·   左键抓取   ·   右键短推 / 长按抚摸   ·   Alt 释放鼠标   ·   H 抱起':'点击场景控制视角   ·   V 切换飞行'):tips;
+  if(previousGuide!==guideText){
+   previousGuide=guideText;
+   hint.innerHTML=guideText.replace(/Alt|长按 G|按住 E|右键|左键|滚轮|空格|WASD|A \/ D|[FHRK]/g,key=>'<kbd>'+key+'</kbd>');
+   hint.classList.add('showGuide');
+   clearTimeout(guideTimer);
+   guideTimer=setTimeout(()=>hint.classList.remove('showGuide'),3200)
+  }
   if(!$id('holdMenu').hidden){close();document.body.classList.remove('clean')}
  }
  function keydown(e){
@@ -187,7 +198,6 @@
   if(e.code==='KeyP'&&!e.repeat)open('prefs');
   if(e.code==='Slash'&&!e.repeat)open('guide')
  }
- window.petHand=makePetHand();
  window.povMouse=installPovMouse(reticle,()=>!panel,sync);
  if(scene)window.actorMenu=installActorMenu(scene,close);
  const observe=new MutationObserver(sync);
@@ -209,7 +219,7 @@
  for(const p of guide.querySelectorAll('p')){
   if(p.textContent.includes('Q 下降')||p.textContent.includes('Shift 加左键')||p.textContent.includes('按住 Z'))p.remove()
  }
- guide.insertAdjacentHTML('afterbegin','<h2>快捷操作</h2><p>Q 角色与导入　Z 撤销放入<br>P 设置　K 播放或暂停　F8 截图<br>Home 视角复位　中键拖动平移<br>飞行和 POV 抓住后滚轮拉近或推远。POV 转头时抓取目标跟随准星。按住 E 旋转，右键或 F 冻结当前部位，R 全部解冻。<br>飞行时空格上升，Shift 下降。POV 时空格跳跃，Shift 潜行。<br>V 切换飞行与 POV。POV 下移动鼠标转头，左键按准星抓取。Alt（Option）释放鼠标，右键角色可删除、雕像化、切换配件或表情。右键物件可编辑、复位或删除。点击场景恢复。抱起时恢复自由指针。<br>POV 对准头部右键轻拍，按住移动抚摸，也可用 Shift + 右键。抱起时直接在头部右键抚摸，空白处右键转头。左键选中后右键优先冻结。<br>载入角色后，按 Q 勾选「追加角色」可放入多只。点击身体即可选中。<br>点击场景后按 Tab 隐藏或显示界面。按 Esc 切回球体。若浏览器先解除了鼠标锁定，再按一次。</p>');
+ guide.insertAdjacentHTML('afterbegin','<h2>快捷操作</h2><p>Q 角色与导入　Z 撤销放入<br>P 设置　K 播放或暂停　F8 截图<br>Home 视角复位　中键拖动平移<br>飞行和 POV 抓住后滚轮拉近或推远。POV 转头时抓取目标跟随准星。按住 E 旋转，右键或 F 冻结当前部位，R 全部解冻。<br>飞行时空格上升，Shift 下降。POV 时空格跳跃，Shift 潜行。<br>V 切换飞行与 POV。POV 下移动鼠标转头，长按 G 后左键点手牵起，松开 G 放手。左键按准星抓取，鼠标上侧键（前进键）轻推准星处。Alt（Option）释放鼠标，右键角色可删除、雕像化、切换配件或表情。右键物件可编辑、复位或删除。点击场景恢复。抱起时恢复自由指针。<br>对准角色右键短按推一下，长按并移动抚摸，大幅划动带动身体。空白处右键转头。左键抓住部位后，右键冻结。<br>载入角色后，按 Q 勾选「追加角色」可放入多只。点击身体即可选中。<br>点击场景后按 Tab 隐藏或显示界面。按 Esc 切回球体。若浏览器先解除了鼠标锁定，再按一次。</p>');
  close();sync();document.body.classList.add('park');stage.focus({preventScroll:true})
 })();
 
@@ -218,11 +228,21 @@
 // grip stays on the view ray and leaves free look active, except during E.
 function installPovMouse(reticle,clearPanel,refresh){
  let active=false,pending=false,free=false,press=false,x=0,y=0;
+ const tether=document.createElement('span');
+ tether.className='faceTether';tether.hidden=true;reticle.append(tether);
+ const editingDetail=()=>jawDrag||fingerDrag||pointer?.digit||pointer?.contact?.faceControl;
+ function showDetailCursor(){
+  const dx=x-stage.clientWidth/2,dy=y-stage.clientHeight/2;
+  const distance=Math.hypot(dx,dy);
+  tether.hidden=distance<3;
+  tether.style.width=distance+'px';
+  tether.style.transform='rotate('+Math.atan2(dy,dx)+'rad)'
+ }
  const locked=()=>document.pointerLockElement===stage;
  const ready=()=>player&&!carry&&$('holdMenu').hidden&&clearPanel();
  function centre(){
   x=stage.clientWidth/2;y=stage.clientHeight/2;cursor=[x,y];
-  reticle.style.left=reticle.style.top='50%'
+  tether.hidden=true;reticle.style.left=reticle.style.top='50%'
  }
  function leave(){
   if(active||pending){
@@ -230,10 +250,11 @@ function installPovMouse(reticle,clearPanel,refresh){
    held.clear();release();cursor=null
   }
   if(locked())document.exitPointerLock();
-  reticle.hidden=true;stage.classList.remove('aiming')
+  tether.hidden=true;reticle.hidden=true;stage.classList.remove('aiming')
  }
  function sync(){
   if(!ready()){if(active||pending||locked())leave();return}
+  if(!editingDetail())tether.hidden=true;
   reticle.hidden=!active;
   stage.classList.toggle('aiming',active)
  }
@@ -262,21 +283,12 @@ function installPovMouse(reticle,clearPanel,refresh){
   }
  },true);
  const down=stage.onpointerdown,move=stage.onpointermove,up=stage.onpointerup;
- const pet=window.petHand;
- function pat(e){
-  if(e.defaultPrevented||e.button!==2||e.altKey||!player||!clearPanel()||
-     e.target.closest?.('button')||(!locked()&&!stage.contains(e.target)))return false;
-  const relative=active&&ready();
-  if(relative)centre();
-  const point=relative?[x,y]:xy(e);
-  if(!pet.start(...point,relative))return false;
-  e.preventDefault();stage.focus({preventScroll:true});return true
- }
  const event=()=>{
   const box=stage.getBoundingClientRect();
   return {clientX:box.left+x,clientY:box.top+y,button:0,target:stage,pointerType:'mouse'}
  };
  function grab(){
+  rightTouch.stop();
   if(press)return;
   centre();cam=camera();down(event());
   press=!!(pointer||fingerDrag||jawDrag||(drag&&!drag.arms));
@@ -285,16 +297,17 @@ function installPovMouse(reticle,clearPanel,refresh){
  function motion(e){
   if(!ready()||!active)return;
   let dx=e.movementX||0,dy=e.movementY||0;
-  if(pet.held){
-   x=clamp(x+dx,0,stage.clientWidth);y=clamp(y+dy,0,stage.clientHeight);
-   pet.move(x,y);return
-  }
   if(press&&!drag&&!pointer&&!jawDrag&&!fingerDrag)press=false;
   if(press&&!drag?.crosshair){
    x=clamp(x+dx,0,stage.clientWidth);y=clamp(y+dy,0,stage.clientHeight);
    move(event());
    if(!drag?.crosshair){
-    reticle.style.left=x+'px';reticle.style.top=y+'px';return
+    if(editingDetail()){
+     reticle.style.left=reticle.style.top='50%';showDetailCursor()
+    }else{
+     tether.hidden=true;reticle.style.left=x+'px';reticle.style.top=y+'px'
+    }
+    return
    }
    dx=x-stage.clientWidth/2;dy=y-stage.clientHeight/2
   }
@@ -307,54 +320,46 @@ function installPovMouse(reticle,clearPanel,refresh){
   }
   yaw-=dx*.0025;pitch=clamp(pitch+dy*.0025,-1.55,1.55);
   dirty=true;cam=camera();
+  if(rightTouch.relative)rightTouch.move(x,y);
   if(drag?.crosshair)updateGrip()
  }
  function drop(){
   if(press){press=false;up();centre()}
  }
+ window.addEventListener('pointercancel',()=>{if(press){press=false;centre()}});
  // Native lock guarantees mouse events. Ignore duplicate pointer events.
  stage.onpointerdown=e=>{
-  if(e.button===0&&pet.active)pet.stop();
-  if(!locked()&&pat(e)){
-   if(e.pointerId!=null&&stage.hasPointerCapture&&!stage.hasPointerCapture(e.pointerId)){
-    try{stage.setPointerCapture(e.pointerId)}catch{}
-   }
+  if(e.button===4&&player){
+   if(!locked())e.preventDefault();
+   if(!locked()&&active&&ready()&&!e.altKey)nudgeAtReticle();
    return
   }
   if(!ready()||e.target.closest('button'))return down(e);
   if(!active&&e.button!==0)return;
   if(!active){stage.focus({preventScroll:true});enter();return}
+  if(free&&e.button===2&&!press){centre();rightTouch.start(e,x,y,centre);return}
   if(free&&e.button===0){stage.setPointerCapture(e.pointerId);grab()}
  };
  stage.onpointermove=e=>{
-  if(pet.held&&!active){pet.move(...xy(e));return}
   if(!ready())return move(e);
   if(free)motion(e)
  };
- function finishPat(e){
-  if(e.button!==2||!pet.held)return false;
-  pet.lift();if(active)centre();return true
- }
- window.addEventListener('pointerup',finishPat,true);
- window.addEventListener('mouseup',finishPat,true);
- window.addEventListener('pointercancel',()=>pet.stop());
- const lost=stage.onlostpointercapture;
- stage.onlostpointercapture=e=>{
-  if(pet.active){pet.lift();return}
-  lost?.(e)
- };
  stage.onpointerup=e=>{
-  if(e.button===2&&pet.active)return;
+  if(e.button===4&&player)return;
   if(!ready())return up(e);
   if(free)drop()
  };
  document.addEventListener('mousedown',e=>{
   if(!locked()||!active)return;
-  if(e.button===2)pat(e);
-  else if(e.button===0){pet.stop();grab()}
+  if(e.button===4){e.preventDefault();if(ready()&&!e.altKey)nudgeAtReticle();return}
+  if(e.button===2&&ready()&&!press){centre();rightTouch.start(e,x,y,centre);return}
+  if(e.button===0)grab()
  });
  document.addEventListener('mousemove',e=>{if(locked())motion(e)});
  document.addEventListener('mouseup',e=>{if(locked()&&e.button===0)drop()});
+ for(const type of ['mouseup','auxclick'])document.addEventListener(type,e=>{
+  if(e.button===4&&active&&player)e.preventDefault()
+ },true);
  return {enter,leave,sync,get active(){return active}}
 }
 
