@@ -1,0 +1,155 @@
+"use strict";
+// Classic file:// scripts cannot rely on fetch, cross-origin isolation or a
+// build step. Serialize the same solver functions used by the foreground rig.
+function rigWorkerSource(){
+ const deps={add,sub,mul,dot,len,unit,cross,mix,mid,clamp,applyR};
+ return ['"use strict";',
+  ...Object.entries(deps).map(([name,f])=>'const '+name+'='+f+';'),
+  ...Object.entries({axes,jointPresets,neckLimits}).map(([name,v])=>'const '+name+'='+JSON.stringify(v)+';'),
+  typeof createSurfaceKernel==='function'&&typeof physicsBytes==='string'
+   ?'const physicsBytes='+JSON.stringify(physicsBytes)+';'+[physicsInstance,createSurfaceKernel,createRigKernel,createBVHKernel].join('\n'):'',
+  frame,swing,poseControls,articulateHands,rig,collisionMesh,contactPlanes,hybridSurface,meshPicker,
+  '('+rigWorkerMain+')();'].join('\n')
+}
+function rigWorkerMain(){
+ const rigs=new Map(),meshes=new Map();
+ function mesh(item){
+  let m=meshes.get(item.id);
+  if(item.model){
+   const surface=item.surface;
+   m={surface,query:collisionMesh(item.model,surface)};
+   meshes.set(item.id,m)
+  }else if(item.surface)Object.assign(m.surface,item.surface);
+  return {query:m.query,lo:item.lo,hi:item.hi}
+ }
+ self.onmessage=({data:{jobs,props,platform,steps,g,dt}})=>{
+  const objects=props.map(mesh),results=[],transfer=[];
+  for(const job of jobs){
+   if(job.model){
+    const r=rig(job.model,true);
+    r.scale=job.scale;
+    r.surface=hybridSurface(job.model,r,[],job.mask);
+    r.materials=job.model.mats;
+    rigs.set(job.id,r)
+   }
+   const r=rigs.get(job.id);
+   r.restore(job.state);
+   const s=r.surface;
+   Object.assign(s.settings,job.settings,{g});
+   r.materials.forEach((m,i)=>m.hidden=job.hidden[i]);
+   if(s.presetName!==job.preset)s.setPreset(job.preset);
+   // On handoff reconstruct the reference pose before cloth integration.
+   if(job.dynamics){s.applyDynamics(job.dynamics);s.sync();s.out.set(job.previous)}
+   const actor={r,peers:job.peers.map(mesh),samples:job.samples.map(([a,b,t,radius])=>({a:r.P[a],b:r.P[b],t,radius}))};
+   const env=platform||objects.length||actor.peers.length?()=>contactPlanes(actor,platform,objects):null;
+   for(let i=0;i<steps;i++){
+    s.advance(1/120,true);
+    r.step(1/120,g,null,null,null,null,null,env)
+   }
+   s.sync();s.floorContacts(dt);s.display(true);
+   const dynamics=s.captureDynamics(),base=s.base.slice(),out=s.out.slice();
+   transfer.push(base.buffer,out.buffer,dynamics.cloth.buffer);
+   results.push({backend:s.backend,state:r.snapshot(),contacts:actor.contacts||0,dynamics,base,out,residual:s.residual})
+  }
+  self.postMessage(results,transfer)
+ }
+}
+function createRigPool(){
+ const max=Math.min(4,Math.max(1,(globalThis.navigator?.hardwareConcurrency||4)-1));
+ const lanes=[],ids=new WeakMap(),versions=new WeakMap();
+ let serial=0,disabled=typeof Worker==='undefined',completed=0;
+ function id(obj){
+  if(!ids.has(obj))ids.set(obj,++serial);
+  return ids.get(obj)
+ }
+ function invalidate(r){versions.set(r,(versions.get(r)||0)+1)}
+ function clear(){
+  for(const lane of lanes){lane.worker.terminate();lane.cancel?.()}
+  lanes.length=0
+ }
+ function disable(error){
+  if(!disabled)console.warn('后台物理不可用，已切换到主线程',error);
+  disabled=true;clear()
+ }
+ function create(){
+  const url=URL.createObjectURL(new Blob([rigWorkerSource()],{type:'text/javascript'}));
+  try{
+   const worker=new Worker(url,{name:'PMX Physics '+(lanes.length+1)});
+   const lane={worker,rigs:new Map(),meshes:new Map()};
+   worker.onerror=e=>{e.preventDefault();disable(e.message)};
+   worker.onmessageerror=()=>disable('消息无法解码');
+   lanes.push(lane)
+  }finally{URL.revokeObjectURL(url)}
+ }
+ function geometry(lane,obj){
+  const key=id(obj),s=obj.r?.surface||obj.surface,old=lane.meshes.get(key);
+  // A changed material mask invalidates the triangle index as well.
+  const mask=obj.model.mats.map(m=>m.hidden?'1':'0').join('');
+  const init=!old||old.mask!==mask;
+  lane.meshes.set(key,{mask,version:s.outputVersion});
+  return {id:key,lo:obj.lo,hi:obj.hi,
+   model:init?{faces:obj.model.faces,mats:obj.model.mats.map(({hidden,expressionLayer,color,start,size})=>({hidden,expressionLayer,color,start,size}))}:null,
+   surface:init||old.version!==s.outputVersion?{base:s.base,out:s.out,outputVersion:s.outputVersion}:null}
+ }
+ function solve(lane,group,props,platform,steps,g,dt,batch){
+  return new Promise(resolve=>{
+   const stamp=group.map(a=>[versions.get(a.r),a.r.surface.outputVersion]);
+   const timer=setTimeout(()=>disable('后台求解超时'),3000);
+   let settled=false;
+   function finish(results){
+    if(settled)return;
+    settled=true;
+    clearTimeout(timer);lane.cancel=null;
+    group.forEach((a,i)=>{
+     const r=a.r;
+     const s=r.surface;
+     if(versions.get(r)!==stamp[i][0]||r.statue||r.pose.fixed.size||s.outputVersion!==stamp[i][1]){
+      lane.rigs.set(id(a),-1);return
+     }
+     if(results){
+      r.restore(results[i].state);a.contacts=results[i].contacts;
+      a.workerBackend=results[i].backend;s.acceptFrame(results[i]);lane.rigs.set(id(a),s.outputVersion);
+      batch.ready.add(r);completed++
+     }else{
+      for(let k=0;k<steps;k++){
+       s.advance(1/120,true);r.step(1/120,g,null,null,null,null,null,r.environment)
+      }
+     }
+    });
+    resolve()
+   }
+   lane.cancel=()=>finish(null);
+   lane.worker.onmessage=e=>finish(e.data);
+   try{
+    const jobs=group.map(a=>{
+     const key=id(a),{bones,data,nv,faces,mats,jaw,corners,upper,presets}=a.model,r=a.r,s=r.surface;
+     const model=lane.rigs.has(key)?null:{bones,data,nv,faces,mats,jaw,corners,upper,presets};
+     const dynamics=lane.rigs.get(key)===s.outputVersion?null:s.captureDynamics();
+     return {id:key,model,scale:r.scale,previous:dynamics?s.out:null,mask:model?s.alphaMasks:null,dynamics,
+      settings:s.settings,preset:s.presetName,hidden:mats.map(m=>m.hidden),state:r.snapshot(),peers:a.peers.map(b=>geometry(lane,b)),
+      samples:a.samples.map(({a,b,t,radius})=>[r.P.indexOf(a),r.P.indexOf(b),t,radius])}
+    });
+    lane.worker.postMessage({jobs,steps,g,dt,props:props.map(p=>geometry(lane,p)),
+     platform:platform?{low:platform.low,high:platform.high}:null})
+   }catch(e){disable(e)}
+  })
+ }
+ function start(actors,active,props,platform,steps,g,dt=steps/120){
+  if(disabled)return null;
+  const eligible=actors.filter(({r})=>r!==active&&!r.statue&&!r.pose.fixed.size&&!r.surface.hook);
+  if(!eligible.length)return null;
+  const groups=Array.from({length:Math.min(max,eligible.length)},()=>[]);
+  try{while(lanes.length<groups.length)create()}catch(e){disable(e);return null}
+  eligible.forEach((a,i)=>groups[i%groups.length].push(a));
+  const batch=new Set();batch.ready=new Set();
+  const work=[];
+  for(const [i,group] of groups.entries()){
+   if(disabled)break;
+   for(const a of group)batch.add(a.r);
+   work.push(solve(lanes[i],group,props,platform,steps,g,dt,batch))
+  }
+  batch.done=Promise.all(work);
+  return batch
+ }
+ return {start,clear,invalidate,get completed(){return completed},get threads(){return lanes.length}}
+}

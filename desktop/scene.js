@@ -31,6 +31,7 @@ function collisionMesh(model,surface){
   return t
  }
  const root=tree(0,ids.length);
+ const native=typeof createBVHKernel==="function"&&createBVHKernel(root,ids,faces,xyz);
  function fit(t){
   if(t.a){
    const {a,b}=t;fit(a);fit(b);
@@ -75,10 +76,12 @@ function collisionMesh(model,surface){
   if(t.a){visit(t.a);visit(t.b)}
   else for(let j=t.lo;j<t.hi;j++)triangle(ids[j])
  }
- return (p,r)=>{
-  if(version!==surface.outputVersion){copy();fit(root);version=surface.outputVersion}
+ const query=(p,r)=>{
+  if(version!==surface.outputVersion){copy();if(native)native.fit();else fit(root);version=surface.outputVersion}
+  if(native)return native.query(p,r);
   [px,py,pz]=p;best=r*r;hit=null;visit(root);return hit
- }
+ };
+ query.backend=native?"wasm":"js";return query
 }
 function makePlinth(x,z){
  const low=[x-.68,0,z-.40],high=[x+.68,.52,z+.40],data=[],faces=[];
@@ -144,97 +147,7 @@ function staticProp({model,images,fbx}){
  update();p.query=collisionMesh(model,surface);
  gpu.upload(model,p,images,true);return p
 }
-function makeScene(){
- const actors=[],props=[];
- function addProp(asset){
-  const p=staticProp(asset);
-  props.push(p);refresh();dirty=true;return p
- }
- function removeProp(p){
-  if(!props.includes(p))return;
-  props.splice(props.indexOf(p),1);gpu.remove(p);
-  for(const a of actors)a.r.environment=null;
-  if(sim.ball)sim.environment=null;
-  refresh();dirty=true
- }
- let platform=null;
- const current=()=>actors.find(a=>a.r===sim);
- function place(a){
-  a.r.reset(+$('height').value,a.x);
-  a.r.surface.reset()
- }
- function frame(){
-  if(!actors.length)return;
-  const roots=actors.map(a=>a.r.origin()),xs=roots.map(p=>p[0]);
-  const left=Math.min(...xs),right=Math.max(...xs);
-  focus=[(left+right)/2,Math.max(.64,...roots.map(p=>p[1])),roots[0][2]];
-  zoom=Math.max(1,(right-left+2)/(2.44*Math.max(.89,stage.clientWidth/stage.clientHeight)));
-  pan=[0,0,0];dirty=true
- }
- function activate(a){
-  if(!a||a.r===sim)return;
-  release();palmPins.clear();sim=a.r;
-  storedModel=a.args;
-  describe(...a.args);setupParameters();updateSoft();sim.tune(jointValues);updateState();dirty=true;refresh()
- }
- function register(args,append){
-  if(!append){
-   for(const a of actors){a.r.environment=null;gpu.remove(a.r)}
-   if(platform)gpu.remove(platform);
-   actors.length=0;platform=null
-  }
-  const [model,r]=args;
-  if(!r.ball){
-   const samples=[];
-   for(const {a,b,r:radius} of r.capsules){
-    const count=Math.max(1,Math.ceil(len(sub(a.r,b.r))/(radius*1.65)));
-    for(let j=0;j<=count;j++){
-     if(a===b&&j)break;
-     samples.push({a,b,t:j/count,radius})
-    }
-   }
-   const x=append?Math.max(...actors.flatMap(a=>[a.x,a.r.origin()[0]]))+1.85:r.origin()[0];
-   const a={args,r,model,x,samples};actors.push(a);
-   if(append){place(a);activate(a);$('follow').checked=false;frame()}
-  }
-  refresh()
- }
- function trace(eye,d){
-  let best=platform?.distance(eye,d)??Infinity,hit=null,owner,prop;
-  for(const p of props){
-   const h=p.surface.pick(eye,d);
-   if(h&&h.d<best){best=h.d;prop=p}
-  }
-  if(sim.ball){
-   const h=sim.surface.pick(eye,d);
-   if(h&&h.d<best)hit=h
-  }
-  for(const a of actors){
-   const h=a.r.surface.pick(eye,d);
-   if(h&&h.d<best){best=h.d;owner=a;hit=h}
-  }
-  return {owner,hit,prop:hit?undefined:prop}
- }
- function pick(eye,d){
-  const {owner,hit}=trace(eye,d);activate(owner);return hit
- }
- function prepare(){
-  if(sim.ball){
-   const a=sim.top,ball={r:sim,samples:[{a,b:a,t:0,radius:a.radius}],peers:[]};
-   sim.environment=props.length?()=>planes(ball):null
-  }
-  if(actors.length<2&&!platform&&!props.length)return;
-  for(const a of actors){
-   const p=a.r.body;
-   a.lo=[0,1,2].map(i=>Math.min(...p.map(q=>q.p[i]))-.42);
-   a.hi=[0,1,2].map(i=>Math.max(...p.map(q=>q.p[i]))+.42)
-  }
-  for(const a of actors){
-   a.peers=actors.filter(b=>b!==a&&a.lo.every((x,i)=>x<=b.hi[i]&&b.lo[i]<=a.hi[i]));
-   a.r.environment=a.peers.length||platform||props.length?rigid=>planes(a,rigid):null
-  }
- }
- function planes(actor,rigidBody=false){
+function contactPlanes(actor,platform,props,rigidBody=false){
   const list=[];
   for(const s of actor.samples){
    const {a,b,t,radius}=s,p=mix(a.p,b.p,t),old=mix(a.old,b.old,t);
@@ -291,14 +204,114 @@ function makeScene(){
    }
   }
  }
- function others(dt,g){
-  for(const {r} of actors)if(r!==sim){
-   const s=r.surface;s.settings.g=g;s.advance(dt,true);
-   r.step(dt,g,null,null,null,null,null,r.environment)
+function makeScene(){
+ const pool=typeof createRigPool==="function"?createRigPool():null;
+ const actors=[],props=[];
+ function addProp(asset){
+  const p=staticProp(asset);
+  props.push(p);refresh();dirty=true;return p
+ }
+ function removeProp(p){
+  if(!props.includes(p))return;
+  pool?.clear();props.splice(props.indexOf(p),1);gpu.remove(p);
+  for(const a of actors)a.r.environment=null;
+  if(sim.ball)sim.environment=null;
+  refresh();dirty=true
+ }
+ let platform=null;
+ const current=()=>actors.find(a=>a.r===sim);
+ function place(a){
+  pool?.invalidate(a.r);
+  a.r.reset(+$('height').value,a.x);
+  a.r.surface.reset()
+ }
+ function frame(){
+  if(!actors.length)return;
+  const roots=actors.map(a=>a.r.origin()),xs=roots.map(p=>p[0]);
+  const left=Math.min(...xs),right=Math.max(...xs);
+  focus=[(left+right)/2,Math.max(.64,...roots.map(p=>p[1])),roots[0][2]];
+  zoom=Math.max(1,(right-left+2)/(2.44*Math.max(.89,stage.clientWidth/stage.clientHeight)));
+  pan=[0,0,0];dirty=true
+ }
+ function activate(a){
+  if(!a||a.r===sim)return;
+  pool?.invalidate(a.r);
+  release();palmPins.clear();sim=a.r;
+  storedModel=a.args;
+  describe(...a.args);setupParameters();updateSoft();sim.tune(jointValues);updateState();dirty=true;refresh()
+ }
+ function register(args,append){
+  if(!append){
+   pool?.clear();
+   for(const a of actors){a.r.environment=null;gpu.remove(a.r)}
+   if(platform)gpu.remove(platform);
+   actors.length=0;platform=null
+  }
+  const [model,r]=args;
+  if(!r.ball){
+   const samples=[];
+   for(const {a,b,r:radius} of r.capsules){
+    const count=Math.max(1,Math.ceil(len(sub(a.r,b.r))/(radius*1.65)));
+    for(let j=0;j<=count;j++){
+     if(a===b&&j)break;
+     samples.push({a,b,t:j/count,radius})
+    }
+   }
+   const x=append?Math.max(...actors.flatMap(a=>[a.x,a.r.origin()[0]]))+1.85:r.origin()[0];
+   const a={args,r,model,x,samples};actors.push(a);
+   if(append){place(a);activate(a);$('follow').checked=false;frame()}
+  }
+  refresh()
+ }
+ function trace(eye,d){
+  let best=platform?.distance(eye,d)??Infinity,hit=null,owner,prop;
+  for(const p of props){
+   const h=p.surface.pick(eye,d);
+   if(h&&h.d<best){best=h.d;prop=p}
+  }
+  if(sim.ball){
+   const h=sim.surface.pick(eye,d);
+   if(h&&h.d<best)hit=h
+  }
+  for(const a of actors){
+   const h=a.r.surface.pick(eye,d);
+   if(h&&h.d<best){best=h.d;owner=a;hit=h}
+  }
+  return {owner,hit,prop:hit?undefined:prop}
+ }
+ function pick(eye,d){
+  const {owner,hit}=trace(eye,d);activate(owner);return hit
+ }
+ function prepare(){
+  if(sim.ball){
+   const a=sim.top,ball={r:sim,samples:[{a,b:a,t:0,radius:a.radius}],peers:[]};
+   sim.environment=props.length?()=>planes(ball):null
+  }
+  if(actors.length<2&&!platform&&!props.length)return;
+  for(const a of actors){
+   const p=a.r.body;
+   a.lo=[0,1,2].map(i=>Math.min(...p.map(q=>q.p[i]))-.42);
+   a.hi=[0,1,2].map(i=>Math.max(...p.map(q=>q.p[i]))+.42)
+  }
+  for(const a of actors){
+   a.peers=actors.filter(b=>b!==a&&a.lo.every((x,i)=>x<=b.hi[i]&&b.lo[i]<=a.hi[i]));
+   a.r.environment=a.peers.length||platform||props.length?rigid=>planes(a,rigid):null
   }
  }
- function finish(dt){
+ function planes(actor,rigidBody=false){return contactPlanes(actor,platform,props,rigidBody)}
+ function dispatch(steps,g,dt){
+  if(!pool||actors.length<2||!steps)return null;
+  return pool.start(actors,sim,props,platform,steps,g,dt)
+ }
+ function others(dt,g,batch){
   for(const {r} of actors)if(r!==sim){
+   const s=r.surface;s.settings.g=g;
+   if(batch?.has(r))continue;
+   s.advance(dt,true);r.step(dt,g,null,null,null,null,null,r.environment)
+  }
+ }
+ function finish(dt,batch){
+  for(const {r} of actors)if(r!==sim&&!batch?.ready.has(r)){
    const s=r.surface;s.sync();s.floorContacts(dt);s.display(true)
   }
  }
@@ -315,7 +328,7 @@ function makeScene(){
   if(!actors.includes(a))return;
   if(actors.length===1){showBall();return}
   if(a.r===sim){release();endFlight()}
-  gpu.remove(a.r);actors.splice(actors.indexOf(a),1);
+  pool?.clear();gpu.remove(a.r);actors.splice(actors.indexOf(a),1);
   if(a.r===sim)activate(actors.at(-1));
   for(const other of actors){other.r.environment=null;other.peers=[]}
   if(!flightEye)frame();
@@ -326,7 +339,7 @@ function makeScene(){
   if(actors.length===1)showBall();else remove(actors.at(-1))
  }
  function refresh(){window.refreshCast?.()}
- return {actors,props,addProp,removeProp,register,frame,activate,prepare,others,finish,pick,trace,toggle,remove,undo,
+ return {actors,props,addProp,removeProp,register,frame,activate,prepare,dispatch,pool,others,finish,pick,trace,toggle,remove,undo,
   get platform(){return platform},get multi(){return actors.length>1},
   reset(){for(const a of actors)place(a);frame()},
   get append(){return !!$('appendActor')?.checked&&actors.length>0}}

@@ -62,7 +62,7 @@
 
 ## 开发与测试
 
-JavaScript 负责物理计算，WebGL 2 负责绘制。仓库已提供打包好的 `desktop/loaders.js`。使用 Node.js 22 或更新版本可以直接运行测试。
+多角色场景自动启用 [Web Worker 并行求解](desktop/parallel.js)，后台角色的骨架、衣物、软体恢复和 CPU 蒙皮由同一个工作线程推进，当前交互角色在主线程同步求解，WebGL 2 负责绘制。浏览器无法启动后台线程时会自动使用串行求解。仓库已提供打包好的 `desktop/loaders.js`。使用 Node.js 22 或更新版本可以直接运行测试。
 
 ```sh
 npm test
@@ -75,6 +75,12 @@ npm install
 npm run build
 npm test
 ```
+
+### 可选的物理内核构建
+
+人形骨架的 12 轮约束、BVH 包围盒更新与最近点查询、CPU 蒙皮和衣物层间分离默认使用 [C++ 编译的 WebAssembly 内核](native/surface.cpp)，主线程和物理 Worker 共用同一份程序。浏览器不支持或初始化失败时自动回退到 JavaScript。仓库包含离线加载用的二进制脚本，运行时无需编译。
+
+修改 C++ 后，用支持 wasm32 的 Clang 执行 `npm run build:physics`，然后运行 `npm test`。在 macOS 或 Linux 上执行 `PMX_BENCH=1 node --test tests/parallel.test.cjs`，可以比较四个合成角色在相同子步数下的多线程 JS 和 WASM 耗时。四角色基准不含 WebGL 绘制与角色间接触。另一组独立测量一次 BVH 更新和 64 次最近点查询。
 
 ### 下一步
 

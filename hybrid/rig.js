@@ -263,9 +263,9 @@ function articulateHands(model,sides,bindings,active){
  function reset(){
   for(const f of digits){f.relax=f.curl=f.spread=f.v=f.lateral=0;f.paused=null;pose(f)}
  }
- return {digits,visible,pick,press,tap,step,reset}
+ return {digits,visible,pick,press,tap,step,reset,pose}
 }
-function rig(model){
+function rig(model,normalized=false){
  const bones=model.bones,normalize=s=>s.normalize("NFKC").toLowerCase().split(/[:|]/).pop().replace(/[ _.-]/g,"").replace(/^jbip/,"");
  if(!model.nv||!bones.length)throw Error("此 PMX 没有可用的人形网格或骨骼");
  if(bones.some(b=>!b.pos.every(Number.isFinite)))throw Error("骨骼坐标无效");
@@ -285,7 +285,7 @@ function rig(model){
  for(const t of sides)for(const [a,b] of [[t.hip,t.knee],[t.knee,t.foot],[t.arm,t.elbow],[t.elbow,t.wrist]]){
   if(a===b||len(sub(pos(a),pos(b)))<1e-7)throw Error(t.s+"侧关节重合或缺少独立关节 · "+bones[a].label)
  }
- let scale=1.34/(pos(head)[1]-pos(sides[0].foot)[1]);
+ let scale=normalized?1:1.34/(pos(head)[1]-pos(sides[0].foot)[1]);
  if(!(scale>0&&Number.isFinite(scale)))throw Error('无法确定人体比例');
  let y0=Infinity,y1=-Infinity;
  for(let k=0;k<model.data.length;k+=16){
@@ -1211,6 +1211,8 @@ function rig(model){
    q.p[0]=p[0]+x*c+z*s;q.p[2]=p[2]+z*c-x*s
   }
  }
+ const project=typeof createRigKernel==='function'&&
+  createRigKernel(body,springs,stops,links,contacts,limits,handPoints,n,top);
  function step(dt,g,drag,fingerDrag,carry,eye,palms,environment){
   if(statue)return rigidStep(dt,g,drag,eye,environment);
   if(pose.fixed.size)pose.hold();
@@ -1320,11 +1322,7 @@ function rig(model){
   let rot=torso();
   const pullPoint=drag?.pull&&drag.a.soft?drag.a:null;
   const pins=pose.fixed.size||pullPoint?strandPins(pullPoint):[];
-  for(let j=0;j<12;j++){
-   if(j%3===0){
-    rot=torso();
-    for(const s of springs)solve(s);
-   }
+  function interact(j){
    if(drag&&!drag.a.soft){
     if(drag.arms){
      constrainGrip(grip,.0135,.23);
@@ -1335,12 +1333,36 @@ function rig(model){
    if(drag?.pair&&!drag.arms&&grip.pair&&!drag.pair.a.soft)constrainGrip(grip.pair,.029,.32);
    if(palms)for(const pin of palms.values())constrainGrip(pin,.017,.54);
    if(carry&&j%3===1)carry.solve();
+  }
+  function neckStep(){
+   if(support)steadyNeck(rot,support,dt);
+   constrainNeck(rot);
+  }
+  function environmentStep(j){
+   for(const pin of pins)supportStrand(pin,rot);
+   if(contact&&j%3===2)contact();
+   if(eye)eyeContact(eye);
+  }
+  if(project){
+   const hooks=(drag||palms||carry?1:0)|(pins.length||contact||eye?2:0)|(pose.fixed.size?4:0);
+   project(dt,motion.range,rolling?handFriction:.82,hooks,(j,stage)=>{
+    if(stage===-1)rot=torso();
+    else if(stage===0)interact(j);
+    else if(stage===1)neckStep();
+    else if(stage===2)environmentStep(j);
+    else pose.hold()
+   })
+  }else for(let j=0;j<12;j++){
+   if(j%3===0){
+    rot=torso();
+    for(const s of springs)solve(s);
+   }
+   interact(j);
    for(const stop of stops)solve(stop,true);
    if(j%2===0)collide();
    for(const limb of limits)hinge(limb);
    for(let link of links)solve(link);
-   if(support)steadyNeck(rot,support,dt);
-   constrainNeck(rot);
+   neckStep();
    for(const limb of limits){
     solveTip(limb);
     // Limit a single step's angular travel under a suddenly displaced grip.
@@ -1353,9 +1375,7 @@ function rig(model){
      c.p=add(c.p,mul(diff,c.inv*k));d.p=sub(d.p,mul(diff,d.inv*k))
     }
    }
-   for(const pin of pins)supportStrand(pin,rot);
-   if(contact&&j%3===2)contact();
-   if(eye)eyeContact(eye);
+   environmentStep(j);
    for(const a of body)if(a.inv)ground(a,rolling&&handPoints.includes(a)?handFriction:.82);
    if(pose.fixed.size)pose.hold()
   }
@@ -1371,5 +1391,26 @@ function rig(model){
   for(let a of P)if(a.w)a.old=sub(a.old,mul(v,clamp((a.p[1]-origin()[1])+.62,.15,1.3)/120))
  }
  function poseFingers(dt,drag){hands.step(dt,0,goal,drag,false)}
- return {P,pose,setStatue,get statue(){return statue},active,links,visible,hands,cameraRadius,outsideEye,blockEye,poseFingers,skin,step,tune,reset,push,wake,body,chains,capsules,limits,origin,top,turnHead,pullFace,scale,height:y1-y0,tails}
+ // Only dynamic values cross the worker boundary. Keep the original point
+ // and segment identities used by picking, locks and skinning.
+ function snapshot(){
+  return {turn,turnSpeed,goal:{...goal},motion:{...motion},
+   points:P.map(q=>[...q.p,...q.old,q.floor,q.slide]),
+   frames:segments.map(s=>[...s.rotation.flat(),s.twist]),
+   fingers:hands.digits.map(f=>[f.curl,f.spread,f.v,f.lateral,f.relax])}
+ }
+ function restore(state){
+  turn=state.turn;turnSpeed=state.turnSpeed;grip=null;
+  Object.assign(goal,state.goal);Object.assign(motion,state.motion);
+  state.points.forEach((v,i)=>{
+   const q=P[i];q.p=v.slice(0,3);q.old=v.slice(3,6);q.floor=v[6];q.slide=v[7];q.inv=q.w
+  });
+  state.frames.forEach((v,i)=>{
+   const s=segments[i];s.rotation=[v.slice(0,3),v.slice(3,6),v.slice(6,9)];s.twist=v[9];s.toEye=null
+  });
+  state.fingers.forEach((v,i)=>{
+   const f=hands.digits[i];[f.curl,f.spread,f.v,f.lateral,f.relax]=v;f.paused=null;hands.pose(f)
+  })
+ }
+ return {backend:project?"wasm":"js",snapshot,restore,P,pose,setStatue,get statue(){return statue},active,links,visible,hands,cameraRadius,outsideEye,blockEye,poseFingers,skin,step,tune,reset,push,wake,body,chains,capsules,limits,origin,top,turnHead,pullFace,scale,height:y1-y0,tails}
 }

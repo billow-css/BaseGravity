@@ -1,11 +1,11 @@
 "use strict";
 // A contact stores triangle coordinates. Both the renderer and probe see
 // the same displacement, applied after the PMX skin transform.
-function hybridSurface(model,rig,images=[]){
+function hybridSurface(model,rig,images=[],alphaMasks=null){
  const {nv,data,faces,mats}=model;
  const base=new Float32Array(3*nv),out=new Float32Array(4*nv);
  const material=new Int32Array(nv).fill(-1),fabric=new Uint8Array(nv);
- const mask=images.map(img=>{
+ const mask=alphaMasks||images.map(img=>{
   if(!img||typeof document==='undefined')return null;
   const c=document.createElement('canvas');c.width=c.height=512;
   const g=c.getContext('2d');g.drawImage(img,0,0,512,512);
@@ -39,6 +39,7 @@ function hybridSurface(model,rig,images=[]){
   }
  });
  function skin(m){
+  if(kernel)return kernel.skin(m,base);
   for(let i=0,j=0,l=0;i<nv;i++,j+=16,l+=3){
    const x=data[j],y=data[j+1],z=data[j+2];let X=0,Y=0,Z=0;
    for(let k=0;k<4;k++){
@@ -501,6 +502,10 @@ function hybridSurface(model,rig,images=[]){
   return pairs
  }
  const covered=bindLayers();
+ const layerCount=covered.length;
+ const kernel=typeof createSurfaceKernel==='function'&&!rig.ball
+  ?createSurfaceKernel(model,covered,material,rig.skin().length):null;
+ if(kernel)covered.length=0; // Packed pairs now live in wasm memory.
  // Pads are separate PMX meshes on top of skin. Give both sides of the
  // interface the same deformation, without binding the pad as clothing.
  const padMaterials=new Set(mats.filter(m=>/paws?|肉球|肉垫|肉墊|足裏|掌垫/i.test(m.label)));
@@ -513,7 +518,11 @@ function hybridSurface(model,rig,images=[]){
 
  let normalVersion=-1;
  function separateLayers(){
-  if(!covered.length)return;
+  if(!layerCount)return;
+  if(kernel){
+   kernel.layers(pose,base,out,normalVersion!==poseVersion);
+   normalVersion=poseVersion;return
+  }
   // Transport the contact normal with the same weights as the vertex.
   // Cache it across projections. Changing a pose cannot relink a sleeve
   // to a nearby leg or a different character.
@@ -890,7 +899,43 @@ function hybridSurface(model,rig,images=[]){
   hook=second=null;trail=[];sync();display(false)
  }
  reset();
- return {contactBends,setPreset,get presetName(){return presetName},needsDisplay,get outputVersion(){return outputVersion},get matrices(){return pose},get poseVersion(){return poseVersion},settings,out,base,jaw,corners,upper,handles,onHead,get posing(){return morphs.some(shape=>shape.moving)},floorContacts,pick,pt,patch,support,start,slide,bindGrab,bindSecond,dropOne,end,advance,sync,display,reset,
+ // Only released contacts can migrate. Their patches retain material indices,
+ // never references to a live finger, grip or solver node.
+ function captureDynamics(){
+  const cloth=new Float64Array(nodes.length*9);
+  nodes.forEach((n,i)=>{
+   const j=i*9;
+   if(n.p)cloth.set(n.p,j);else cloth[j]=NaN;
+   cloth.set(n.v,j+3);cloth.set(n.d,j+6)
+  });
+  return {cloth,tick,shapes:morphs.map(m=>[m.x,m.v,m.target]),
+   trail:trail.map(({hit,s,x,v,n,tangent,patch,creep,frame})=>({
+    hit:{ids:hit.ids,dir:hit.dir,m:mats.indexOf(hit.m)},s:{layer:s.layer,head:s.head,joint:s.joint},
+    x,v,n,tangent,patch,creep,frame
+   }))}
+ }
+ function applyDynamics(state){
+  const {cloth,shapes}=state;
+  tick=state.tick;
+  nodes.forEach((n,i)=>{
+   const j=i*9;
+   if(Number.isNaN(cloth[j]))n.p=null;
+   else n.p??=[0,0,0];
+   for(let k=0;k<3;k++){
+    if(n.p)n.p[k]=cloth[j+k];
+    n.v[k]=cloth[j+3+k];n.d[k]=cloth[j+6+k]
+   }
+  });
+  shapes.forEach((v,i)=>{const m=morphs[i];[m.x,m.v,m.target]=v});
+  trail=state.trail.map(c=>({...c,hit:{...c.hit,m:mats[c.hit.m]}}))
+ }
+ function acceptFrame(result){
+  applyDynamics(result.dynamics);
+  pose=rig.skin();poseVersion++;outputVersion++;
+  base.set(result.base);out.set(result.out);residual=result.residual;
+  lastLive=true;lastCloth=settings.cloth;lastStiffness=settings.stiffness
+ }
+ return {backend:kernel?"wasm":"js",captureDynamics,applyDynamics,acceptFrame,alphaMasks:mask,contactBends,setPreset,get presetName(){return presetName},needsDisplay,get outputVersion(){return outputVersion},get matrices(){return pose},get poseVersion(){return poseVersion},settings,out,base,jaw,corners,upper,handles,onHead,get posing(){return morphs.some(shape=>shape.moving)},floorContacts,pick,pt,patch,support,start,slide,bindGrab,bindSecond,dropOne,end,advance,sync,display,reset,
   get residual(){return residual},get compression(){return hook?.x||Math.max(0,...trail.map(c=>c.x))},get hook(){return hook},get active(){return !!hook||trail.length>0},get clothCount(){return nodes.length},get tick(){return tick}}
 }
 

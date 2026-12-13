@@ -1072,7 +1072,7 @@ function draw(){
  gpu.draw(cam,$('grid').checked);overlay();
  if(!window.pmxPlay)$('time').textContent=now.toFixed(2)+' s'
 }
-function tick(t){
+async function tick(t){
  let dt=clamp((t-last)/1000,0,.1);last=t;
  fly(dt);window.pad?.dolly(dt);
  if(handAt!==null&&t>=handAt)leadHands();
@@ -1090,25 +1090,39 @@ function tick(t){
    sample()
   }
   surf.settings.g=+$('grav').value;
-  const updating=running||posing||surf.active||surf.posing||settling>0;
+  let updating=running||posing||surf.active||surf.posing||settling>0;
   if(updating){
    debt+=dt*(running?Number($('speed').value):1);
    if(running)window.castScene?.prepare();
-   while(debt>=1/120){
+   const owner=sim;
+   let steps=0;
+   while(debt>=1/120){debt-=1/120;steps++}
+   const batch=running&&window.castScene?.dispatch?.(steps,surf.settings.g,dt);
+   for(let step=0;step<steps;step++){
     surf.advance(1/120,running);
     const fingers=fingerDrag||(surf.hook?.palm?surf.hook:null);
     if(running){
      const support=stepCarry(1/120);
      if(jawDrag){driveFace(jawDrag,1/120);driveFace(jawDrag.second,1/120)}
      sim.step(1/120,surf.settings.g,drag,fingers,support,player?(support?.view?.eye||flightEye):null,palmTargets(1/120),sim.environment);
-     window.castScene?.others(1/120,surf.settings.g);
+     window.castScene?.others(1/120,surf.settings.g,batch);
      now+=1/120
     }
     else if(posing)sim.poseFingers(1/120,fingers);
-    debt-=1/120
    }
    if(running||posing)surf.sync();
-   if(running){surf.floorContacts(dt);window.castScene?.finish(dt)}
+   if(running)surf.floorContacts(dt);
+   if(batch){
+    surf.display(true);
+    await batch.done;
+    if(owner!==sim){
+     // A selection change can arrive while workers are finishing the frame.
+     window.castScene?.finish(dt,batch);
+     dirty=true;requestAnimationFrame(tick);return
+    }
+   }
+   if(running||batch)window.castScene?.finish(dt,batch);
+   if(batch)updating=false;
    settling=Math.max(0,settling-dt)
   }
   const live=running||now>0;
