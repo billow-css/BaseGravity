@@ -31,7 +31,7 @@ async function readAsset(file, files=[file]){
    root=gltf.scene;parser=gltf.parser
   }
   const result=convert(root,parser,file.name,avatar,fbx);
-  result.missing=missing;return result
+  result.missing=missing;result.dependencies=[...urls.keys()];return result
  }finally{for(const url of urls.values())URL.revokeObjectURL(url)}
 }
 function convert(root,parser,name,avatar,fbx){

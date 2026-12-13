@@ -64,7 +64,7 @@
  const sections=[...sidebar.querySelectorAll('section')],cast=sections[0],guide=sections.at(-1);
  sidebar.prepend(cap);
  const imports=document.createElement('div');imports.id='imports';
- for(const [id,label,icon] of [['folder','导入模型文件夹','folder'],['single','选择文件和贴图','file']]){
+ for(const [id,label,icon] of [['folder','导入文件夹','folder'],['single','选择文件','file']]){
   const b=$id(id);b.innerHTML=svg(icon)+label;imports.append(b)
  }
  $id('files').accept='.pmx,.vrm,.glb,.fbx,image/*';
@@ -108,7 +108,8 @@
     return b
    }))
   };
-  window.refreshCast()
+  window.refreshCast();
+  window.modelLibrary=mountLibrary(cast,imports)
  }
  const proxy=(id,ico,label)=>button('do-'+id,ico,label,()=>{$id(id).click();stage.focus({preventScroll:true})});
  const start=proxy('play','play','开始'),pushBtn=proxy('push','push','推一下');
@@ -132,12 +133,14 @@
  const restore=button('restore','eye','显示界面 · Tab',toggleHUD,true);document.body.append(restore);
  let panel=null;
  function close(){
+  window.modelLibrary?.finishEditing();
   sidebar.hidden=true;panel=null;document.body.classList.remove('drawer');
   for(const b of [picker,help,settings])b.setAttribute('aria-expanded','false')
  }
  function open(key){
   document.body.classList.remove('clean');
   if(key===panel){close();return}
+  if(key==='cast')window.modelLibrary?.refresh();
   window.povMouse.leave();close();closeHolds();panel=key;
   const [title,trigger]={cast:['角色与场景',picker],prefs:['游戏设置',settings],guide:['玩法与按键',help]}[key];
   trigger.setAttribute('aria-expanded','true');panelTitle.textContent=title;

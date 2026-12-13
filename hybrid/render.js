@@ -164,5 +164,50 @@ function renderer(canvas){
   gl.drawArrays(gl.TRIANGLES,0,3);
   for(const obj of objects.values())obj.paint(c,clean)
  }
- return {upload,draw,remove}
+ // Draw just this object into a temporary target. Never capture the HUD,
+ // other actors, or the player's current camera in a library thumbnail.
+ function portrait(r){
+  const obj=objects.get(r);if(!obj)return null;
+  const actor=!!r.top;
+  let center,span;
+  if(actor){
+   center=add(r.top.p,[0,-.04,.045]);span=clamp(r.top.radius*4.35,.57,.94)
+  }else{
+   const lo=[Infinity,Infinity,Infinity],hi=lo.map(x=>-x),xyz=r.surface.base;
+   for(let i=0;i<xyz.length;i++){
+    const k=i%3;lo[k]=Math.min(lo[k],xyz[i]);hi[k]=Math.max(hi[k],xyz[i])
+   }
+   center=mid(lo,hi);span=Math.max(.08,len(sub(hi,lo))*1.06)
+  }
+  const forwardV=unit(actor?[-.14,-.045,-1]:[-.65,-.58,-1]);
+  const rightV=unit(cross(forwardV,axes[1])),upV=cross(rightV,forwardV);
+  const eye=sub(center,mul(forwardV,span*2.6));
+  const n=192,fb=gl.createFramebuffer(),color=gl.createRenderbuffer(),depth=gl.createRenderbuffer();
+  const previous=gl.getParameter(gl.FRAMEBUFFER_BINDING),view=gl.getParameter(gl.VIEWPORT);
+  const pixels=new Uint8Array(n*n*4);
+  try{
+   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+   for(const [rb,format,attachment] of [[color,gl.RGBA8,gl.COLOR_ATTACHMENT0],[depth,gl.DEPTH_COMPONENT16,gl.DEPTH_ATTACHMENT]]){
+    gl.bindRenderbuffer(gl.RENDERBUFFER,rb);gl.renderbufferStorage(gl.RENDERBUFFER,format,n,n);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,attachment,gl.RENDERBUFFER,rb)
+   }
+   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)return null;
+   gl.viewport(0,0,n,n);
+   gl.clearBufferfv(gl.COLOR,0,actor?[.87,.90,.98,1]:[.84,.93,.93,1]);
+   gl.clear(gl.DEPTH_BUFFER_BIT);
+   obj.paint({rightV,upV,forwardV,eye,scaleV:[5.2,5.2]},true);
+   gl.readPixels(0,0,n,n,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+  }finally{
+   gl.bindFramebuffer(gl.FRAMEBUFFER,previous);gl.viewport(...view);
+   gl.deleteFramebuffer(fb);gl.deleteRenderbuffer(depth);gl.deleteRenderbuffer(color)
+  }
+  const c=document.createElement('canvas');c.width=c.height=n;
+  const g=c.getContext('2d'),image=g.createImageData(n,n);
+  for(let i=0;i<n;i++)image.data.set(pixels.subarray(i*n*4,(i+1)*n*4),(n-1-i)*n*4);
+  g.putImageData(image,0,0);
+  const small=document.createElement('canvas');small.width=small.height=28;
+  small.getContext('2d').drawImage(c,0,0,28,28);
+  return {photo:c.toDataURL('image/jpeg',.9),pixel:small.toDataURL()}
+ }
+ return {upload,draw,remove,portrait}
 }

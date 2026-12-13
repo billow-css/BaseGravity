@@ -1125,21 +1125,30 @@ async function loadModel(file,files=[]){
  const append=window.castScene?.append;
  let ticket=++serial;loading=true;$('ball').textContent='取消加载';msg("正在载入模型和贴图…");
  try{
+  const saved=typeof file==='string';
+  if(saved){
+   [file,...files]=await window.modelLibrary.retrieve(file);
+   if(ticket!==serial)return
+  }
+  function remember(r,dependencies){
+   if(file&&!saved)window.modelLibrary?.remember(file,dependencies,r)
+  }
   if(file&&/\.(vrm|glb|fbx)$/i.test(file.name)){
    if(!window.readAsset)throw Error('导入器尚未加载');
    const asset=await window.readAsset(file,files);
    if(ticket!==serial)return;
    const {model,images,missing,avatar}=asset;
    if(!avatar){
-    window.castScene.addProp(asset);
+    const prop=window.castScene.addProp(asset);remember(prop,asset.dependencies);
     msg('已放入静态网格 · 按 Q 调整位置和大小'+(missing?' · 部分贴图缺失':''),3600);return
    }
    const args=[model,rig(model),images,missing,file];
-   install(...args,append);storedModel=args;return
+   install(...args,append);storedModel=args;remember(args[1],asset.dependencies);return
   }
   const model=parsePMX(await file.arrayBuffer(),true);
   const r=rig(model);
-  let keys=files.map(f=>pathKey(f.webkitRelativePath||f.name)),dir=pathKey(file.webkitRelativePath||file.name).split('/').slice(0,-1);
+  const dependencies=new Set();
+  let keys=files.map(f=>pathKey(f.libraryPath||f.webkitRelativePath||f.name)),dir=pathKey(file.libraryPath||file.webkitRelativePath||file.name).split('/').slice(0,-1);
   let use=new Set(model.mats.filter(m=>(m.color[3]>.01||m.expressionLayer)&&m.tex>=0).map(m=>m.tex)),missing=0;
   let images=[];
   for(let i of use){
@@ -1151,6 +1160,7 @@ async function loadModel(file,files=[]){
    if(j<0)j=keys.findIndex(s=>s.split('/').pop()===key.split('/').pop());
    let url=j>=0?URL.createObjectURL(files[j]):null;
    if(!url){missing++;continue}
+   if(file)dependencies.add(files[j]);
    try{let img=new Image();img.src=url;await img.decode();
     const scale=2048/Math.max(img.width,img.height);
     if(scale<1){
@@ -1161,7 +1171,7 @@ async function loadModel(file,files=[]){
    catch{missing++}finally{URL.revokeObjectURL(url)}
   }
   if(ticket!==serial)return;
-  install(model,r,images,missing,file,append);storedModel=[model,r,images,missing,file];
+  install(model,r,images,missing,file,append);storedModel=[model,r,images,missing,file];remember(r,dependencies);
  }catch(e){if(ticket===serial){msg('载入失败 · '+e.message,sim?7000:0);console.error(e)}}
  finally{if(ticket===serial){loading=false;$('ball').textContent=sim?.ball?(storedModel?'返回角色':'载入角色'):'切回球体'}}
 }

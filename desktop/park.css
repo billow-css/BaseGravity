@@ -99,3 +99,30 @@
 #scenery input{margin:12px 0}
 #scenery output{text-align:right;font:11px ui-monospace,monospace}
 #scenery button{width:100%;font-size:12px;padding:6px;color:#ad3746}
+#modelLibrary{margin:15px 0 0}
+.shelfHead{display:flex;align-items:center;gap:5px;height:25px;margin-bottom:8px}
+.shelfHead strong{font-size:14px}
+.shelfHead span{font:12px ui-monospace,monospace;color:#75829c;margin-right:auto}
+.park .shelfHead button{font-size:12px;color:#53627e;padding:4px 7px;background:#edf1f9;border:0;border-radius:6px}
+.park .shelfHead button:hover,.park .shelfHead button[aria-pressed=true],#modelLibrary.editing #editModels{color:#214fc3;background:#dce7ff}
+#modelCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 7px;max-height:340px;overflow:auto;padding:3px}
+#modelCards:empty{display:none}
+.park .modelCard{position:relative;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:0;background:none;border:0;border-radius:9px;color:#354569}
+.modelArt{position:relative;display:grid;place-items:center;overflow:hidden;aspect-ratio:1;border-radius:9px;background:#dfe7fa;box-shadow:0 1px 3px #102e6412}
+.modelArt.prop{background:#d6eded}
+.modelArt img{display:block;width:100%;height:100%;object-fit:cover}
+.pixel .modelArt img{image-rendering:pixelated}
+.modelType{position:absolute;left:4px;bottom:4px;display:flex;align-items:center;gap:3px;border-radius:4px;background:#182b50cf;color:white;padding:3px 4px;font:600 9px/1 ui-monospace,monospace;letter-spacing:.35px}
+.prop .modelType{background:#144549d9}
+.park .modelType svg{width:10px;height:10px;shape-rendering:crispEdges;fill:currentColor;stroke:none}
+.modelType:only-child{position:static;flex-direction:column;gap:6px;background:transparent;color:#405d99}
+.park .modelType:only-child svg{width:24px;height:24px}
+.modelCaption{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.4}
+.park .modelCard:hover .modelArt{box-shadow:0 0 0 2px #5879e1}
+.editing .modelArt:after{content:'−';position:absolute;top:4px;right:4px;border-radius:50%;background:#b33e49;color:white;width:18px;font:bold 17px/18px sans-serif}
+.modelCard.armed .modelArt,.editing .modelCard:hover .modelArt{box-shadow:0 0 0 2px #c74250}
+.park .modelCard.armed{color:#b22c41}
+.shelfNote{color:#687997;font-size:11px;line-height:1.6;margin-top:7px}
+#imports{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0}
+#imports small{grid-column:1/-1}
+.park #imports button{padding:9px 4px;font-size:13px;gap:5px}
