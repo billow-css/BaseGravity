@@ -175,13 +175,20 @@ test('side rest waits for a settled roll and stops on turning back',async t=>{
   assert.ok(!c.restMotion&&!c.idlePose);
   c.tilt=style==='lying'?1:-1;
   for(let i=0;i<710&&!c.restMotion?.duration;i++)tick();
-  assert.equal(c.restMotion.wrap,roll<.45);
+  assert.equal(c.restMotion.wrap,false);
+  if(style==='lying'){
+   c.allowWrap=true;
+   for(let i=0;i<1300&&!c.restMotion.wrap;i++)tick();
+   assert.equal(c.restMotion.wrap,true);
+  }
   const arms=r.limits.filter(l=>!l.isLeg);
   assert.equal(c.restMotion.arm,arms[0].a.p[1]>arms[1].a.p[1]?0:1);
   for(let i=0;i<150;i++)tick();
   if(style==='lying'){
-   for(let i=0;i<300;i++)tick();
-   assert.ok(c.restMotion.time<0);
+   c.allowWrap=false;tick();
+   assert.ok(!c.restMotion.wrap&&c.restMotion.time<0);
+   assert.ok(c.idlePose);
+
   }
   for(let i=0;i<320&&!leg;i++)tick();
   assert.ok(head&&body&&leg,JSON.stringify({style,head,body,leg,pose:c.idlePose}));

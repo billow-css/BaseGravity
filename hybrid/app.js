@@ -54,7 +54,8 @@ function playerUI(){
  $('playerMove').textContent=carry?.lying?'A / D 侧身 · 再按回正':'WASD 移动';
  $('playerToggle').textContent=player?'退出视角 V':'第一人称 V';
  $('playerToggle').setAttribute('aria-pressed',String(player));
- $('push').textContent=player&&!sim.ball?(carry?(!carry.attached?'取消 H':carry.lowering?'放下中':'放下 H'):'抱起 H'):'↗　推一下';
+ $('push').hidden=player&&!sim.ball&&!experimentsOn();
+ $('push').textContent=player&&!sim.ball&&experimentsOn()?(carry?(!carry.attached?'取消 H':carry.lowering?'放下中':'放下 H'):'实验性玩法 H'):'↗　推一下';
  updateState();dirty=true
 }
 function closeHolds(){
@@ -73,6 +74,7 @@ function togglePlayer(){
  if(player)home();else enterPlayer()
 }
 function chooseHold(){
+ if(!experimentsOn())return;
  if(!sim||sim.ball){msg('请先载入角色',1300);return}
  if(sim.statue){msg('请先解除雕像',1400);return}
  if(!player)enterPlayer();
@@ -90,7 +92,7 @@ function chooseHold(){
  release();$('holdMenu').hidden=false;$('cradle').focus({preventScroll:true})
 }
 function lift(style){
- if(!player||sim.ball||$('holdMenu').hidden)return;
+ if(!experimentsOn()||!player||sim.ball||$('holdMenu').hidden)return;
  closeHolds();stage.focus({preventScroll:true});
  if(sim.pose.locks.size||len(sub(center(),flightEye))>2.6){msg('请靠近未锁定的角色',1600);return}
  const delta=sub(sim.origin(),flightEye);
@@ -100,6 +102,7 @@ function lift(style){
  release();
  if(desktopMode){flightEye[1]+=crouch-jumpHeight;jumpHeight=jumpSpeed=crouch=0}
  carry=makeCarry(sim,style);
+ carry.allowWrap=true;
  carry.eyeTarget=clamp(flightEye[1],1.62,1.8);
  carry.pitch=style==='cradle'?.48:-.035;
  carry.approach={eye:flightEye.slice(),pitch,elapsed:0};
@@ -362,6 +365,27 @@ function msg(text='',timeout=0){
  clearTimeout(msg.timer);$('msg').hidden=!text;$('msg').textContent=text;
  if(timeout)msg.timer=setTimeout(()=>msg(),timeout)
 }
+const experimentalPlay=$('experimentalPlay');
+function experimentsOn(){return experimentalPlay?.checked===true}
+if(experimentalPlay){
+ const key='pmx-studio-experimental-play';
+ experimentalPlay.checked=false;
+ try{experimentalPlay.checked=localStorage.getItem(key)==='1'}catch{}
+ experimentalPlay.onchange=()=>{
+  try{localStorage.setItem(key,experimentsOn()?'1':'0')}catch{}
+  if(!experimentsOn()){
+   closeHolds();
+   if(carry){
+    carry.allowWrap=false;
+    if(!carry.attached)cancelApproach();
+    else if(!carry.lowering){
+     release();carry.lowering=true;carry.pitch=pitch;mode(true)
+    }
+   }
+  }
+  if(sim)playerUI()
+ }
+}
 const motionUI=typeof mountMotionPanel==='function'?mountMotionPanel():()=>{};
 const driveToggle=$('activeRag'),drivePower=$('musclePower'),riseToggle=$('autoRise');
 function driveUI(){
@@ -526,7 +550,7 @@ window.addEventListener('keydown',e=>{
  if(e.target.isContentEditable||['SELECT','TEXTAREA'].includes(e.target.tagName)||
     (e.target.tagName==='INPUT'&&!['range','checkbox'].includes(e.target.type)))return;
  if(e.code==='KeyV'){e.preventDefault();togglePlayer();return}
- if(e.code==='KeyH'){e.preventDefault();chooseHold();return}
+ if(e.code==='KeyH'&&experimentsOn()){e.preventDefault();chooseHold();return}
  if(e.code==='KeyG'&&player){
   e.preventDefault();
   if(canLead())handAt=(e.timeStamp??last)+350;
@@ -570,15 +594,33 @@ window.addEventListener('keydown',e=>{
  }
 });
 if(desktopMode)window.addEventListener('mousedown',e=>{
- // Chorded right click produces mousedown even while the left pointer is captured.
+ // Additional buttons while left is held generate mouse events, not pointerdown.
+ if(e.button===1&&(drag&&!drag.arms||!drag&&pointer?.a)){
+  e.preventDefault();
+  if(!drag){
+   const p=pointer;pointer=null;settling=.85;grabContact(p,p.x,p.y)
+  }
+  drag.middleTurn=true;
+  rotateGrab();return
+ }
  if(e.button===2&&(drag||pointer?.a)){
   e.preventDefault();lockParts(drag?.a||pointer.a,drag?.pair?.a)
+ }
+},true);
+if(desktopMode)window.addEventListener('mouseup',e=>{
+ if(!drag?.middleTurn)return;
+ if(e.button===1){
+  drag.middleTurn=false;
+  if(!held.has(turnCode))stopRotation()
+ }else if(e.button===0&&document.pointerLockElement!==stage){
+  // Pointerup waits for the last button. Drop immediately on left release.
+  stage.onpointerup(e)
  }
 },true);
 window.addEventListener('keyup',e=>{
  held.delete(e.code);
  if(e.code==='KeyG'){handAt=null;seeking=false;if(drag?.arms){attachPalms();release()}else if(player){updateState();dirty=true}}
- if(e.code===turnCode)stopRotation()
+ if(e.code===turnCode&&!drag?.middleTurn)stopRotation()
 });
 window.addEventListener('blur',()=>{held.clear();release()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){held.clear();release()}});
@@ -619,7 +661,7 @@ function meter(){
  if(drag&&!drag.arms){
   const degrees=a=>Math.round(a*180/Math.PI)+'°';
   $('contactArea').textContent=drag.a.label+(drag.pair?' ＋ '+drag.pair.a.label:'')+(drag.turning?' · 双轴旋转':'');
-  $('depthInfo').textContent=drag.turning?'左右 '+degrees(drag.rotation.yaw)+'　上下 '+degrees(drag.rotation.pitch):drag.pair?'双点拖拽 · 单独松开任一侧':window.pad?'按住旋转 · 点按锁定':desktopMode?'按住 E 旋转 · 右键或 F 冻结':'按住 Z 旋转 · X 锁定'
+  $('depthInfo').textContent=drag.turning?'左右 '+degrees(drag.rotation.yaw)+'　上下 '+degrees(drag.rotation.pitch):drag.pair?'双点拖拽 · 单独松开任一侧':window.pad?'按住旋转 · 点按锁定':desktopMode?'按住 E 或中键旋转 · 右键或 F 冻结':'按住 Z 旋转 · X 锁定'
  }
  if(drag?.arms&&!pointer&&!fingerDrag){
   $('contactArea').textContent=drag.pair?'牵住双手 · 间距 '+Math.round(drag.spacing*100)+' cm':drag.a.label+' · 已吸附';

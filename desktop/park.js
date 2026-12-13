@@ -28,7 +28,7 @@
   b.innerHTML=(icon?svg(icon):'')+(compact?'':'<span>'+label+'</span>');b.onclick=action;return b
  }
  document.title='PMX Studio · 自由模式';
- stage.setAttribute('aria-label','场景，V 切换飞行和 POV，Q 打开角色列表，Z 撤销放入，E 旋转，右键或 F 冻结抓取部位，R 全部解冻，Home 视角复位');
+ stage.setAttribute('aria-label','场景，V 切换飞行和 POV，Q 打开角色列表，Z 撤销放入，E 或中键旋转，右键或 F 冻结抓取部位，R 全部解冻，Home 视角复位');
  find('.brand').innerHTML='<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#6485ff" d="M6 1h4v1h2v1h2v1h1v8h-2v1h-2v1H9v1H7v-1H5v-1H3v-1H1V4h1V3h2V2h2Z"/><path fill="#365bdc" d="M1 5h2v1h2v1h2v1h1v7H7v-1H5v-1H3v-1H1Z"/><path fill="#183892" d="M15 5h-2v1h-2v1H9v1H8v7h1v-1h2v-1h2v-1h2Z"/><path fill="white" d="M4 4h2v1H4zm2-1h2v1H6Z"/></svg><div>PMX <b>Studio</b></div>';
  const name=document.createElement('span');name.id='who';$id('readout').prepend(name);
  const picker=button('roster','people','角色',()=>open('cast'));
@@ -171,16 +171,17 @@
   quick.hidden=ball&&!loading;quick.lastChild.textContent=loading?'取消加载':'切回球体';
   back.classList.toggle('omit',!!(ball&&!storedModel&&!loading));
   start.innerHTML=svg(running?'pause':'play')+'<span>'+(running?'暂停':now?'继续':'Alive')+'</span>';
-  pushBtn.innerHTML=svg(player&&!ball?'heart':'push')+'<span>'+$id('push').textContent.replace(/^↗　| H$/g,'')+'</span>';
+  pushBtn.hidden=player&&!ball&&!experimentsOn();
+  pushBtn.innerHTML=svg(player&&!ball?'pulse':'push')+'<span>'+$id('push').textContent.replace(/^↗　| H$/g,'')+'</span>';
   for(const b of [start,pushBtn]){b.title=b.lastChild.textContent;b.setAttribute('aria-label',b.title)}
   flight.setAttribute('aria-pressed',!player);pov.setAttribute('aria-pressed',player);
   window.povMouse.sync();
-  const tips=drag?.arms?'滚轮调手间距   ·   松开 G 放手':drag?'滚轮调距离   ·   按住 E 旋转   ·   右键或 F 冻结   ·   R 解冻':carry?.lying?'A / D 侧身   ·   空白处右键转头   ·   H 起身':player&&!ball?'WASD 移动   ·   长按 G 后左键点手   ·   H 抱起或放下':'左键拖拽   ·   滚轮缩放   ·   K Alive 或暂停';
+  const tips=drag?.arms?'滚轮调手间距   ·   松开 G 放手':drag?'滚轮调距离   ·   按住 E 或中键旋转   ·   右键或 F 冻结   ·   R 解冻':carry?.lying?'A / D 侧身   ·   空白处右键转头   ·   H 起身':player&&!ball?'WASD 移动   ·   长按 G 后左键点手'+(experimentsOn()?'   ·   H 实验性玩法':''):'左键拖拽   ·   滚轮缩放   ·   K Alive 或暂停';
   const guideText=seeking?tips:player&&!carry&&!drag&&$id('holdMenu').hidden
-   ?(window.povMouse.active?'鼠标转头   ·   左键抓取   ·   右键短推 / 长按抚摸   ·   Alt 释放鼠标   ·   H 抱起':'点击场景控制视角   ·   V 切换飞行'):tips;
+   ?(window.povMouse.active?'鼠标转头   ·   左键抓取   ·   右键短推 / 长按抚摸   ·   Alt 释放鼠标'+(experimentsOn()?'   ·   H 实验性玩法':''):'点击场景控制视角   ·   V 切换飞行'):tips;
   if(previousGuide!==guideText){
    previousGuide=guideText;
-   hint.innerHTML=guideText.replace(/Alt|长按 G|按住 E|右键|左键|滚轮|空格|WASD|A \/ D|[FHRK]/g,key=>'<kbd>'+key+'</kbd>');
+   hint.innerHTML=guideText.replace(/Alt|长按 G|按住 E|中键|右键|左键|滚轮|空格|WASD|A \/ D|[FHRK]/g,key=>'<kbd>'+key+'</kbd>');
    hint.classList.add('showGuide');
    clearTimeout(guideTimer);
    guideTimer=setTimeout(()=>hint.classList.remove('showGuide'),3200)
@@ -219,7 +220,7 @@
  for(const p of guide.querySelectorAll('p')){
   if(p.textContent.includes('Q 下降')||p.textContent.includes('Shift 加左键')||p.textContent.includes('按住 Z'))p.remove()
  }
- guide.insertAdjacentHTML('afterbegin','<h2>快捷操作</h2><p>Q 角色与导入　Z 撤销放入<br>P 设置　K 播放或暂停　F8 截图<br>Home 视角复位　中键拖动平移<br>飞行和 POV 抓住后滚轮拉近或推远。POV 转头时抓取目标跟随准星。按住 E 旋转，右键或 F 冻结当前部位，R 全部解冻。<br>飞行时空格上升，Shift 下降。POV 时空格跳跃，Shift 潜行。<br>V 切换飞行与 POV。POV 下移动鼠标转头，长按 G 后左键点手牵起，松开 G 放手。左键按准星抓取，鼠标上侧键（前进键）轻推准星处。Alt（Option）释放鼠标，右键角色可删除、雕像化、切换配件或表情。右键物件可编辑、复位或删除。点击场景恢复。抱起时恢复自由指针。<br>对准角色右键短按推一下，长按并移动抚摸，大幅划动带动身体。空白处右键转头。左键抓住部位后，右键冻结。<br>载入角色后，按 Q 勾选「追加角色」可放入多只。点击身体即可选中。<br>点击场景后按 Tab 隐藏或显示界面。按 Esc 切回球体。若浏览器先解除了鼠标锁定，再按一次。</p>');
+ guide.insertAdjacentHTML('afterbegin','<h2>快捷操作</h2><p>Q 角色与导入　Z 撤销放入<br>P 设置　K 播放或暂停　F8 截图<br>Home 视角复位　空手中键拖动平移<br>飞行和 POV 抓住后滚轮拉近或推远。POV 转头时抓取目标跟随准星。按住 E 或中键旋转，右键或 F 冻结当前部位，R 全部解冻。<br>飞行时空格上升，Shift 下降。POV 时空格跳跃，Shift 潜行。<br>V 切换飞行与 POV。POV 下移动鼠标转头，长按 G 后左键点手牵起，松开 G 放手。左键按准星抓取，鼠标上侧键（前进键）轻推准星处。Alt（Option）释放鼠标，右键角色可删除、雕像化、切换配件或表情。右键物件可编辑、复位或删除。点击场景恢复。<br>对准角色右键短按推一下，长按并移动抚摸，大幅划动带动身体。空白处右键转头。左键抓住部位后，右键冻结。<br>载入角色后，按 Q 勾选「追加角色」可放入多只。点击身体即可选中。<br>点击场景后按 Tab 隐藏或显示界面。按 Esc 切回球体。若浏览器先解除了鼠标锁定，再按一次。</p>');
  close();sync();document.body.classList.add('park');stage.focus({preventScroll:true})
 })();
 
@@ -421,7 +422,7 @@ function installActorMenu(scene,closePanel){
    if(r===sim){release();palmPins.clear()}
    if(!r.statue)r.pose.thaw();
    r.setStatue(!r.statue);updateState();dirty=true;close();
-   msg(r.statue?'姿势已固定 · 拖动整只角色，按住 E 旋转':'已恢复关节活动',1600)
+   msg(r.statue?'姿势已固定 · 拖动整只角色，按住 E 或中键旋转':'已恢复关节活动',1600)
   });statue.id='makeStatue';statue.setAttribute('aria-pressed',r.statue);
   const remove=action('删除角色',()=>{close();scene.remove(a)});remove.id='deleteActor';
   tools.append(statue,remove);menu.append(tools);
