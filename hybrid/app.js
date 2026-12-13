@@ -961,7 +961,8 @@ stage.addEventListener('wheel',e=>{
  }
  else if(desktopMode&&drag){
   const depth=Math.max(.05,drag.crosshair?.distance||drag.z);
-  const dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?stage.clientHeight:1);
+  const direction=$('invertGrabWheel')?.checked?-1:1;
+  const dy=direction*e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?stage.clientHeight:1);
   const min=player?(sim.cameraRadius||.18):.12;
   drag.depthScale=clamp((drag.depthScale||1)*Math.exp(clamp(dy*.002,-.65,.65)),Math.min(1,min/depth),Math.max(2,12/depth));
   updateGrip()

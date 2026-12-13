@@ -184,6 +184,13 @@
  document.addEventListener('pointerdown',e=>{if(panel&&!sidebar.contains(e.target)&&!e.target.closest('button'))close()},true);
  window.addEventListener('keydown',keydown,true);
  $id('heat').checked=false;$id('heat').onchange?.();dirty=true;
+ const wheelRow=document.createElement('label');wheelRow.className='row';
+ wheelRow.innerHTML='反转抓取滚轮<input type="checkbox" id="invertGrabWheel" checked>';
+ wheelRow.title='仅影响飞行和 POV 中抓住物体后的拉近、推远';
+ const invert=wheelRow.lastChild;
+ try{invert.checked=localStorage.getItem('pmx-studio-invert-grab')!=='0'}catch{}
+ invert.onchange=()=>{try{localStorage.setItem('pmx-studio-invert-grab',invert.checked?'1':'0')}catch{}};
+ $id('probePanel').prepend(wheelRow);
  const detail=document.createElement('label');detail.className='row';detail.innerHTML='显示接触数据<input type="checkbox">';
  detail.lastChild.onchange=e=>{document.body.classList.toggle('details',e.target.checked);dirty=true};
  $id('probePanel').append(detail);
