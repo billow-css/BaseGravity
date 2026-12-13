@@ -2,8 +2,8 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const {glb,fbx}=require('./fixtures.cjs');
 global.window={};global.self=global;
 require('../desktop/loaders.js');
-const source=['hybrid/rig','hybrid/surface','hybrid/ball','desktop/scene']
- .map(f=>fs.readFileSync(__dirname+'/../'+f+'.js','utf8')).join('\n');
+const {kernel,read}=require('./kernel.cjs');
+const source=kernel()+'\n'+read('desktop/scene');
 const {rig,hybridSurface,scene,sim}=new Function('let dirty=false;const gpu={upload(){},remove(){}};'+source+
  ';const ball=makeBall(),sim=ball.sim;sim.surface=hybridSurface(ball.model,sim);return {rig,hybridSurface,sim,scene:window.castScene}')();
 for(const version of [0,1])test('VRM '+version+' maps human bones, weights, and jaw',async()=>{

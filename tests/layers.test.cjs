@@ -1,5 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
-const surface=new Function(['rig','surface'].map(f=>fs.readFileSync(__dirname+'/../hybrid/'+f+'.js','utf8')).join('\n')+';return hybridSurface')();
+const surface=new Function(require('./kernel.cjs').kernel()+';return hybridSurface')();
 
 // A coarse body panel under two finer garments. The centre of the outer
 // panel is directly over a triangle edge and far from any skin vertex.

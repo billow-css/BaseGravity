@@ -4,18 +4,18 @@ const script=fs.readFileSync(__dirname+'/../desktop/petpet.js','utf8');
 
 function fixture(){
  const played=[],nodes=[],files=[];
- const node=()=>({style:{},setAttribute(){},append(...items){nodes.push(...items)},classList:{add(){},remove(){}}});
+ const node=()=>({style:{},setAttribute(){},append(...items){nodes.push(...items)},classList:{add(){},remove(){},toggle(){}}});
  const surface={
-  hook:null,start(hit){this.hook={hit}},slide(hit){this.hook.hit=hit},end(){this.hook=null}
+  hook:null,petTarget:h=>h.head===true,start(hit){this.hook={hit}},slide(hit){this.hook.hit=hit},end(){this.hook=null}
  };
- const sim={surface},scene={trace:()=>({hit:{d:1},owner:{r:sim}}),activate(){}};
+ const sim={surface,top:{p:[400,300,1,366],radius:.15}},scene={trace:()=>({hit:{d:1,head:true},owner:{r:sim}}),activate(){}};
  const env={
   $:()=>({...node(),hidden:true}),stage:{...node(),clientWidth:800,clientHeight:600},
   performance:{now:()=>env.time},time:0,document:{createElement:node},
   window:{povMouse:{active:true},castScene:scene},
   Image:class{set src(url){files.push(url)}},
   Audio:class{constructor(url){this.url=url;files.push(url)}play(){played.push(this.url);return Promise.resolve()}},
-  localStorage:{getItem:()=>null},camera:()=>({}),cam:{},ray:()=>[],sim,
+  localStorage:{getItem:()=>null},camera:()=>({project:p=>p}),cam:{},ray:()=>[],sim,
   clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),dirty:false,player:true,running:true,
   drag:null,pointer:null,jawDrag:null,fingerDrag:null,orbit:null,seeking:false,
   handAt:null,mouthHover:null,carry:null,settling:0
@@ -52,4 +52,24 @@ test('stroking stays with the original actor, mutes on loss of contact and respe
  assert.ok(surface.hook.pet);assert.equal(played.length,2);
  env.carry=null;hand.tick(640);assert.equal(surface.hook,null);
  assert.equal(hand.active,false)
+});
+test('head-only pat follows the crown, while the soft contact follows the stroke',()=>{
+ const {hand,scene,surface,env,nodes,played}=fixture();
+ const sprite=nodes.find(n=>n.id==='petSprite');
+ let head=false,activated=0;
+ scene.trace=()=>({hit:{d:1,head},owner:{r:env.sim}});
+ scene.activate=()=>activated++;
+ assert.equal(hand.start(80,400,true),false);
+ assert.equal(activated,0);assert.equal(played.length,0);assert.equal(surface.hook,null);
+ head=true;assert.ok(hand.start(380,320,true));hand.draw();
+ const initial=sprite.style.transform;
+ assert.ok(parseFloat(sprite.style.width)>220);
+ hand.move(405,315);hand.tick(30);hand.draw();
+ assert.equal(sprite.style.transform,initial);
+ env.sim.top.p[0]+=35;hand.draw();assert.notEqual(sprite.style.transform,initial);
+ head=false;hand.move(405,420);hand.tick(55);hand.draw();
+ assert.equal(sprite.hidden,true);assert.equal(surface.hook,null);
+ head=true;hand.move(405,312);hand.tick(85);hand.draw();
+ assert.equal(sprite.hidden,false);assert.ok(surface.hook.pet);
+ hand.stop()
 });

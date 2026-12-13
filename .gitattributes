@@ -1,1 +1,4 @@
 desktop/loaders.js linguist-generated=true -diff
+desktop/physics-data.js linguist-generated=true -diff
+desktop/physics.wasm binary
+desktop/solver.wasm binary

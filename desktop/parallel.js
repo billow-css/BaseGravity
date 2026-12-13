@@ -1,14 +1,17 @@
 "use strict";
 // Classic file:// scripts cannot rely on fetch, cross-origin isolation or a
-// build step. Serialize the same solver functions used by the foreground rig.
+// build step. Bind the same two binary modules in each worker.
 function rigWorkerSource(){
  const deps={add,sub,mul,dot,len,unit,cross,mix,mid,clamp,applyR};
  return ['"use strict";',
   ...Object.entries(deps).map(([name,f])=>'const '+name+'='+f+';'),
   ...Object.entries({axes,jointPresets,neckLimits}).map(([name,v])=>'const '+name+'='+JSON.stringify(v)+';'),
+  'const solverBytes='+JSON.stringify(solverBytes)+';',
   typeof createSurfaceKernel==='function'&&typeof physicsBytes==='string'
-   ?'const physicsBytes='+JSON.stringify(physicsBytes)+';'+[physicsInstance,createSurfaceKernel,createRigKernel,createBVHKernel].join('\n'):'',
-  frame,swing,poseControls,articulateHands,rig,collisionMesh,contactPlanes,hybridSurface,meshPicker,
+   ?'const physicsBytes='+JSON.stringify(physicsBytes)+';'+[physicsInstance,createSurfaceKernel,createRigKernel,createBVHKernel].join('\n')+'\ncreateSurfaceKernel.bindLayers='+createSurfaceKernel.bindLayers+';'
+   :'const createRigKernel=undefined,createSurfaceKernel=undefined,createBVHKernel=undefined;',
+  frame,carryBlend,meshPicker,instantiateSolver,
+  'const {rig,hybridSurface,collisionMesh,contactPlanes}=instantiateSolver(solverBytes,{createRigKernel,createSurfaceKernel,createBVHKernel});',
   '('+rigWorkerMain+')();'].join('\n')
 }
 function rigWorkerMain(){
@@ -94,7 +97,9 @@ function createRigPool(){
  function solve(lane,group,props,platform,steps,g,dt,batch){
   return new Promise(resolve=>{
    const stamp=group.map(a=>[versions.get(a.r),a.r.surface.outputVersion]);
-   const timer=setTimeout(()=>disable('后台求解超时'),3000);
+   // The first batch imports meshes and builds the collision hierarchy.
+   const cold=group.filter(a=>!lane.rigs.has(id(a))).length;
+   const timer=setTimeout(()=>disable('后台求解超时'),3000+8000*cold);
    let settled=false;
    function finish(results){
     if(settled)return;

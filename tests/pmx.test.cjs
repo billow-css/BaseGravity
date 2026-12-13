@@ -1,6 +1,6 @@
 // A mixed-width morph table must leave the cursor on the next label.
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const src=['src/pmx','hybrid/rig','hybrid/surface'].map(k=>fs.readFileSync(__dirname+'/../'+k+'.js','utf8')).join('\n');
+const src=require('./kernel.cjs').read('src/pmx')+'\n'+require('./kernel.cjs').kernel();
 const {parsePMX,rig,hybridSurface}=new Function(src+';return {parsePMX,rig,hybridSurface}')();
 const bytes=b=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length);
 function fixture(material,morph){

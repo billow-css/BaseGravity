@@ -7,12 +7,19 @@ function physicsInstance(pages,phase=()=>{}){
    __indirect_function_table:new WebAssembly.Table({element:'anyfunc',initial:1})}});
   return {memory,api}
 }
-function createSurfaceKernel(model,pairs,material,size){
+function createSurfaceKernel(model,pairs,material,size,layout){
+ const {heads,links,to,headMask,layerMask,nodes,edges,smooth,clothIds,fur,points,capsules}=layout;
  if(typeof WebAssembly==='undefined'||typeof physicsBytes==='undefined'||!size)return null;
  const {nv,data,mats}=model,count=pairs.length;
  const pairStart=64,vertices=pairStart+count*96,matrices=vertices+data.byteLength;
  const positions=matrices+size*4,offsets=positions+nv*12,flags=offsets+nv*16;
- const pages=Math.ceil((flags+mats.length)/65536);
+ const mask=flags+mats.length,head=Math.ceil((mask+nv)/8)*8,link=head+4*nv;
+ const dest=link+links.byteLength,bend=dest+to.byteLength,state=Math.ceil((bend+4*nv)/8)*8;
+ const target=state+72*nodes.length,info=target+24*nodes.length,edge=info+16*nodes.length;
+ const patches=edge+8*edges.length,tail=patches+64*clothIds.length;
+ const pts=tail+32*fur.length,caps=pts+24*points.length;
+ const rows=caps+56*capsules.length,batch=4096;
+ const pages=Math.ceil((rows+32*batch)/65536);
  if(pages>2048)return null;
  try{
   const {memory,api}=physicsInstance(pages);
@@ -20,12 +27,90 @@ function createSurfaceKernel(model,pairs,material,size){
   const pose=new Float32Array(mem,matrices,size),base=new Float32Array(mem,positions,nv*3);
   const out=new Float32Array(mem,offsets,nv*4),hidden=new Uint8Array(mem,flags,mats.length);
   new Float32Array(mem,vertices,data.length).set(data);
+  ints.set(heads,head/4);ints.set(links,link/4);ints.set(to,dest/4);
+  const soft=new Uint8Array(mem,mask,nv);
+  for(let i=0;i<nv;i++)soft[i]=headMask[i]|layerMask[i];
+  const cloth=new Float64Array(mem,state,nodes.length*9);
+  const targets=new Float64Array(mem,target,nodes.length*3);
+  const nodeIndex=new Map(nodes.map((node,i)=>[node,i]));
+  nodes.forEach((node,i)=>{
+   ints[info/4+4*i]=node.i;doubles[info/8+2*i+1]=node.w;
+   node.d=cloth.subarray(i*9+6,i*9+9);node.target=targets.subarray(i*3,i*3+3)
+  });
+  edges.forEach(([a,b],i)=>{ints[edge/4+2*i]=nodeIndex.get(a);ints[edge/4+2*i+1]=nodeIndex.get(b)});
+  let patchCount=0;
+  smooth.forEach((rows,i)=>{
+   for(const [index,w] of rows){
+    const ptr=patches+16*patchCount++;
+    ints[ptr/4]=clothIds[i];ints[ptr/4+1]=index;doubles[ptr/8+1]=w
+   }
+  });
+  const pointIndex=new Map(points.map((point,i)=>[point,i]));
+  fur.forEach(({i,a,b,t,blend},j)=>{
+   const ptr=tail+32*j;
+   ints.set([i,pointIndex.get(a),pointIndex.get(b)],ptr/4);
+   doubles.set([t,blend],ptr/8+2)
+  });
   pairs.forEach((t,i)=>{
    const p=pairStart+96*i;
    ints.set([t.id,t.a,t.b,t.c,material[t.id],t.mi],p/4);
    doubles.set([t.A,t.B,t.C,t.inv,t.margin,t.sign],p/8+3)
   });
+  const cached=new WeakMap();
+  function batches(list,width,apply){
+   let a=cached.get(list);
+   if(!a){
+    a=new Float64Array(list.length*width);
+    for(let i=0;i<list.length;i++)a.set(list[i],i*width);
+    cached.set(list,a)
+   }
+   for(let i=0;i<a.length;i+=batch*width){
+    const part=a.subarray(i,i+batch*width);
+    doubles.set(part,rows/8);apply(part.length/width)
+   }
+  }
   return {
+   cloth,targets,
+   morph(list,m,dst,scale,x){
+    pose.set(m);out.set(dst);
+    batches(list,4,count=>api.morph(rows,count,vertices,matrices,size,offsets,nv,scale,x));
+    dst.set(out)
+   },
+   paint(list,dst,delta,x,share){
+    out.set(dst);
+    batches(list,2,count=>api.paint(rows,count,offsets,nv,...delta,x,share));
+    dst.set(out)
+   },
+   advance(dt,live,settings,m,src){
+    if(!nodes.length)return;
+    pose.set(m);base.set(src);
+    api.fabric(state,nodes.length,info,target,edge,edges.length,vertices,matrices,size,positions,dt,settings.cloth,settings.g,+live)
+   },
+   scatter(dst){
+    if(!patchCount)return;
+    out.set(dst);api.scatter(state,patches,patchCount,offsets);dst.set(out)
+   },
+   compress(src,dst){
+    points.forEach(({p},i)=>doubles.set(p,pts/8+i*3));
+    capsules.forEach(({a,b,r},i)=>{
+     const ptr=caps/8+i*7;
+     doubles.set(a.p,ptr);doubles.set(b.p,ptr+3);doubles[ptr+6]=r
+    });
+    base.set(src);out.set(dst);api.compress(tail,fur.length,pts,caps,capsules.length,positions,offsets);dst.set(out)
+   },
+   floor(src,dst,cover){
+    base.set(src);out.set(dst);
+    const result=api.floorCover(positions,offsets,mask,nv,cover);
+    dst.set(out);return result
+   },
+   bends(src,dst,result){
+    base.set(src);out.set(dst);
+    api.bends(positions,offsets,head,dest,link,bend,8,nv);
+    if(ints[3]<0)return null;
+    const start=4*ints[2],length=4*(ints[3]-ints[2]+1);
+    result.set(new Int8Array(mem,bend+start,length),start);
+    return [start,length]
+   },
    skin(m,dst){
     pose.set(m);api.skin(vertices,nv,matrices,size,positions);dst.set(base)
    },
@@ -38,7 +123,7 @@ function createSurfaceKernel(model,pairs,material,size){
    }
   }
  }catch(error){
-  console.warn('WASM 初始化失败，使用 JS 表面求解',error);return null
+  console.warn('WASM 初始化失败，使用通用 WASM 表面求解',error);return null
  }
 }
 function createBVHKernel(root,ids,faces,xyz){
@@ -54,7 +139,7 @@ function createBVHKernel(root,ids,faces,xyz){
   }
   flatten(root);
   const boxes=64,indices=boxes+40*nodes.length,positions=indices+ids.length*12;
-  const pages=Math.ceil((positions+xyz.byteLength)/65536);
+  const delta=positions+xyz.byteLength,pages=Math.ceil((delta+xyz.length/3*16)/65536);
   if(pages>2048)return null;
   const {memory,api}=physicsInstance(pages);
   const ints=new Uint32Array(memory.buffer),vertices=new Float32Array(memory.buffer,positions,xyz.length);
@@ -67,12 +152,15 @@ function createBVHKernel(root,ids,faces,xyz){
   }
   const count=nodes.length;
   return {
-   fit(){vertices.set(xyz);api.refit(boxes,count,indices,positions)},
+   fit(src,out){
+    vertices.set(src);new Float32Array(memory.buffer,delta,out.length).set(out);
+    api.combine(positions,delta,xyz.length/3);api.refit(boxes,count,indices,positions)
+   },
    query(p,r){
     return api.nearest(boxes,count,indices,positions,p[0],p[1],p[2],r*r,8)?Array.from(answer):null
    }
   }
- }catch(e){console.warn('BVH 使用 JS 回退',e);return null}
+ }catch(e){console.warn('BVH 使用通用 WASM 路径',e);return null}
 }
 
 function createRigKernel(body,springs,stops,links,contacts,limits,handPoints,neck,head,trunk){
@@ -82,7 +170,8 @@ function createRigKernel(body,springs,stops,links,contacts,limits,handPoints,nec
   const start=8,spring=start+body.length*9,stop=spring+springs.length*5;
   const bone=stop+stops.length*5,pair=bone+links.length*5,limb=pair+contacts.length*5;
   let callback;
-  const {memory,api}=physicsInstance(Math.ceil((limb+limits.length*44)/8192),(j,k)=>callback(j,k));
+  const base=limb+limits.length*44,spheres=base+3,caps=spheres+7*body.length;
+  const {memory,api}=physicsInstance(Math.ceil((caps+7*body.length*4)/8192),(j,k)=>callback(j,k));
   const buf=new Float64Array(memory.buffer),neckIds=[index(neck),index(head)];
   const trunkIds=[...trunk.map(index),index(head)];
   const hands=body.map(q=>handPoints.includes(q));
@@ -105,7 +194,23 @@ function createRigKernel(body,springs,stops,links,contacts,limits,handPoints,nec
    const q=body[i],j=start+9*i;
    for(let k=0;k<3;k++){q.p[k]=buf[j+k];q.old[k]=buf[j+3+k]}
   }
-  return function project(dt,range,friction,hooks,handler){
+  let count=0;
+  project.prepare=list=>{
+   count=list.length;
+   list.forEach(({a,b,r},i)=>{
+    buf.set(a.p,caps+i*7);buf.set(b.p,caps+i*7+3);buf[caps+i*7+6]=r
+   });
+   body.forEach(({p,radius},i)=>{buf.set(p,spheres+i*7);buf[spheres+i*7+6]=radius})
+  };
+  function readPoint(p){for(let i=0;i<3;i++)p[i]=buf[base+i]}
+  project.tail=(p,radius)=>{
+   buf.set(p,base);api.tailContact(base*8,caps*8,count,radius);readPoint(p)
+  };
+  project.avoid=(p,radius,scale,ear)=>{
+   buf.set(p,base);api.avoid(base*8,spheres*8,body.length,radius,scale,ear?neckIds[0]:-1,ear?neckIds[1]:-1);readPoint(p)
+  };
+  return project;
+  function project(dt,range,friction,hooks,handler){
    for(let i=0;i<body.length;i++){
     write(i);
     const q=body[i],j=start+9*i;
@@ -139,5 +244,39 @@ function createRigKernel(body,springs,stops,links,contacts,limits,handPoints,nec
    }finally{callback=null}
    for(let i=0;i<body.length;i++)read(i)
   }
- }catch(e){console.warn('骨架约束使用 JS 回退',e);return null}
+ }catch(e){console.warn('骨架约束使用通用 WASM 路径',e);return null}
 }
+
+// Pack the bind pose once. The temporary spatial index is discarded as
+// soon as the binary returns the sparse layer contacts.
+createSurfaceKernel.bindLayers=function(model,material,layers,head,group,mask){
+ const {faces,nv,data,mats}=model;
+ if(faces.length%3||data.length!==nv*16||nv>300000)return null;
+ const textures=[...new Set(mats.map(m=>mask[m.tex]).filter(Boolean))];
+ const start=64,idx=start+data.byteLength,mat=idx+4*faces.length;
+ const layer=mat+4*nv,tex=layer+4*mats.length,alpha=tex+4*mats.length;
+ const headPtr=alpha+textures.length*262144,groups=Math.ceil((headPtr+nv)/8)*8;
+ const bins=groups+4*nv,last=bins+4*262144,pairs=Math.ceil((last+4*faces.length/3)/8)*8;
+ const cells=pairs+144*nv,capacity=Math.max(16384,faces.length*3);
+ const pages=Math.ceil((cells+20*capacity)/65536);
+ if(pages>2048)return null;
+ try{
+  const {memory,api}=physicsInstance(pages),mem=memory.buffer;
+  const u8=new Uint8Array(mem),ints=new Int32Array(mem),floats=new Float64Array(mem);
+  new Float32Array(mem,start,data.length).set(data);
+  ints.set(faces,idx/4);ints.set(material,mat/4);ints.set(layers,layer/4);
+  ints.set(mats.map(m=>textures.indexOf(mask[m.tex])),tex/4);
+  textures.forEach((t,k)=>{for(let i=0;i<262144;i++)u8[alpha+k*262144+i]=t[i*4+3]});
+  u8.set(head,headPtr);ints.set(group,groups/4);
+  const count=api.bindLayers(start,nv,idx,faces.length,mat,layer,tex,alpha,headPtr,groups,bins,cells,capacity,last,pairs);
+  if(count<0)return null;
+  const result=[];
+  for(let i=0;i<count;i++){
+   const p=pairs+72*i,k=p/4,j=p/8;
+   const id=ints[k],a=ints[k+1],b=ints[k+2],c=ints[k+3];
+   result.push({id,a,b,c,mi:material[a],A:floats[j+2],B:floats[j+3],C:floats[j+4],
+    sign:floats[j+5],margin:floats[j+6],inv:floats[j+7],dist:floats[j+8],nx:0,ny:0,nz:0})
+  }
+  return result
+ }catch(e){console.warn('层间配对使用通用 WASM 路径',e);return null}
+};

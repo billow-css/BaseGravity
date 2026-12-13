@@ -1,6 +1,6 @@
 // Standalone PMX fixtures. No packed model, borrowed bones or textures.
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const source=['src/pmx','hybrid/rig','hybrid/surface'].map(k=>fs.readFileSync(__dirname+'/../'+k+'.js','utf8')).join('\n');
+const source=require('./kernel.cjs').read('src/pmx')+'\n'+require('./kernel.cjs').kernel();
 const {parsePMX,rig,hybridSurface}=new Function(source+';return {parsePMX,rig,hybridSurface}')();
 function fixture(enc,width,style,version){
  const parts=[],write=(...n)=>parts.push(Buffer.from(n));

@@ -1,11 +1,11 @@
 {
   "name": "pmx-studio",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "Apache-2.0",
   "scripts": {
     "build": "esbuild tools/import.js --bundle --minify --legal-comments=inline --outfile=desktop/loaders.js",
-    "build:physics": "node tools/build-physics.cjs",
+    "pack:physics": "node tools/pack-physics.cjs",
     "test": "node --test tests/*.test.cjs"
   },
   "dependencies": { "three": "0.180.0" },

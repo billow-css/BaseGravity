@@ -51,7 +51,7 @@ function makePetHand(){
   cam=camera();
   const scene=window.castScene;
   const {hit,owner}=scene.trace(cam.eye,ray(x,y));
-  if(!hit||!owner||carry&&owner.r!==sim)return false;
+  if(!hit||!owner||carry&&owner.r!==sim||!owner.r.surface.petTarget(hit))return false;
   if(!carry)scene.activate(owner);
   const surface=sim.surface,now=performance.now();
   handAt=null;mouthHover=null;
@@ -90,13 +90,17 @@ function makePetHand(){
    if(p.moved>0||running&&age>110&&t-p.sample>=42){
     cam=camera();p.sample=t;
     const {hit,owner}=window.castScene.trace(cam.eye,ray(p.x,p.y));
-    p.visible=!!hit&&owner?.r===sim;
+    p.visible=!!hit&&owner?.r===sim&&s.petTarget(hit);
+    stage.classList.toggle('petting',p.visible);
     if(p.visible){
      if(s.hook&&Math.abs(hit.d-p.depth)>.18)s.end();
      p.depth=hit.d;touch(s,hit,.095);
      p.distance+=p.moved;
      if(p.distance>=38&&t-lastSound>=170){tap(t,true);p.distance=0}
-    }else if(s.hook?.pet)s.end();
+    }else{
+     if(s.hook?.pet)s.end();
+     p.distance=0
+    }
     p.moved=0
    }
    if(s.hook?.pet)s.hook.pressureScale=age<100?.24:t-p.lastMove<100?.105:.035;
@@ -106,12 +110,18 @@ function makePetHand(){
  }
  function draw(){
   const p=gesture;if(!p)return;
-  sprite.hidden=false;
+  // Pin the contact frame to the head silhouette, independently of
+  // the cursor sampling the soft surface. Projection uses CSS pixels.
+  const [x,y,z,f]=cam.project(sim.top.p);
+  sprite.hidden=!p.visible||z<.025;
+  if(sprite.hidden)return;
   for(let i=0;i<frames.length;i++)frames[i].hidden=i!==p.frame;
-  const size=clamp(.235*stage.clientHeight*.61/Math.max(.1,p.depth),92,Math.min(205,stage.clientWidth*.34));
+  const radius=sim.top.radius*f;
+  const size=clamp(radius*4.2,180,Math.min(460,stage.clientWidth*.64,stage.clientHeight*.74));
+  const crown=y-radius*.94;
   sprite.style.width=size+'px';
-  sprite.style.opacity=(p.visible?1:.32)*(p.up===null?1:clamp((p.up+112-performance.now())/65,0,1));
-  sprite.style.transform='translate('+(p.x-size*.72)+'px,'+(p.y-size*.41)+'px)'
+  sprite.style.opacity=p.up===null?1:clamp((p.up+112-performance.now())/65,0,1);
+  sprite.style.transform='translate('+(x-size*.72)+'px,'+(crown-size*.41)+'px)'
  }
  return {start,move,lift,stop,tick,draw,get active(){return !!gesture},
   get held(){return !!gesture&&gesture.up===null}}

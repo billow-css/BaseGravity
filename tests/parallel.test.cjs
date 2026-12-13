@@ -3,8 +3,8 @@ const {Worker:Thread}=require('node:worker_threads');
 const {glb}=require('./fixtures.cjs');
 global.window={};global.self=global;
 require('../desktop/loaders.js');
-const source=['hybrid/rig','hybrid/surface','hybrid/player','desktop/physics-data','desktop/physics','desktop/parallel','desktop/scene']
- .map(f=>fs.readFileSync(__dirname+'/../'+f+'.js','utf8')).join('\n');
+const {kernel,read}=require('./kernel.cjs');
+const source=kernel()+'\n'+read('desktop/parallel')+'\n'+read('desktop/scene');
 class Worker{
  constructor(url){
   this.thread=new Thread(`const {parentPort}=require('node:worker_threads');
@@ -20,7 +20,7 @@ class Worker{
 const {rig,hybridSurface,createRigPool,contactPlanes,collisionMesh,makeCarry}=new Function('Worker','Blob','URL',source+
  ';return {rig,hybridSurface,createRigPool,contactPlanes,collisionMesh,makeCarry}')(Worker,class{constructor([src]){this.src=src}},
  {createObjectURL:b=>b.src,revokeObjectURL(){}});
-const js=new Function(['hybrid/rig','desktop/scene'].map(f=>fs.readFileSync(__dirname+'/../'+f+'.js','utf8')).join('\n')+';return {rig,collisionMesh,contactPlanes}')();
+const portable=new Function(kernel(true)+';return {rig,hybridSurface,collisionMesh,contactPlanes}')();
 async function actor(factory=rig){
  const {model}=await window.readAsset(new File([glb(1)],'a.vrm'));
  const r=factory(model);r.surface=hybridSurface(model,r);
@@ -29,10 +29,10 @@ async function actor(factory=rig){
 }
 test('parallel rig matches serial substeps with changing mesh snapshots and platform',async t=>{
  const pool=createRigPool();t.after(()=>pool.clear());
- const [a,b,peer]=await Promise.all([actor(),actor(js.rig),actor()]);
+ const [a,b,peer]=await Promise.all([actor(),actor(portable.rig),actor()]);
  const platform={low:[-.3,0,-.3],high:[.3,.14,.3]};
- assert.equal(a.r.backend,'wasm');assert.equal(b.r.backend,'js');
- a.peers=[peer];b.peers=[{...peer,query:js.collisionMesh(peer.model,peer.r.surface)}];
+ assert.equal(a.r.backend,'wasm');assert.equal(b.r.backend,'portable');
+ a.peers=[peer];b.peers=[{...peer,query:portable.collisionMesh(peer.model,peer.r.surface)}];
  for(const {r} of [a,b]){r.reset(1.5);r.push([.1,.2,-.1]);r.tune({range:80,friction:70})}
  for(let i=0;i<40;i++){
   peer.r.surface.sync();peer.r.surface.display(true);
@@ -52,8 +52,8 @@ test('parallel rig matches serial substeps with changing mesh snapshots and plat
  a.r.pose.freeze(a.r.top);
  assert.equal(pool.start([a,peer],peer.r,[],null,1,9.8),null)
 });
-const jsSurface=new Function(['hybrid/rig','hybrid/surface'].map(f=>fs.readFileSync(__dirname+'/../'+f+'.js','utf8')).join('\n')+';return hybridSurface')();
-async function dressed(n=6,surface=hybridSurface,factory=surface===jsSurface?js.rig:rig){
+const portableSurface=portable.hybridSurface;
+async function dressed(n=6,surface=hybridSurface,factory=surface===portableSurface?portable.rig:rig){
  const {model}=await window.readAsset(new File([glb(1)],'shirt.vrm'));
  const data=Array.from(model.data),faces=Array.from(model.faces);
  const bone=model.bones.findIndex(b=>b.label==='chest');
@@ -77,9 +77,9 @@ async function dressed(n=6,surface=hybridSurface,factory=surface===jsSurface?js.
 }
 test('worker cloth, released pressure, morphs, skinning and picking survive handoff',async t=>{
  const pool=createRigPool();t.after(()=>pool.clear());
- const [a,b]=await Promise.all([dressed(),dressed(6,jsSurface)]);
+ const [a,b]=await Promise.all([dressed(),dressed(6,portableSurface)]);
  const x=a.r.surface,y=b.r.surface;
- assert.equal(x.backend,"wasm");assert.equal(y.backend,"js");
+ assert.equal(x.backend,"wasm");assert.equal(y.backend,"portable");
  for(let i=0;i<24;i++){
   if(i===8){a.model.mats.at(-1).hidden=b.model.mats.at(-1).hidden=true}
   if(i===14){x.settings.cloth=y.settings.cloth=.35}
@@ -97,11 +97,8 @@ test('worker cloth, released pressure, morphs, skinning and picking survive hand
  }
 });
 if(process.env.PMX_BENCH==='1')test('four dressed actors, two fixed substeps per frame',async t=>{
- const baseline=new Function('Worker','Blob','URL',source+
-  ';createRigKernel=createBVHKernel=createSurfaceKernel=undefined;return createRigPool')(Worker,class{constructor([src]){this.src=src}},
-  {createObjectURL:b=>b.src,revokeObjectURL(){}});
- const previous=new Function('Worker','Blob','URL',source+
-  ';createRigKernel=function createRigKernel(){return null};createBVHKernel=function createBVHKernel(){return null};return createRigPool')(Worker,class{constructor([src]){this.src=src}},
+ const baseline=new Function('Worker','Blob','URL',kernel(true)+'\n'+read('desktop/parallel')+
+  ';return createRigPool')(Worker,class{constructor([src]){this.src=src}},
   {createObjectURL:b=>b.src,revokeObjectURL(){}});
  async function setup(factory,surface,solver){
   const pool=factory();t.after(()=>pool.clear());
@@ -121,15 +118,15 @@ if(process.env.PMX_BENCH==='1')test('four dressed actors, two fixed substeps per
    return elapsed/frames
   }
  }
- const runJS=await setup(baseline,jsSurface),prior=await setup(previous,hybridSurface,js.rig),wasm=await setup(createRigPool,hybridSurface);
- await runJS(35);await prior(35);await wasm(35);
+ const runPortable=await setup(baseline,portableSurface),wasm=await setup(createRigPool,hybridSurface);
+ await runPortable(35);await wasm(35);
  for(let i=0;i<3;i++){
-  const a=await runJS(50),old=await prior(50),b=await wasm(50);
-  console.log('ms/frame JS',a.toFixed(2),'surface-only',old.toFixed(2),'WASM',b.toFixed(2))
+  const a=await runPortable(50),b=await wasm(50);
+  console.log('ms/frame portable WASM',a.toFixed(2),'WASM',b.toFixed(2))
  }
 });
-test('12 native rounds match JS through suspension, release, drag and impact',async()=>{
- const [a,b]=await Promise.all([actor(),actor(js.rig)]);
+test('12 native rounds match portable WASM through suspension, release, drag and impact',async()=>{
+ const [a,b]=await Promise.all([actor(),actor(portable.rig)]);
  for(let i=0;i<260;i++){
   for(const {r} of [a,b]){
    const wrist=r.limits[0].c;
@@ -142,11 +139,11 @@ test('12 native rounds match JS through suspension, release, drag and impact',as
   assert.deepEqual(a.r.snapshot(),b.r.snapshot(),'substep '+i)
  }
 });
-test('native BVH matches JS nearest points, animated refits, hidden faces and misses',async()=>{
+test('native BVH matches portable WASM nearest points, animated refits, hidden faces and misses',async()=>{
  const {model,r}=await dressed(16),s=r.surface;
  model.mats[2].hidden=true;
- const native=collisionMesh(model,s),reference=js.collisionMesh(model,s);
- assert.equal(native.backend,'wasm');assert.equal(reference.backend,'js');
+ const native=collisionMesh(model,s),reference=portable.collisionMesh(model,s);
+ assert.equal(native.backend,'wasm');assert.equal(reference.backend,'portable');
  let hits=0;
  for(let j=0;j<8;j++){
   s.out[2+j*4]+=j*.001;
@@ -162,7 +159,7 @@ test('native BVH matches JS nearest points, animated refits, hidden faces and mi
 });
 if(process.env.PMX_BENCH==='1')test('BVH refit plus 64 closest-point queries',async()=>{
  const {r,model}=await dressed(90),s=r.surface;
- const snapshot={base:s.base,out:s.out,outputVersion:0};const a=js.collisionMesh(model,snapshot),b=collisionMesh(model,snapshot);
+ const snapshot={base:s.base,out:s.out,outputVersion:0};const a=portable.collisionMesh(model,snapshot),b=collisionMesh(model,snapshot);
  const points=Array.from({length:64},(_,i)=>[.17*Math.cos(i),1.43+.12*Math.sin(i),.15]);
  function run(fn,n){
   const t=performance.now();
@@ -173,7 +170,7 @@ if(process.env.PMX_BENCH==='1')test('BVH refit plus 64 closest-point queries',as
   return (performance.now()-t)/n
  }
  run(a,15);run(b,15);
- for(let j=0;j<3;j++)console.log('BVH ms JS',run(a,50).toFixed(2),'WASM',run(b,50).toFixed(2))
+ for(let j=0;j<3;j++)console.log('BVH ms portable WASM',run(a,50).toFixed(2),'WASM',run(b,50).toFixed(2))
 });
 function spineAngle(r){
  const lo=r.trunk.hips(),hi=r.trunk.torso();
@@ -181,7 +178,7 @@ function spineAngle(r){
  return Math.acos(Math.min(1,Math.max(-1,(trace-1)/2)))*180/Math.PI
 }
 test('thorax and pelvis share one pivot with independent collision, skinning and locks',async()=>{
- const a=await actor(),b=await actor(js.rig);
+ const a=await actor(),b=await actor(portable.rig);
  const {r,model}=a,{waist,lower,upper}=r.trunk;
  const index=name=>model.bones.findIndex(x=>x.label===name);
  assert.equal(r.active[index('hips')].b,r.trunk.pelvis);
@@ -236,5 +233,70 @@ test('partial geometry, landing and four carry styles keep the waist connected',
    }
   }
   if(!style)for(const q of r.body)assert.ok(Math.hypot(...q.p.map((x,i)=>x-q.old[i]))<.003)
+ }
+});
+test('head contact deforms the surface without adding a skeletal impulse',async()=>{
+ const {r,model}=await dressed();
+ const s=r.surface;
+ s.reset();
+ const h=s.pick([0,s.pt(0)[1]+.06,1],[0,0,-1]);
+ assert.ok(s.petTarget(h));
+ assert.equal(s.petTarget(s.pick([0,1.43,2],[0,0,-1])),false);
+ const neck=model.bones.findIndex(b=>b.label==='neck');
+ const ids=h.ids.map(i=>i*16+8);
+ for(const i of ids)model.data[i]=neck;
+ assert.equal(s.petTarget(h),false);
+ for(const i of ids)model.data[i]=model.bones.findIndex(b=>b.label==='head');
+ const prev=r.body.map(q=>q.old.slice());
+ const c=s.start(h);c.pet=true;c.pressureScale=.18;
+ s.slide({...h,p:h.p.map((v,i)=>i?v:v+.015)});
+ for(let i=0;i<12;i++)s.advance(1/120,true);
+ assert.ok(s.compression>0);
+ assert.deepEqual(r.body.map(q=>q.old),prev);
+});
+test('waist stays within combined limits under sustained rotation and conflicting pins',async()=>{
+ const rigs=[(await actor()).r,(await actor(portable.rig)).r];
+ for(const [locks,part,spin] of [
+  [['head'],'pelvis','pitch'],[['hip','shoulder'],'chest','yaw'],
+  [['head','hip'],'chest','pitch'],[['chest'],'pelvis','yaw'],[[],'chest','yaw']
+ ]){
+  const drags=rigs.map(r=>{
+   r.tune({range:40});r.reset(4);
+   const {lower,upper}=r.trunk;
+   for(const key of locks)r.pose.freeze({head:r.top,hip:lower[0],shoulder:upper[0],chest:r.trunk.chest}[key]);
+   const d={a:r.trunk[part]};
+   r.pose.begin(d,{upV:[0,1,0],rightV:[1,0,0]});return d
+  });
+  for(let i=0;i<300;i++){
+   for(const [j,r] of rigs.entries()){
+    const d=drags[j];
+    d.rotation[spin]+=.055;
+    d.target=[.7*Math.cos(i*.04),3.75+.4*Math.sin(i*.04),.45*Math.sin(i*.04)];
+    r.step(1/120,0,d);
+    for(const [q,p] of r.pose.fixed)assert.deepEqual(q.p,p)
+   }
+   const r=rigs[0],lo=r.trunk.hips(),hi=r.trunk.torso();
+   const at=(i,j)=>lo[i].reduce((s,x,k)=>s+x*hi[j][k],0);
+   const x=at(2,1)-at(1,2),y=at(0,2)-at(2,0),z=at(1,0)-at(0,1);
+   const angle=spineAngle(r)*Math.PI/180;
+   const ratio=angle*Math.hypot(x/(x>0?.92:.44),y/.54,z/.48)/(Math.hypot(x,y,z)||1);
+   assert.ok(angle<.37&&ratio<.402,locks+' '+i+' '+ratio);
+   for(const [q,basis,sign] of [[r.trunk.pelvis,lo,-1],[r.trunk.chest,hi,1]]){
+    const depth=q.p.reduce((a,x,j)=>a+(x-r.trunk.waist.p[j])*basis[2][j],0);
+    assert.ok(depth*sign>0)
+   }
+  }
+  assert.deepEqual(rigs[0].snapshot(),rigs[1].snapshot())
+ }
+});
+test('offline worker and page embed the exact release WASM binary',()=>{
+ for(const name of ['physics','solver']){
+  const bytes=fs.readFileSync(__dirname+'/../desktop/'+name+'.wasm');
+  const embedded=new Function(read('desktop/physics-data')+';return '+name+'Bytes')();
+  assert.deepEqual(Buffer.from(embedded,'base64'),bytes);
+  const mod=new WebAssembly.Module(bytes);
+  for(const key of ['name','linking','sourceMappingURL','.debug_info','.debug_line','reloc.CODE']){
+   assert.equal(WebAssembly.Module.customSections(mod,key).length,0)
+  }
  }
 });

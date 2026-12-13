@@ -172,7 +172,7 @@
   window.povMouse.sync();
   const tips=drag?.arms?'滚轮调手间距   ·   松开 G 放手':drag?'滚轮调距离   ·   按住 E 旋转   ·   右键或 F 冻结   ·   R 解冻':carry?.lying?'A / D 侧身   ·   空白处右键转头   ·   H 起身':player&&!ball?'WASD 移动   ·   长按 G 牵手   ·   H 抱起或放下':'左键拖拽   ·   滚轮缩放   ·   K 开始或暂停';
   const guideText=player&&!carry&&!drag&&$id('holdMenu').hidden
-   ?(window.povMouse.active?'鼠标转头   ·   左键抓取   ·   右键轻拍   ·   Alt 释放鼠标   ·   H 抱起':'点击场景控制视角   ·   V 切换飞行'):tips;
+   ?(window.povMouse.active?'鼠标转头   ·   左键抓取   ·   右键摸头   ·   Alt 释放鼠标   ·   H 抱起':'点击场景控制视角   ·   V 切换飞行'):tips;
   hint.innerHTML=guideText.replace(/Alt|长按 G|按住 E|右键|左键|滚轮|空格|WASD|A \/ D|[FHRK]/g,key=>'<kbd>'+key+'</kbd>');
   if(!$id('holdMenu').hidden){close();document.body.classList.remove('clean')}
  }
@@ -209,7 +209,7 @@
  for(const p of guide.querySelectorAll('p')){
   if(p.textContent.includes('Q 下降')||p.textContent.includes('Shift 加左键')||p.textContent.includes('按住 Z'))p.remove()
  }
- guide.insertAdjacentHTML('afterbegin','<h2>快捷操作</h2><p>Q 角色与导入　Z 撤销放入<br>P 设置　K 播放或暂停　F8 截图<br>Home 视角复位　中键拖动平移<br>飞行和 POV 抓住后滚轮拉近或推远。POV 转头时抓取目标跟随准星。按住 E 旋转，右键或 F 冻结当前部位，R 全部解冻。<br>飞行时空格上升，Shift 下降。POV 时空格跳跃，Shift 潜行。<br>V 切换飞行与 POV。POV 下移动鼠标转头，左键按准星抓取。Alt（Option）释放鼠标，右键角色可删除、雕像化、切换配件或表情。右键物件可编辑、复位或删除。点击场景恢复。抱起时恢复自由指针。<br>POV 对准角色右键轻拍，按住移动抚摸，也可用 Shift + 右键。抱起时直接在角色上右键抚摸，空白处右键转头。左键选中后右键优先冻结。<br>载入角色后，按 Q 勾选「追加角色」可放入多只。点击身体即可选中。<br>点击场景后按 Tab 隐藏或显示界面。按 Esc 切回球体。若浏览器先解除了鼠标锁定，再按一次。</p>');
+ guide.insertAdjacentHTML('afterbegin','<h2>快捷操作</h2><p>Q 角色与导入　Z 撤销放入<br>P 设置　K 播放或暂停　F8 截图<br>Home 视角复位　中键拖动平移<br>飞行和 POV 抓住后滚轮拉近或推远。POV 转头时抓取目标跟随准星。按住 E 旋转，右键或 F 冻结当前部位，R 全部解冻。<br>飞行时空格上升，Shift 下降。POV 时空格跳跃，Shift 潜行。<br>V 切换飞行与 POV。POV 下移动鼠标转头，左键按准星抓取。Alt（Option）释放鼠标，右键角色可删除、雕像化、切换配件或表情。右键物件可编辑、复位或删除。点击场景恢复。抱起时恢复自由指针。<br>POV 对准头部右键轻拍，按住移动抚摸，也可用 Shift + 右键。抱起时直接在头部右键抚摸，空白处右键转头。左键选中后右键优先冻结。<br>载入角色后，按 Q 勾选「追加角色」可放入多只。点击身体即可选中。<br>点击场景后按 Tab 隐藏或显示界面。按 Esc 切回球体。若浏览器先解除了鼠标锁定，再按一次。</p>');
  close();sync();document.body.classList.add('park');stage.focus({preventScroll:true})
 })();
 
