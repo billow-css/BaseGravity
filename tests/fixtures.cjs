@@ -1,5 +1,5 @@
 // Minimal geometry generated entirely in memory. No third-party models.
-function glb(version){
+function glb(version,options={}){
  const nodes=[],accessors=[],bufferViews=[],chunks=[];
  let size=0;
  function attr(type,array,extra={}){
@@ -34,7 +34,12 @@ function glb(version){
   primitive.targets=[{POSITION:attr('VEC3',new Float32Array([0,-.018,0,0,-.018,0,0,0,0]),{min:[0,-.018,0],max:[0,0,0]})}];
   g.extensions=version?{VRMC_vrm:{specVersion:'1.0',humanoid:{humanBones},expressions:{preset:{aa:{morphTargetBinds:[{node,index:0,weight:1}]}}}}}:
    {VRM:{humanoid:{humanBones:Object.entries(humanBones).map(([bone,b])=>({bone,...b}))},blendShapeMaster:{blendShapeGroups:[{presetName:'a',binds:[{mesh:0,index:0,weight:100}]}]}}};
-  g.extensionsUsed=Object.keys(g.extensions)
+  g.extensionsUsed=Object.keys(g.extensions);
+  if(options.jointName){
+   delete g.extensions;delete g.extensionsUsed;
+   for(const [key,b] of Object.entries(humanBones))nodes[b.node].name=options.jointName(key);
+   g.meshes[0].extras={targetNames:['jawOpen']}
+  }
  }
  g.buffers=[{byteLength:size}];
  const json=Buffer.from(JSON.stringify(g));const pad=Buffer.alloc((4-json.length%4)%4,32);

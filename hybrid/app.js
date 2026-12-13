@@ -626,7 +626,7 @@ function describe(model,r,images,missing,file){
  $('ball').textContent=r.ball?(storedModel?'返回角色':'载入角色'):'切回球体';
  $('joints').hidden=!!r.ball;$('variants').hidden=$('variants').options.length<2||(!window.readAsset&&(r.ball||!file));
  for(const el of [$('cloth'),$('softness')])el.disabled=!!r.ball;
- document.querySelector('.badge').textContent=r.ball?'P1':/\.vrm$/i.test(file?.name)?'VRM':'PMX';
+ document.querySelector('.badge').textContent=r.ball?'P1':file?.name?.split('.').pop().toUpperCase()||'PMX';
  msg(missing?'缺少 '+missing+' 张贴图，请导入包含贴图的文件夹。':'',6500)
 }
 function showBall(){
@@ -1126,13 +1126,14 @@ async function loadModel(file,files=[]){
  const append=window.castScene?.append;
  let ticket=++serial;loading=true;$('ball').textContent='取消加载';msg("正在载入模型和贴图…");
  try{
-  const saved=typeof file==='string';
+  const saved=typeof file==='string',sourceId=saved?file:null;
   if(saved){
    [file,...files]=await window.modelLibrary.retrieve(file);
    if(ticket!==serial)return
   }
   function remember(r,dependencies){
-   if(file&&!saved)window.modelLibrary?.remember(file,dependencies,r)
+   if(saved)window.modelLibrary?.updatePreview(sourceId,r);
+   else if(file)window.modelLibrary?.remember(file,dependencies,r)
   }
   if(file&&/\.(vrm|glb|fbx)$/i.test(file.name)){
    if(!window.readAsset)throw Error('导入器尚未加载');
@@ -1141,7 +1142,7 @@ async function loadModel(file,files=[]){
    const {model,images,missing,avatar}=asset;
    if(!avatar){
     const prop=window.castScene.addProp(asset);remember(prop,asset.dependencies);
-    msg('已放入静态网格 · 按 Q 调整位置和大小'+(missing?' · 部分贴图缺失':''),3600);return
+    msg((/\.glb$/i.test(file.name)?'未识别人形骨骼，已作为物件放入':'已放入静态网格')+' · 按 Q 编辑或删除'+(missing?' · 部分贴图缺失':''),3600);return
    }
    const args=[model,rig(model),images,missing,file];
    install(...args,append);storedModel=args;remember(args[1],asset.dependencies);return

@@ -119,16 +119,25 @@ function staticProp({model,images,fbx}){
  if(!(span>1e-6))throw Error('静态网格大小无效');
  const meters=fbx&&span>25?.01:1;
  const unit=span*meters>20||span*meters<.05?2/span:meters;
- const p={P:[],model,surface,x:0,y:0,z:-1,angle:0,size:1,update};
+ const initial={x:0,y:0,z:-1,angle:0,pitch:0,roll:0,size:1};
+ const p={P:[],model,surface,...initial,update,reset(){Object.assign(p,initial);update()}};
  surface.pick=meshPicker(model,base,surface.out,[]);
  function update(){
-  const theta=p.angle*Math.PI/180,c=Math.cos(theta)*unit*p.size,s=Math.sin(theta)*unit*p.size;
-  const m=surface.matrices;
-  m.set([c,0,-s,0,0,unit*p.size,0,0,s,0,c,0,p.x-c*center[0]-s*center[2],p.y-unit*p.size*center[1],p.z+s*center[0]-c*center[2],1]);
-  for(let j=0,i=0;j<data.length;j+=16,i+=3){
-   base[i]=data[j]*m[0]+data[j+2]*m[8]+m[12];
-   base[i+1]=data[j+1]*m[5]+m[13];
-   base[i+2]=data[j]*m[2]+data[j+2]*m[10]+m[14]
+  // Local Z roll, X pitch, then world Y yaw about the base pivot.
+  const rad=Math.PI/180;
+  const cy=Math.cos(p.angle*rad),sy=Math.sin(p.angle*rad);
+  const cx=Math.cos(p.pitch*rad),sx=Math.sin(p.pitch*rad);
+  const cz=Math.cos(p.roll*rad),sz=Math.sin(p.roll*rad);
+  const m=surface.matrices,scale=unit*p.size;
+  const axes=[[cy*cz+sy*sx*sz,cx*sz,cy*sx*sz-sy*cz],
+   [sy*sx*cz-cy*sz,cx*cz,cy*sx*cz+sy*sz],[sy*cx,-sx,cy*cx]];
+  for(let k=0;k<3;k++){
+   for(let j=0;j<3;j++)m[4*j+k]=axes[j][k]*scale;
+   m[12+k]=[p.x,p.y,p.z][k]-m[k]*center[0]-m[4+k]*center[1]-m[8+k]*center[2]
+  }
+  m[15]=1;
+  for(let j=0,i=0;j<data.length;j+=16,i+=3)for(let k=0;k<3;k++){
+   base[i+k]=data[j]*m[k]+data[j+1]*m[k+4]+data[j+2]*m[k+8]+m[k+12]
   }
   surface.poseVersion++;surface.outputVersion++;dirty=true
  }
@@ -191,8 +200,11 @@ function makeScene(){
   refresh()
  }
  function trace(eye,d){
-  let best=platform?.distance(eye,d)??Infinity,hit=null,owner;
-  for(const p of props)best=Math.min(best,p.surface.pick(eye,d)?.d??Infinity);
+  let best=platform?.distance(eye,d)??Infinity,hit=null,owner,prop;
+  for(const p of props){
+   const h=p.surface.pick(eye,d);
+   if(h&&h.d<best){best=h.d;prop=p}
+  }
   if(sim.ball){
    const h=sim.surface.pick(eye,d);
    if(h&&h.d<best)hit=h
@@ -201,7 +213,7 @@ function makeScene(){
    const h=a.r.surface.pick(eye,d);
    if(h&&h.d<best){best=h.d;owner=a;hit=h}
   }
-  return {owner,hit}
+  return {owner,hit,prop:hit?undefined:prop}
  }
  function pick(eye,d){
   const {owner,hit}=trace(eye,d);activate(owner);return hit

@@ -68,21 +68,29 @@
   const b=$id(id);b.innerHTML=svg(icon)+label;imports.append(b)
  }
  $id('files').accept='.pmx,.vrm,.glb,.fbx,image/*';
- const formats=document.createElement('small');formats.textContent='角色  PMX / VRM　·　静态网格  GLB / FBX';
+ const formats=document.createElement('small');formats.textContent='PMX · VRM · GLB 人形　/　GLB · FBX 物件';
  imports.append(formats);cast.append(imports);
  const scenery=document.createElement('div');scenery.id='scenery';cast.append(scenery);
- function propControls(prop){
-  const box=document.createElement('details'),title=document.createElement('summary');
-  title.textContent=prop.model.name;box.append(title);
-  for(const [k,caption,min,max,step] of [['x','左右',-5,5,.01],['y','高度',-2,5,.01],['z','前后',-5,5,.01],['angle','旋转',-180,180,1],['size','大小',.05,5,.01]]){
-   const row=document.createElement('label'),slider=document.createElement('input'),value=document.createElement('output');
-   Object.assign(slider,{type:'range',min,max,step,value:prop[k]});
-   const show=()=>value.textContent=prop[k]+(k==='size'?'×':k==='angle'?'°':' m');
-   slider.oninput=()=>{prop[k]=+slider.value;prop.update();show()};show();
-   row.append(caption,slider,value);box.append(row)
-  }
-  const del=document.createElement('button');del.textContent='移除静态网格';
-  del.onclick=()=>scene.removeProp(prop);box.append(del);return box
+ let editingProp=null;
+ function propControls(prop,i){
+  const box=document.createElement('div'),row=document.createElement('div'),title=document.createElement('strong');
+  row.className='propRow';box.className='propBox';
+  title.textContent=(i+1)+'　'+prop.model.name;title.title=prop.model.name;
+  const edit=document.createElement('button'),del=document.createElement('button');
+  edit.textContent=editingProp===prop?'收起':'编辑';
+  edit.setAttribute('aria-expanded',editingProp===prop);
+  edit.onclick=()=>{editingProp=editingProp===prop?null:prop;refreshProps()};
+  del.className='deleteProp';del.textContent='删除';del.title='从场景中删除，保留模型库副本';
+  del.onclick=()=>scene.removeProp(prop);
+  row.append(title,edit,del);box.append(row);
+  if(editingProp===prop)box.append(propEditor(prop));
+  return box
+ }
+ function refreshProps(){
+  if(!scene.props.includes(editingProp))editingProp=null;
+  scenery.hidden=!scene.props.length;
+  const title=document.createElement('h3');title.textContent='场景物件 · '+scene.props.length;
+  scenery.replaceChildren(title,...scene.props.map(propControls))
  }
  const back=$id('ball');cast.append(back);back.addEventListener('click',close);
  tools.replaceChildren(quick,help,settings,photo,hide,full,resetView);
@@ -95,7 +103,7 @@
   $id('removeActor').onclick=()=>scene.remove();
   window.refreshCast=()=>{
    window.actorMenu?.close();
-   scenery.replaceChildren(...scene.props.map(propControls));
+   refreshProps();
    options.hidden=!scene.actors.length;
    if(options.hidden)$id('appendActor').checked=false;
    $id('platform').textContent=scene.platform?'撤掉平台':'放置平台';
@@ -109,7 +117,8 @@
    }))
   };
   window.refreshCast();
-  window.modelLibrary=mountLibrary(cast,imports)
+  window.modelLibrary=mountLibrary(cast,imports);
+  options.after(scenery)
  }
  const proxy=(id,ico,label)=>button('do-'+id,ico,label,()=>{$id(id).click();stage.focus({preventScroll:true})});
  const start=proxy('play','play','开始'),pushBtn=proxy('push','push','推一下');
@@ -198,7 +207,7 @@
  for(const p of guide.querySelectorAll('p')){
   if(p.textContent.includes('Q 下降')||p.textContent.includes('Shift 加左键')||p.textContent.includes('按住 Z'))p.remove()
  }
- guide.insertAdjacentHTML('afterbegin','<h2>快捷操作</h2><p>Q 角色与导入　Z 撤销放入<br>P 设置　K 播放或暂停　F8 截图<br>Home 视角复位　中键拖动平移<br>飞行和 POV 抓住后滚轮拉近或推远。POV 转头时抓取目标跟随准星。按住 E 旋转，右键或 F 冻结当前部位，R 全部解冻。<br>飞行时空格上升，Shift 下降。POV 时空格跳跃，Shift 潜行。<br>V 切换飞行与 POV。POV 下移动鼠标转头，左键按准星抓取。Alt（Option）释放鼠标，右键角色可删除、雕像化、切换配件或表情。点击场景恢复。抱起时恢复自由指针。<br>载入角色后，按 Q 勾选「追加角色」可放入多只。点击身体即可选中。<br>点击场景后按 Tab 隐藏或显示界面。按 Esc 切回球体。若浏览器先解除了鼠标锁定，再按一次。</p>');
+ guide.insertAdjacentHTML('afterbegin','<h2>快捷操作</h2><p>Q 角色与导入　Z 撤销放入<br>P 设置　K 播放或暂停　F8 截图<br>Home 视角复位　中键拖动平移<br>飞行和 POV 抓住后滚轮拉近或推远。POV 转头时抓取目标跟随准星。按住 E 旋转，右键或 F 冻结当前部位，R 全部解冻。<br>飞行时空格上升，Shift 下降。POV 时空格跳跃，Shift 潜行。<br>V 切换飞行与 POV。POV 下移动鼠标转头，左键按准星抓取。Alt（Option）释放鼠标，右键角色可删除、雕像化、切换配件或表情。右键物件可编辑、复位或删除。点击场景恢复。抱起时恢复自由指针。<br>载入角色后，按 Q 勾选「追加角色」可放入多只。点击身体即可选中。<br>点击场景后按 Tab 隐藏或显示界面。按 Esc 切回球体。若浏览器先解除了鼠标锁定，再按一次。</p>');
  close();sync();document.body.classList.add('park');stage.focus({preventScroll:true})
 })();
 
@@ -308,6 +317,25 @@ function installPovMouse(reticle,clearPanel,refresh){
  return {enter,leave,sync,get active(){return active}}
 }
 
+// Shared inspector for the object list and the in-scene context menu.
+function propEditor(prop){
+ const box=document.createElement('div'),sliders=[];
+ box.className='propEditor';
+ for(const [key,caption,min,max,step] of [['x','左右',-8,8,.01],['y','高度',-3,8,.01],['z','前后',-8,8,.01],['angle','转向',-180,180,1],['pitch','俯仰',-180,180,1],['roll','侧倾',-180,180,1],['size','大小',.05,8,.01]]){
+  const row=document.createElement('label'),slider=document.createElement('input'),value=document.createElement('output');
+  Object.assign(slider,{type:'range',min,max,step,name:key});
+  const show=()=>{
+   slider.value=prop[key];
+   value.textContent=prop[key]+(key==='size'?'×':step===1?'°':' m')
+  };
+  slider.oninput=()=>{prop[key]=+slider.value;prop.update();show()};
+  sliders.push(show);show();row.append(caption,slider,value);box.append(row)
+ }
+ const reset=document.createElement('button');reset.textContent='恢复初始位置和大小';
+ reset.onclick=()=>{prop.reset();sliders.forEach(show=>show())};
+ box.append(reset);return box
+}
+
 function installActorMenu(scene,closePanel){
  const menu=document.createElement('div');
  menu.id='actorMenu';menu.hidden=true;menu.setAttribute('role','dialog');
@@ -324,8 +352,19 @@ function installActorMenu(scene,closePanel){
   glove:'手套',shoes:'鞋子','pants-metal':'裤装金属件','pants-leather':'裤装皮饰',
   'vest-metal':'背心金属件','vest-leather':'背心皮饰','topzip-metal':'拉链'};
  const accessory=/帽|眼鏡|眼镜|飾|饰|围巾|手套|护目|面具|リボン|アクセ|メガネ|髪留|帽子|マフラー|goggles|glasses|scarf|ribbon|bracelet|necklace|earring|hairpin|accessor|backpack|belt|glove|pendant|ヘッドホン|headphone|choker|\bhat\b/i;
+ function openProp(prop,x,y){
+  closePanel();close();
+  menu.setAttribute('aria-label','编辑静态网格');
+  const top=label('div',''),exit=action('×',close);top.className='contextHead';
+  exit.setAttribute('aria-label','关闭');
+  top.append(label('strong',prop.model.name),exit);
+  const del=action('从场景删除',()=>{close();scene.removeProp(prop)});
+  del.className='deleteProp';
+  menu.append(top,propEditor(prop),del);place(x,y,exit)
+ }
  function open(a,x,y){
   closePanel();close();
+  menu.setAttribute('aria-label','角色操作');
   const {r,model}=a;
   const title=label('strong',(scene.actors.indexOf(a)+1)+'　'+(model.name||'PMX'));
   const top=document.createElement('div');top.className='contextHead';
@@ -395,6 +434,9 @@ function installActorMenu(scene,closePanel){
   if(tabs.children.length){
    menu.append(tabs,pages);tabs.firstChild.click()
   }
+  place(x,y,exit)
+ }
+ function place(x,y,exit){
   menu.hidden=false;menu.scrollTop=0;
   function position(at,size,limit){
    return clamp(at+size+14<=limit?at+6:at-size-6,8,Math.max(8,limit-size-8))+'px'
@@ -411,6 +453,9 @@ function installActorMenu(scene,closePanel){
   if(e.code==='Escape'){
    e.stopImmediatePropagation();e.preventDefault();close();return
   }
+  if(menu.contains(e.target)&&e.target.type==='range'&&/^(Arrow|Home|End|Page)/.test(e.code)){
+   e.stopImmediatePropagation();return
+  }
   if(!['Tab','Space','Enter'].includes(e.code))close();
   else e.stopImmediatePropagation()
  },true);
@@ -419,10 +464,11 @@ function installActorMenu(scene,closePanel){
   close();
   const available=option||e.altKey||(player&&!window.povMouse.active);
   if(e.button!==2){option=false;return}
-  if(!available||!stage.contains(e.target)||drag||pointer||carry||!cam||!scene.actors.length)return;
+  if(!available||!stage.contains(e.target)||drag||pointer||carry||!cam||(!scene.actors.length&&!scene.props.length))return;
   e.preventDefault();e.stopImmediatePropagation();
-  const [x,y]=xy(e),{owner}=scene.trace(cam.eye,ray(x,y));
-  if(owner){menu.style.maxHeight='';open(owner,e.clientX,e.clientY)}
+  const [x,y]=xy(e),{owner,prop}=scene.trace(cam.eye,ray(x,y));
+  if(prop)openProp(prop,e.clientX,e.clientY);
+  else if(owner)open(owner,e.clientX,e.clientY)
  },true);
  menu.oncontextmenu=e=>e.preventDefault();
  window.addEventListener('resize',close);

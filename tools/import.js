@@ -34,18 +34,65 @@ async function readAsset(file, files=[file]){
   result.missing=missing;result.dependencies=[...urls.keys()];return result
  }finally{for(const url of urls.values())URL.revokeObjectURL(url)}
 }
+// Prefer explicit humanoid metadata. For ordinary GLBs only examine
+// actual skin joints, never similarly named objects elsewhere in a scene.
+function humanoidKey(name){
+ const key=name.normalize('NFKC').toLowerCase().split(/[:|]/).pop()
+  .replace(/[ ._\-]/g,'').replace(/^(mixamorig\d*|jbip|bip0*1|def|armature)/,'');
+ if(/^(head|頭|头)$/.test(key))return 'head';
+ if(/^(neck0*1?|首|脖子)$/.test(key))return 'neck';
+ if(/^(hips|pelvis|腰|下半身)$/.test(key))return 'hips';
+ const names=[
+  ['UpperArm','upperarm|arm|上腕|腕|上臂'],['LowerArm','forearm|lowerarm|elbow|ひじ|肘|前臂|小臂'],
+  ['Hand','hand|wrist|手首|手腕|手'],['UpperLeg','upleg|upperleg|thigh|足|大腿'],
+  ['LowerLeg','leg|lowerleg|shin|calf|knee|ひざ|膝|小腿'],['Foot','foot|ankle|足首|脚踝|脚']
+ ];
+ for(const [part,aliases] of names){
+  for(const [side,re] of [['left','left|l|左'],['right','right|r|右']]){
+   if(new RegExp('^(?:(?:'+re+')(?:'+aliases+')|(?:'+aliases+')(?:'+re+'))$').test(key))return side+part
+  }
+ }
+}
+function glbSkeleton(root,parser){
+ const joints=new Set(),byName=new Map(),map=new Map();
+ root.traverseVisible(o=>{
+  if(!o.isSkinnedMesh||!o.geometry.attributes.skinWeight||!o.geometry.attributes.skinIndex)return;
+  for(const b of o.skeleton.bones)joints.add(b)
+ });
+ const ext=parser.json.extensions||{},tags=new Map();
+ for(const [key,b] of Object.entries(ext.VRMC_vrm?.humanoid?.humanBones||{}))tags.set(b.node,key);
+ for(const b of ext.VRM?.humanoid?.humanBones||[])tags.set(b.node,b.bone);
+ for(const b of joints){
+  const id=parser.associations.get(b)?.nodes;
+  const key=tags.get(id)||humanoidKey(parser.json.nodes[id]?.name||b.name);
+  if(!key||byName.has(key))continue;
+  map.set(b,key);byName.set(key,b.getWorldPosition(new Vector3()))
+ }
+ const head=byName.get('head');
+ if(!head)return null;
+ for(const side of ['left','right']){
+  for(const chain of [['UpperArm','LowerArm','Hand'],['UpperLeg','LowerLeg','Foot']]){
+   const [a,b,c]=chain.map(key=>byName.get(side+key));
+   if(!a||!b||!c||a.distanceTo(b)<1e-6||b.distanceTo(c)<1e-6)return null
+  }
+  if(head.y<=byName.get(side+'Foot').y+1e-6)return null
+ }
+ return map
+}
 function convert(root,parser,name,avatar,fbx){
  root.updateMatrixWorld(true);
  const ext=parser?.json.extensions||{},v1=ext.VRMC_vrm,v0=ext.VRM;
+ const inferred=!avatar&&!fbx?glbSkeleton(root,parser):null;
+ if(inferred)avatar=true;
  const human=new Map(),bones=[],ids=new Map(),parts=[],images=[],mats=[],presets=new Map();
  const assoc=o=>parser?.associations.get(o)||{};
  const orient=new Matrix4(),point=new Vector3(),uv=new Vector2();
  if(avatar){
-  if(!v1&&!v0)throw Error('未找到 VRM 人形扩展');
+  if(!inferred&&!v1&&!v0)throw Error('未找到 VRM 人形扩展');
   for(const [key,b] of Object.entries(v1?.humanoid?.humanBones||{}))human.set(b.node,key);
   for(const b of v0?.humanoid?.humanBones||[])human.set(b.node,b.bone);
   root.traverse(o=>{
-   const tag=human.get(assoc(o).nodes);
+   const tag=inferred?.get(o)||human.get(assoc(o).nodes);
    if(!o.isBone&&!tag)return;
    ids.set(o,bones.length);
    bones.push({label:tag||o.name||'joint',english:tag||'',pos:o.getWorldPosition(new Vector3()).toArray(),inherit:-1,parent:-1})
@@ -56,7 +103,7 @@ function convert(root,parser,name,avatar,fbx){
   }
   const bone=k=>bones.find(b=>b.english===k)?.pos;
   const l=bone('leftUpperArm'),r=bone('rightUpperArm');
-  if(!l||!r||!bone('head')||!bone('hips'))throw Error('VRM 缺少人形骨骼映射');
+  if(!l||!r||!bone('head')||(!inferred&&!bone('hips')))throw Error('VRM 缺少人形骨骼映射');
   // Orient anatomical left toward +X for both VRM coordinate conventions.
   orient.makeRotationY(Math.atan2(l[2]-r[2],l[0]-r[0]));
   for(const b of bones)b.pos=point.fromArray(b.pos).applyMatrix4(orient).toArray();
@@ -135,6 +182,16 @@ function convert(root,parser,name,avatar,fbx){
 }
 function expressions(model,parts,assoc,v0,v1){
  const groups=[];
+ if(!v0&&!v1){
+  // Preserve named facial targets from standard glTF (including ARKit).
+  const shapes=new Map();
+  for(const {o} of parts)for(const [key,index] of Object.entries(o.morphTargetDictionary||{})){
+   if(!key||/^\d+$/.test(key))continue;
+   if(!shapes.has(key))shapes.set(key,[]);
+   shapes.get(key).push({meshObject:o,index,weight:1})
+  }
+  for(const [key,binds] of shapes)groups.push([key,binds,false])
+ }
  for(const g of v0?.blendShapeMaster?.blendShapeGroups||[]){
   groups.push([g.presetName&&g.presetName!=='unknown'?g.presetName:g.name,g.binds||[],true])
  }
@@ -145,12 +202,12 @@ function expressions(model,parts,assoc,v0,v1){
  let budget=6000000;
  for(const [name,binds,old] of groups){
   if(!name||!binds.length)continue;
-  const key=name.toLowerCase().replace(/[ _-]/g,''),combined=new Map();
+  const key=name.toLowerCase().replace(/[ ._-]/g,''),combined=new Map();
   for(const b of binds)for(const {o,g,matrix,start} of parts){
-   if(old?assoc(o).meshes!==b.mesh:(assoc(o).nodes??assoc(o.parent).nodes)!==b.node)continue;
+   if(b.meshObject?o!==b.meshObject:old?assoc(o).meshes!==b.mesh:(assoc(o).nodes??assoc(o.parent).nodes)!==b.node)continue;
    const attr=g.morphAttributes.position?.[b.index];
    if(!attr)continue;
-   if((budget-=attr.count)<0)throw Error('VRM 表情数据过大');
+   if((budget-=attr.count)<0){if(!v0&&!v1)return;throw Error('VRM 表情数据过大')}
    const basis=new Matrix3().setFromMatrix4(matrix);
    for(let i=0;i<attr.count;i++){
     v.fromBufferAttribute(attr,i).applyMatrix3(basis).multiplyScalar(old?b.weight/100:b.weight);

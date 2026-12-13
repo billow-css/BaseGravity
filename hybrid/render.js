@@ -114,7 +114,7 @@ function renderer(canvas){
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,4,m.bones.length,0,gl.RGBA,gl.FLOAT,null);
   for(let k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);
   gl.activeTexture(gl.TEXTURE0)
-  objects.set(r,{paint,dispose(){
+  objects.set(r,{paint,model,dispose(){
    gl.deleteVertexArray(vao);if(bendBuffer)gl.deleteBuffer(bendBuffer);
    for(const buffer of [vb,ib,offsets])gl.deleteBuffer(buffer);
    for(const image of [...tex,boneTex])if(image)gl.deleteTexture(image)
@@ -193,7 +193,7 @@ function renderer(canvas){
    }
    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)return null;
    gl.viewport(0,0,n,n);
-   gl.clearBufferfv(gl.COLOR,0,actor?[.87,.90,.98,1]:[.84,.93,.93,1]);
+   gl.clearBufferfv(gl.COLOR,0,actor?[.87,.90,.98,0]:[.84,.93,.93,1]);
    gl.clear(gl.DEPTH_BUFFER_BIT);
    obj.paint({rightV,upV,forwardV,eye,scaleV:[5.2,5.2]},true);
    gl.readPixels(0,0,n,n,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
@@ -204,10 +204,17 @@ function renderer(canvas){
   const c=document.createElement('canvas');c.width=c.height=n;
   const g=c.getContext('2d'),image=g.createImageData(n,n);
   for(let i=0;i<n;i++)image.data.set(pixels.subarray(i*n*4,(i+1)*n*4),(n-1-i)*n*4);
+  let heads,kind;
+  if(actor&&typeof pixelHeads==='function'){
+   heads=pixelHeads(image.data,n);kind=spriteKind(obj.model);
+   for(let i=3;i<image.data.length;i+=4)image.data[i]=255
+  }
   g.putImageData(image,0,0);
+  const photo=c.toDataURL('image/jpeg',.9);
+  if(heads)return {photo,heads,kind,avatar:true,style:3};
   const small=document.createElement('canvas');small.width=small.height=28;
   small.getContext('2d').drawImage(c,0,0,28,28);
-  return {photo:c.toDataURL('image/jpeg',.9),pixel:small.toDataURL()}
+  return {photo,pixel:small.toDataURL(),avatar:actor,style:3}
  }
  return {upload,draw,remove,portrait}
 }
