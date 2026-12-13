@@ -140,3 +140,8 @@
 .park .headChoice button[aria-pressed=true]{color:#254ecb;background:white;box-shadow:0 1px 3px #102f601f}
 .park .headChoice button:hover{background:#f7faff}
 .pixel .modelArt:not(.prop) .modelType{font-size:8px;padding:2px 3px;left:3px;bottom:2px}
+
+.park #stage.petting{cursor:none!important}
+.park #stage.petting #reticle{visibility:hidden}
+#petSprite{position:absolute;left:0;top:0;z-index:2;pointer-events:none;user-select:none}
+#petSprite img{width:100%;height:auto}

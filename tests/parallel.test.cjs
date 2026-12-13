@@ -3,7 +3,7 @@ const {Worker:Thread}=require('node:worker_threads');
 const {glb}=require('./fixtures.cjs');
 global.window={};global.self=global;
 require('../desktop/loaders.js');
-const source=['hybrid/rig','hybrid/surface','desktop/physics-data','desktop/physics','desktop/parallel','desktop/scene']
+const source=['hybrid/rig','hybrid/surface','hybrid/player','desktop/physics-data','desktop/physics','desktop/parallel','desktop/scene']
  .map(f=>fs.readFileSync(__dirname+'/../'+f+'.js','utf8')).join('\n');
 class Worker{
  constructor(url){
@@ -17,8 +17,8 @@ class Worker{
  postMessage(d){this.thread.postMessage(d)}
  terminate(){this.thread.terminate()}
 }
-const {rig,hybridSurface,createRigPool,contactPlanes,collisionMesh}=new Function('Worker','Blob','URL',source+
- ';return {rig,hybridSurface,createRigPool,contactPlanes,collisionMesh}')(Worker,class{constructor([src]){this.src=src}},
+const {rig,hybridSurface,createRigPool,contactPlanes,collisionMesh,makeCarry}=new Function('Worker','Blob','URL',source+
+ ';return {rig,hybridSurface,createRigPool,contactPlanes,collisionMesh,makeCarry}')(Worker,class{constructor([src]){this.src=src}},
  {createObjectURL:b=>b.src,revokeObjectURL(){}});
 const js=new Function(['hybrid/rig','desktop/scene'].map(f=>fs.readFileSync(__dirname+'/../'+f+'.js','utf8')).join('\n')+';return {rig,collisionMesh,contactPlanes}')();
 async function actor(factory=rig){
@@ -174,4 +174,67 @@ if(process.env.PMX_BENCH==='1')test('BVH refit plus 64 closest-point queries',as
  }
  run(a,15);run(b,15);
  for(let j=0;j<3;j++)console.log('BVH ms JS',run(a,50).toFixed(2),'WASM',run(b,50).toFixed(2))
+});
+function spineAngle(r){
+ const lo=r.trunk.hips(),hi=r.trunk.torso();
+ const trace=lo.reduce((n,v,i)=>n+v.reduce((sum,x,j)=>sum+x*hi[i][j],0),0);
+ return Math.acos(Math.min(1,Math.max(-1,(trace-1)/2)))*180/Math.PI
+}
+test('thorax and pelvis share one pivot with independent collision, skinning and locks',async()=>{
+ const a=await actor(),b=await actor(js.rig);
+ const {r,model}=a,{waist,lower,upper}=r.trunk;
+ const index=name=>model.bones.findIndex(x=>x.label===name);
+ assert.equal(r.active[index('hips')].b,r.trunk.pelvis);
+ assert.equal(r.active[index('chest')].b,upper.at(-1));
+ for(const [group,points] of [['thorax',upper],['pelvis',lower]]){
+  const caps=r.capsules.filter(c=>c.group===group);
+  assert.ok(caps.some(c=>c.a===waist||c.b===waist));
+  for(const c of caps)for(const q of [c.a,c.b])assert.ok(q===waist||points.includes(q))
+ }
+ for(const link of r.links.filter(l=>l.k===1)){
+  assert.ok(!([link.a,link.b].some(q=>lower.includes(q))&&[link.a,link.b].some(q=>upper.includes(q))))
+ }
+ for(const [lock,delta,minimum,maximum] of [
+  ['pelvis',[0,-.22,.36],35,63],['pelvis',[0,-.12,-.4],15,34],
+  ['pelvis',[.3,-.22,0],15,50],['chest',[0,.15,.24],20,64]
+ ]){
+  const rigs=[a.r,b.r];
+  const drags=rigs.map(x=>{
+   x.reset(2);x.pose.freeze(x.trunk[lock]);
+   const q=x.trunk[lock==='chest'?'pelvis':'chest'];
+   assert.ok(!x.pose.fixed.has(q));
+   return {a:q,target:q.p.map((v,i)=>v+delta[i])}
+  });
+  for(let i=0;i<85;i++)for(let j=0;j<2;j++)rigs[j].step(1/120,0,drags[j]);
+  assert.deepEqual(r.snapshot(),b.r.snapshot());
+  const angle=spineAngle(r);
+  assert.ok(angle>minimum&&angle<maximum,lock+' bend '+angle);
+  for(const [q,p] of r.pose.fixed)assert.deepEqual(q.p,p);
+  const m=r.skin();
+  const joint=bone=>[0,1,2].map(i=>{
+   const j=index(bone)*16+i;
+   return m[j]*waist.r[0]+m[j+4]*waist.r[1]+m[j+8]*waist.r[2]+m[j+12]
+  });
+  for(const name of ['hips','chest'])joint(name).forEach((v,i)=>assert.ok(Math.abs(v-waist.p[i])<1e-5))
+ }
+});
+test('partial geometry, landing and four carry styles keep the waist connected',async()=>{
+ const {r}=await actor();
+ for(const t of r.limits.filter(t=>t.isLeg))assert.ok(t.tip.end.length<.25);
+ for(const style of [null,'cradle','upright','lying','prone']){
+  r.reset(2);r.surface.reset();
+  const carry=style?makeCarry(r,style):null;
+  if(carry)carry.attach();else r.push([.3,0,.8]);
+  for(let i=0;i<480;i++){
+   carry?.step(1/120,[0,1.62,1.2],[1,0,0],1.45);
+   r.step(1/120,9.8,null,null,carry);
+   r.surface.sync();r.surface.floorContacts(1/120);r.surface.display(true);
+   assert.ok(spineAngle(r)<70,style+' at '+i);
+   for(const {a,b,k,l} of r.links)if(k===1){
+    const length=Math.hypot(...a.p.map((x,j)=>x-b.p[j]));
+    assert.ok(Math.abs(length-l)<.025,style+' link '+a.label+' '+b.label)
+   }
+  }
+  if(!style)for(const q of r.body)assert.ok(Math.hypot(...q.p.map((x,i)=>x-q.old[i]))<.003)
+ }
 });

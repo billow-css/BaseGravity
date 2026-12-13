@@ -75,7 +75,7 @@ function createBVHKernel(root,ids,faces,xyz){
  }catch(e){console.warn('BVH 使用 JS 回退',e);return null}
 }
 
-function createRigKernel(body,springs,stops,links,contacts,limits,handPoints,neck,head){
+function createRigKernel(body,springs,stops,links,contacts,limits,handPoints,neck,head,trunk){
  if(typeof WebAssembly==='undefined')return null;
  try{
   const index=q=>{const i=body.indexOf(q);if(i<0)throw Error('unknown rig point');return i};
@@ -84,6 +84,7 @@ function createRigKernel(body,springs,stops,links,contacts,limits,handPoints,nec
   let callback;
   const {memory,api}=physicsInstance(Math.ceil((limb+limits.length*44)/8192),(j,k)=>callback(j,k));
   const buf=new Float64Array(memory.buffer),neckIds=[index(neck),index(head)];
+  const trunkIds=[...trunk.map(index),index(head)];
   const hands=body.map(q=>handPoints.includes(q));
   function setup(list,offset){
    list.forEach(({a,b,l,k,tensionOnly},i)=>buf.set([index(a),index(b),l,k,+!!tensionOnly],offset+i*5))
@@ -122,8 +123,11 @@ function createRigKernel(body,springs,stops,links,contacts,limits,handPoints,nec
    }
    callback=(j,stage)=>{
     if(stage===1){
-     read(neckIds[0]);read(neckIds[1]);handler(j,stage);
-     write(neckIds[0]);write(neckIds[1]);return
+     const ids=j%3===2?trunkIds:neckIds;
+     for(const i of ids)read(i);
+     handler(j,stage);
+     for(const i of ids)write(i);
+     return
     }
     for(let i=0;i<body.length;i++)read(i);
     handler(j,stage);

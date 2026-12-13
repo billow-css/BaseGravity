@@ -322,7 +322,7 @@ function fly(dt){
  const shift=held.has('ShiftLeft')||held.has('ShiftRight');
  if(desktopMode&&player){
   if(carry){jumpHeight=jumpSpeed=crouch=0}
-  else if(shift||crouch||jumpHeight||jumpSpeed){
+  else if((shift||crouch||jumpHeight||jumpSpeed)&&!(window.petHand?.held&&shift&&!jumpHeight)){
    const previous=jumpHeight-crouch;
    crouch+=clamp((shift?.58:0)-crouch,-dt*2.8,dt*2.8);
    jumpHeight=Math.max(0,jumpHeight+jumpSpeed*dt-4.905*dt*dt);
@@ -405,6 +405,7 @@ function home(){
 }
 function reset(){
  if(!sim)return;
+ window.petHand?.stop();
  palmPins.clear();
  if(flightEye)home();
  now=0;drag=orbit=pointer=jawDrag=fingerDrag=mouthHover=null;settling=0;mode(false);
@@ -517,7 +518,9 @@ window.addEventListener('keydown',e=>{
 });
 if(desktopMode)window.addEventListener('mousedown',e=>{
  // Chorded right click produces mousedown even while the left pointer is captured.
- if(e.button===2&&drag){e.preventDefault();lockParts(drag.a,drag.pair?.a)}
+ if(e.button===2&&(drag||pointer?.a)){
+  e.preventDefault();lockParts(drag?.a||pointer.a,drag?.pair?.a)
+ }
 },true);
 window.addEventListener('keyup',e=>{
  held.delete(e.code);
@@ -910,6 +913,7 @@ function releaseTouch(){
  mouthHover=orbit=null;dirty=true;stage.style.cursor='grab'
 }
 function release(){
+ window.petHand?.stop();
  handAt=null;seeking=false;releaseTouch();
  if(drag){
   if(sim.surface.hook?.grip){sim.surface.end();settling=.85}
@@ -997,7 +1001,7 @@ function overlay(){
    const [x,y,z,f]=cam.project(a.p),[u,v,w,h]=cam.project(b.p);
    if(Math.min(z,w)<.05)continue;
    const diameter=r*(f+h);
-   const col=group==='core'?'#2563eb':group==='head'?'#f59e0b':'#089880';
+   const col=group==='thorax'?'#2563eb':group==='pelvis'?'#8b5cf6':group==='head'?'#f59e0b':'#089880';
    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u+.01,v);
    ctx.lineWidth=diameter+3;ctx.strokeStyle=col+'70';ctx.stroke();
    ctx.lineWidth=diameter;ctx.strokeStyle='#c2f3ff44';ctx.stroke()
@@ -1069,12 +1073,13 @@ function draw(){
  }
  ctx.setTransform(dpr,0,0,dpr,0,0);cam=camera();
  if(!window.pmxPlay||document.body.classList.contains('details'))meter();
- gpu.draw(cam,$('grid').checked);overlay();
+ gpu.draw(cam,$('grid').checked);overlay();window.petHand?.draw();
  if(!window.pmxPlay)$('time').textContent=now.toFixed(2)+' s'
 }
 async function tick(t){
  let dt=clamp((t-last)/1000,0,.1);last=t;
  fly(dt);window.pad?.dolly(dt);
+ window.petHand?.tick(t);
  if(handAt!==null&&t>=handAt)leadHands();
  else if(seeking&&!drag?.pair)nearHands();
  if(carry&&!carry.attached)approach(dt);

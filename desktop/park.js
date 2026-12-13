@@ -147,6 +147,7 @@
   for(const b of [picker,help,settings])b.setAttribute('aria-expanded','false')
  }
  function open(key){
+  window.petHand?.stop();
   document.body.classList.remove('clean');
   if(key===panel){close();return}
   if(key==='cast')window.modelLibrary?.refresh();
@@ -169,9 +170,9 @@
   for(const b of [start,pushBtn]){b.title=b.lastChild.textContent;b.setAttribute('aria-label',b.title)}
   flight.setAttribute('aria-pressed',!player);pov.setAttribute('aria-pressed',player);
   window.povMouse.sync();
-  const tips=drag?.arms?'滚轮调手间距   ·   松开 G 放手':drag?'滚轮调距离   ·   按住 E 旋转   ·   右键或 F 冻结   ·   R 解冻':carry?.lying?'A / D 侧身   ·   右键转头   ·   H 起身':player&&!ball?'WASD 移动   ·   长按 G 牵手   ·   H 抱起或放下':'左键拖拽   ·   滚轮缩放   ·   K 开始或暂停';
+  const tips=drag?.arms?'滚轮调手间距   ·   松开 G 放手':drag?'滚轮调距离   ·   按住 E 旋转   ·   右键或 F 冻结   ·   R 解冻':carry?.lying?'A / D 侧身   ·   空白处右键转头   ·   H 起身':player&&!ball?'WASD 移动   ·   长按 G 牵手   ·   H 抱起或放下':'左键拖拽   ·   滚轮缩放   ·   K 开始或暂停';
   const guideText=player&&!carry&&!drag&&$id('holdMenu').hidden
-   ?(window.povMouse.active?'鼠标转头   ·   左键抓取   ·   Alt 释放鼠标   ·   H 抱起':'点击场景控制视角   ·   V 切换飞行'):tips;
+   ?(window.povMouse.active?'鼠标转头   ·   左键抓取   ·   右键轻拍   ·   Alt 释放鼠标   ·   H 抱起':'点击场景控制视角   ·   V 切换飞行'):tips;
   hint.innerHTML=guideText.replace(/Alt|长按 G|按住 E|右键|左键|滚轮|空格|WASD|A \/ D|[FHRK]/g,key=>'<kbd>'+key+'</kbd>');
   if(!$id('holdMenu').hidden){close();document.body.classList.remove('clean')}
  }
@@ -186,6 +187,7 @@
   if(e.code==='KeyP'&&!e.repeat)open('prefs');
   if(e.code==='Slash'&&!e.repeat)open('guide')
  }
+ window.petHand=makePetHand();
  window.povMouse=installPovMouse(reticle,()=>!panel,sync);
  if(scene)window.actorMenu=installActorMenu(scene,close);
  const observe=new MutationObserver(sync);
@@ -207,7 +209,7 @@
  for(const p of guide.querySelectorAll('p')){
   if(p.textContent.includes('Q 下降')||p.textContent.includes('Shift 加左键')||p.textContent.includes('按住 Z'))p.remove()
  }
- guide.insertAdjacentHTML('afterbegin','<h2>快捷操作</h2><p>Q 角色与导入　Z 撤销放入<br>P 设置　K 播放或暂停　F8 截图<br>Home 视角复位　中键拖动平移<br>飞行和 POV 抓住后滚轮拉近或推远。POV 转头时抓取目标跟随准星。按住 E 旋转，右键或 F 冻结当前部位，R 全部解冻。<br>飞行时空格上升，Shift 下降。POV 时空格跳跃，Shift 潜行。<br>V 切换飞行与 POV。POV 下移动鼠标转头，左键按准星抓取。Alt（Option）释放鼠标，右键角色可删除、雕像化、切换配件或表情。右键物件可编辑、复位或删除。点击场景恢复。抱起时恢复自由指针。<br>载入角色后，按 Q 勾选「追加角色」可放入多只。点击身体即可选中。<br>点击场景后按 Tab 隐藏或显示界面。按 Esc 切回球体。若浏览器先解除了鼠标锁定，再按一次。</p>');
+ guide.insertAdjacentHTML('afterbegin','<h2>快捷操作</h2><p>Q 角色与导入　Z 撤销放入<br>P 设置　K 播放或暂停　F8 截图<br>Home 视角复位　中键拖动平移<br>飞行和 POV 抓住后滚轮拉近或推远。POV 转头时抓取目标跟随准星。按住 E 旋转，右键或 F 冻结当前部位，R 全部解冻。<br>飞行时空格上升，Shift 下降。POV 时空格跳跃，Shift 潜行。<br>V 切换飞行与 POV。POV 下移动鼠标转头，左键按准星抓取。Alt（Option）释放鼠标，右键角色可删除、雕像化、切换配件或表情。右键物件可编辑、复位或删除。点击场景恢复。抱起时恢复自由指针。<br>POV 对准角色右键轻拍，按住移动抚摸，也可用 Shift + 右键。抱起时直接在角色上右键抚摸，空白处右键转头。左键选中后右键优先冻结。<br>载入角色后，按 Q 勾选「追加角色」可放入多只。点击身体即可选中。<br>点击场景后按 Tab 隐藏或显示界面。按 Esc 切回球体。若浏览器先解除了鼠标锁定，再按一次。</p>');
  close();sync();document.body.classList.add('park');stage.focus({preventScroll:true})
 })();
 
@@ -260,6 +262,16 @@ function installPovMouse(reticle,clearPanel,refresh){
   }
  },true);
  const down=stage.onpointerdown,move=stage.onpointermove,up=stage.onpointerup;
+ const pet=window.petHand;
+ function pat(e){
+  if(e.defaultPrevented||e.button!==2||e.altKey||!player||!clearPanel()||
+     e.target.closest?.('button')||(!locked()&&!stage.contains(e.target)))return false;
+  const relative=active&&ready();
+  if(relative)centre();
+  const point=relative?[x,y]:xy(e);
+  if(!pet.start(...point,relative))return false;
+  e.preventDefault();stage.focus({preventScroll:true});return true
+ }
  const event=()=>{
   const box=stage.getBoundingClientRect();
   return {clientX:box.left+x,clientY:box.top+y,button:0,target:stage,pointerType:'mouse'}
@@ -273,6 +285,10 @@ function installPovMouse(reticle,clearPanel,refresh){
  function motion(e){
   if(!ready()||!active)return;
   let dx=e.movementX||0,dy=e.movementY||0;
+  if(pet.held){
+   x=clamp(x+dx,0,stage.clientWidth);y=clamp(y+dy,0,stage.clientHeight);
+   pet.move(x,y);return
+  }
   if(press&&!drag&&!pointer&&!jawDrag&&!fingerDrag)press=false;
   if(press&&!drag?.crosshair){
    x=clamp(x+dx,0,stage.clientWidth);y=clamp(y+dy,0,stage.clientHeight);
@@ -298,20 +314,45 @@ function installPovMouse(reticle,clearPanel,refresh){
  }
  // Native lock guarantees mouse events. Ignore duplicate pointer events.
  stage.onpointerdown=e=>{
+  if(e.button===0&&pet.active)pet.stop();
+  if(!locked()&&pat(e)){
+   if(e.pointerId!=null&&stage.hasPointerCapture&&!stage.hasPointerCapture(e.pointerId)){
+    try{stage.setPointerCapture(e.pointerId)}catch{}
+   }
+   return
+  }
   if(!ready()||e.target.closest('button'))return down(e);
   if(!active&&e.button!==0)return;
   if(!active){stage.focus({preventScroll:true});enter();return}
   if(free&&e.button===0){stage.setPointerCapture(e.pointerId);grab()}
  };
  stage.onpointermove=e=>{
+  if(pet.held&&!active){pet.move(...xy(e));return}
   if(!ready())return move(e);
   if(free)motion(e)
  };
+ function finishPat(e){
+  if(e.button!==2||!pet.held)return false;
+  pet.lift();if(active)centre();return true
+ }
+ window.addEventListener('pointerup',finishPat,true);
+ window.addEventListener('mouseup',finishPat,true);
+ window.addEventListener('pointercancel',()=>pet.stop());
+ const lost=stage.onlostpointercapture;
+ stage.onlostpointercapture=e=>{
+  if(pet.active){pet.lift();return}
+  lost?.(e)
+ };
  stage.onpointerup=e=>{
+  if(e.button===2&&pet.active)return;
   if(!ready())return up(e);
   if(free)drop()
  };
- document.addEventListener('mousedown',e=>{if(locked()&&active&&e.button===0)grab()});
+ document.addEventListener('mousedown',e=>{
+  if(!locked()||!active)return;
+  if(e.button===2)pat(e);
+  else if(e.button===0){pet.stop();grab()}
+ });
  document.addEventListener('mousemove',e=>{if(locked())motion(e)});
  document.addEventListener('mouseup',e=>{if(locked()&&e.button===0)drop()});
  return {enter,leave,sync,get active(){return active}}
@@ -462,7 +503,7 @@ function installActorMenu(scene,closePanel){
  document.addEventListener('pointerdown',e=>{
   if(menu.contains(e.target))return;
   close();
-  const available=option||e.altKey||(player&&!window.povMouse.active);
+  const available=option||e.altKey;
   if(e.button!==2){option=false;return}
   if(!available||!stage.contains(e.target)||drag||pointer||carry||!cam||(!scene.actors.length&&!scene.props.length))return;
   e.preventDefault();e.stopImmediatePropagation();
@@ -470,6 +511,7 @@ function installActorMenu(scene,closePanel){
   if(prop)openProp(prop,e.clientX,e.clientY);
   else if(owner)open(owner,e.clientX,e.clientY)
  },true);
+ window.addEventListener('keyup',e=>{if(e.code==='AltLeft'||e.code==='AltRight')option=false},true);
  menu.oncontextmenu=e=>e.preventDefault();
  window.addEventListener('resize',close);
  window.addEventListener('blur',()=>{option=false;close()});

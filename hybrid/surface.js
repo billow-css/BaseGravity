@@ -757,7 +757,7 @@ function hybridSurface(model,rig,images=[],alphaMasks=null){
   }
   // Compression is measured from the animated reference, never in world Y.
   const k=settings.stiffness*(s.joint?1.85:1)*(isCloth(hit.m) ? .78 : 1);
-  const load=settings.pressure*36;
+  const load=settings.pressure*36*(c.pressureScale??1);
   if(!pressed){
    // Parallel fast and slow relaxation. A short tap leaves little slow
    // deformation. Neither branch can reverse or drive the skeleton.

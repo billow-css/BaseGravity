@@ -294,7 +294,7 @@ function rig(model,normalized=false){
  }
  if(!Number.isFinite(y1-y0))throw Error('无效的顶点坐标');
  for(let b of bones)b.pos=mul(b.pos,scale);
- const P=[],links=[],visible=[],limits=[],tails=[],bindings=new Map(),core=[];
+ const P=[],links=[],visible=[],limits=[],tails=[],bindings=new Map();
  function point(r,radius,weight,label){
   let a={r,p:r.slice(),old:r.slice(),radius,w:weight,inv:weight,label};P.push(a);return a
  }
@@ -305,14 +305,31 @@ function rig(model,normalized=false){
  const [L,R]=sides;
  for(let t of sides){
   let {s}=t;
-  t.h=point(pos(t.hip),.117,.45,s+'髋');t.a=point(pos(t.arm),.104,.55,s+'肩');core.push(t.h,t.a)
+  t.h=point(pos(t.hip),.117,.45,s+'髋');t.a=point(pos(t.arm),.104,.55,s+'肩')
  }
  const hip=mid(L.h.r,R.h.r),shoulder=mid(L.a.r,R.a.r);
  const chest=point(add(mix(hip,shoulder,.67),[0,0,.083]),.163,.43,"胸口");
  const n=point(neck<0?mid(shoulder,pos(head)):pos(neck),.085,.64,"颈部");
- core.push(chest,n);
- for(let i=0;i<core.length;i++)for(let j=0;j<i;j++)link(core[i],core[j],1,false);
- visible.push([L.h,R.h],[L.a,R.a],[L.h,chest],[R.h,chest],[chest,n],[L.a,n],[R.a,n]);
+ // The two rigid clusters share exactly one pivot. No rigid constraint
+ // crosses the waist, so the rib cage can move independently of the hips.
+ const span=len(sub(shoulder,hip));
+ const waist=point(mix(hip,shoulder,.39),clamp(span*.225,.075,.116),.82,'腰部');
+ const pelvis=point(add(mix(hip,shoulder,.105),[0,0,-clamp(span*.13,.032,.068)]),.104,.84,'骨盆');
+ const lower=[L.h,R.h,pelvis],upper=[L.a,R.a,chest,n];
+ const lowerGroup=[waist,...lower],upperGroup=[waist,...upper];
+ for(const group of [lowerGroup,upperGroup]){
+  for(let i=1;i<group.length;i++)for(let j=0;j<i;j++)link(group[i],group[j],1,false)
+ }
+ visible.push([L.h,R.h],[L.h,waist],[R.h,waist],[pelvis,waist],[L.a,R.a],
+  [waist,chest],[chest,n],[L.a,n],[R.a,n]);
+ const lowerBind={a:waist,b:pelvis},upperBind={a:waist,b:n};
+ // PMX, VRM and inferred GLB bones can have different names or extra
+ // helpers. Unrecognised descendants still inherit the closest binding.
+ for(const [i,bone] of bones.entries()){
+  const names=[bone.label,bone.english].filter(Boolean).map(normalize);
+  if(names.some(name=>/^(hips?|pelvis|lowerbody|下半身|腰|骨盤|骨盆)$/.test(name)))bindings.set(i,lowerBind);
+  else if(names.some(name=>/^(spine|chest|upperchest|upperbody|上半身|胸|脊柱|脊椎|[lr]clavicle|clavicle[lr]|(left|right)shoulder|[左右]肩)\d*$/.test(name)))bindings.set(i,upperBind)
+ }
  const top=point(add(pos(head),[0,clamp((y1-pos(head)[1])*.42,.09,.205),0]),clamp((y1-pos(head)[1])*.4,.105,.202),.52,'头部');
  const neckLength=link(n,top),neckAxis=unit(sub(top.r,n.r));
  const neckForward=unit(cross(axes[0],neckAxis)),neckSide=cross(neckAxis,neckForward);
@@ -418,7 +435,10 @@ function rig(model,normalized=false){
   let hand=finger<0?add(t.w.r,mul(unit(sub(t.w.r,t.e.r)),.1)):pos(finger);
   t.palm=point(hand,clamp(len(sub(hand,t.w.r))*.58,.052,.108),1.55,s+'手');
   let ft=toe<0?add(t.f.r,[0,-.045,.14]):pos(toe);
-  t.toe=point([ft[0],Math.max(ft[1],y0+.051),ft[2]],clamp(ft[1]-y0,.05,.09),1.65,s+'脚尖');
+  // A partial mesh can end above the ankles. Its lower bound must not
+  // stretch the foot to the lowest visible garment or face vertex.
+  const sole=Math.min(y0,t.f.r[1]-.045);
+  t.toe=point([ft[0],Math.max(ft[1],sole+.051),ft[2]],clamp(ft[1]-y0,.05,.09),1.65,s+'脚尖');
   for(const [a,b,c,d,i,j,k,isLeg] of [[t.a,t.e,t.w,t.palm,t.arm,t.elbow,t.wrist,false],[h,t.k,t.f,t.toe,t.hip,t.knee,t.foot,true]]){
    let l1=link(a,b),l2=link(b,c);link(c,d);link(b,d,.002,false);
    limits.push({a,b,c,d,l1,l2,isLeg});
@@ -465,8 +485,8 @@ function rig(model,normalized=false){
  const used=new Set();
  for(const [kind,re,radius] of kinds)for(let i=0;i<bones.length;i++){
   if(used.has(i)||!re.test(bones[i].label)||bindings.has(i)||chains.length>=24)continue;
-  const chain={kind,base:kind==='耳朵'?bindings.get(head):null,nodes:[],bones:[]};
-  if(kind==='衣带')chain.base=bindings.get(bones[i].parent)||null;
+  const chain={kind,base:kind==='耳朵'?bindings.get(head):kind==='尾巴'?lowerBind:upperBind,nodes:[],bones:[]};
+  if(kind==='衣带')chain.base=bindings.get(bones[i].parent)||(pos(i)[1]<waist.r[1]?lowerBind:upperBind);
   let idx=i;
   while(idx>=0&&chain.nodes.length<32&&!used.has(idx)&&!bindings.has(idx)){
    const j=bones.findIndex(b=>b.parent===idx);
@@ -683,13 +703,72 @@ function rig(model,normalized=false){
    }
   }
  }
- const restFrame=frame(sub(L.h.r,R.h.r),sub(shoulder,hip));
- function torso(){
-  let f=frame(add(sub(L.h.p,R.h.p),sub(L.a.p,R.a.p)),sub(mid(L.a.p,R.a.p),mid(L.h.p,R.h.p)));
-  return axes.map(x=>applyR(f,restFrame.map(y=>dot(x,y))))
- }
  const origin=()=>mid(L.h.p,R.h.p);
- const local=(rot,v)=>add(origin(),applyR(rot,sub(v,hip)));
+ // Some exports place both hip origins exactly on the centreline. In
+ // that case the rear pelvic support supplies the missing lateral axis.
+ function halfFrame(left,right,base,up,forward){
+  let x=sub(left,right);
+  if(len(cross(x,up))<1e-7)x=cross(up,sub(forward,base));
+  return frame(x,up)
+ }
+ const lowerRest=halfFrame(L.h.r,R.h.r,pelvis.r,sub(waist.r,hip),hip);
+ const upperRest=halfFrame(L.a.r,R.a.r,waist.r,sub(shoulder,waist.r),chest.r);
+ function segmentFrame(rest,f){
+  return axes.map(v=>applyR(f,rest.map(w=>dot(v,w))))
+ }
+ function hips(){
+  const center=origin();
+  return segmentFrame(lowerRest,halfFrame(L.h.p,R.h.p,pelvis.p,sub(waist.p,center),center))
+ }
+ function torso(){
+  return segmentFrame(upperRest,halfFrame(L.a.p,R.a.p,waist.p,sub(mid(L.a.p,R.a.p),waist.p),chest.p))
+ }
+ const local=(rot,v)=>add(waist.p,applyR(rot,sub(v,waist.r)));
+ // Express the relative rotation as a vector in the lower torso frame.
+ // Its three axes have separate flexion, extension, twist and side limits.
+ function spineStep(){
+  const lo=hips(),hi=torso();
+  const spin=add(add(cross(lo[0],hi[0]),cross(lo[1],hi[1])),cross(lo[2],hi[2]));
+  const mag=len(spin),trace=dot(lo[0],hi[0])+dot(lo[1],hi[1])+dot(lo[2],hi[2]);
+  if(mag<1e-9)return;
+  const axis=mul(spin,1/mag),angle=Math.atan2(mag,trace-1);
+  const forward=dot(axis,lo[0]),twist=dot(axis,lo[1]),side=dot(axis,lo[2]);
+  const limit=motion.range/Math.hypot(forward/(forward>0?1.08:.53),twist/.72,side/.61);
+  const spring=.00038+.0055*motion.stiffness**2;
+  const correction=Math.min(.058,angle*spring+Math.max(0,angle-limit)*.64);
+  // Use the inverse rotational inertia split. A frozen half takes no
+  // motion. Compensate the net translation when the joint is free.
+  function inertia(group){
+   let sum=0;
+   for(const q of group){
+    if(!q.inv)return Infinity;
+    const arm=cross(axis,sub(q.p,waist.p));
+    sum+=dot(arm,arm)/q.inv
+   }
+   return Math.max(sum,1e-8)
+  }
+  const a=1/inertia(lower),b=1/inertia(upper);
+  if(!a&&!b)return;
+  const free=a&&b&&waist.inv;
+  let mass=free?1/waist.inv:0,offset=[0,0,0];
+  function bend(group,angle){
+   if(!angle)return;
+   const c=Math.cos(angle),s=Math.sin(angle);
+   for(const q of group){
+    const arm=sub(q.p,waist.p),v=cross(axis,arm);
+    const change=add(mul(v,s),mul(cross(axis,v),1-c));
+    q.p=add(q.p,change);
+    if(free){offset=add(offset,mul(change,1/q.inv));mass+=1/q.inv}
+   }
+  }
+  bend(lower,correction*a/(a+b));
+  bend(upper,-correction*b/(a+b));
+  if(free){
+   const shift=mul(offset,1/mass);
+   for(const q of trunk)q.p=sub(q.p,shift)
+  }
+ }
+ const trunk=[waist,...lower,...upper];
  const active=bones.map((b,i)=>{
   for(let k=0;k<64&&bones[i];k++){
    if(bindings.has(i))return bindings.get(i);
@@ -711,7 +790,7 @@ function rig(model,normalized=false){
   }
  }
  for(const chain of chains)if(chain.kind==='尾巴')sizeTail(chain);
- const segments=[...new Set(bindings.values())];
+ const segments=[...new Set([...bindings.values(),lowerBind,upperBind])];
  const hands=articulateHands(model,sides,bindings,active);
  // Measure tip motion in the current forearm/shin frame. Limit combined
  // flexion and side deviation to an ellipse, with no independent axial roll.
@@ -746,6 +825,7 @@ function rig(model,normalized=false){
  // Parallel transport retains the existing twist through a 180° swing.
  // Recover the rest twist gradually, only when the reference is well defined.
  function orient(rot,dt){
+  lowerBind.rotation=hips();upperBind.rotation=rot;
   if(pose.locks.has(top)){
    // The torso may swing beneath a locked head. Keep the local twist
    // current so unlocking does not replay the original torso orientation.
@@ -755,7 +835,7 @@ function rig(model,normalized=false){
    turnSpeed=0
   }else orientHead(rot,dt);
   for(const spec of segments){
-   if(spec.soft||spec===cranium||spec===collar)continue;
+   if(spec.soft||spec===cranium||spec===collar||spec===lowerBind||spec===upperBind)continue;
    // A pinned wrist still needs a valid frame relative to a moving
    // elbow. Keep its axial roll while following the forearm's swing.
    const pinned=pose.fixed.has(spec.a)&&pose.fixed.has(spec.b);
@@ -790,7 +870,8 @@ function rig(model,normalized=false){
    // If the mouse axis runs along a limb, the endpoints alone cannot
    // describe the twist. Drive the upper frame and keep the hinge intact.
    const aim=grip?.rotation,driven=aim?.reference?.upper===spec;
-   const basis=driven?aim.reference.rotation.map(v=>applyR(aim.frame,v)):rot;
+   const basis=driven?aim.reference.rotation.map(v=>applyR(aim.frame,v)):
+    (a===L.h||a===R.h?lowerBind.rotation:rot);
    const facing=dot(applyR(basis,rest),axis);
    const gain=clamp((facing+.96)/.48,0,1);
    if(!gain){spec.rotation=prior;continue}
@@ -806,9 +887,9 @@ function rig(model,normalized=false){
  }
  const matrices=new Float32Array(bones.length*16);
  function skin(){
-  let rot=torso();
+  lowerBind.rotation=hips();upperBind.rotation=torso();
   const row=(r,a,b)=>[...r[0],0,...r[1],0,...r[2],0,...sub(b,applyR(r,a)),1];
-  const base=row(rot,hip,origin());
+  const base=row(lowerBind.rotation,waist.r,waist.p);
   for(let spec of segments){
    let {a,b}=spec;
    spec.mat=row(spec.rotation,a.r,a.p)
@@ -841,7 +922,8 @@ function rig(model,normalized=false){
  }
  const pose=poseControls(a=>{
   if(a===top)return [top,n];
-  if(a===n||a===chest)return core;
+  if(a===n||a===chest)return upperGroup;
+  if(a===pelvis||a===waist)return lowerGroup;
   for(const t of limits){
    if(a===t.a)return [a,t.b];
    if(a===t.b)return [a,t.c];
@@ -930,12 +1012,14 @@ function rig(model,normalized=false){
   capsules.push({a,b,r,group})
  }
  cap(top,top,top.radius,'head');
- cap(L.h,R.h,.112,'core');cap(L.a,R.a,.091,'core');
- cap(chest,chest,.16,'core');cap(chest,n,.09,'core');
+ cap(L.h,R.h,.112,'pelvis');cap(pelvis,waist,waist.radius,'pelvis');
+ cap(L.a,R.a,.091,'thorax');cap(chest,chest,.16,'thorax');
+ cap(chest,n,.09,'thorax');cap(waist,n,waist.radius,'thorax');
+ cap(waist,chest,waist.radius,'thorax');
  for(const t of sides){
   // Taper the flank toward the neck so a hanging forearm can slide
   // past the ribs without losing contact with the waist and pelvis.
-  cap(t.h,n,.08,'core');cap(t.h,chest,.11,'core');
+  cap(t.h,waist,.092,'pelvis');cap(waist,t.a,.077,'thorax');
   cap(t.a,t.e,.068,t.s+'臂');cap(t.e,t.w,.066,t.s+'臂');
   cap(t.w,t.palm,.077,t.s+'掌');cap(t.h,t.k,.09,t.s+'腿');
   cap(t.k,t.f,.087,t.s+'腿');cap(t.f,t.toe,.078,t.s+'脚')
@@ -979,6 +1063,7 @@ function rig(model,normalized=false){
  }
  for(let i=0;i<capsules.length;i++)for(let j=0;j<i;j++){
   const a=capsules[i],b=capsules[j];
+  if(a.group==='thorax'&&b.group==='pelvis'||a.group==='pelvis'&&b.group==='thorax')continue;
   if(a.group===b.group||a.a===b.a||a.b===b.b||a.a===b.b||a.b===b.a)continue;
   if(closest(a,b,true))contacts.push([a,b])
  }
@@ -1007,6 +1092,8 @@ function rig(model,normalized=false){
  const elastic=[...springs,...links.filter(l=>l.k<1&&!tails.includes(l.a)&&!tails.includes(l.b))];
  for(const l of elastic)l.restK=l.k;
  const dampers=[...elastic];
+ // Axial velocity damping connects the halves without fixing their distances.
+ for(const a of lower)for(const b of [L.a,R.a,chest])dampers.push({a,b});
  for(const t of sides){
   for(const [a,b] of [[t.e,chest],[t.k,chest],[t.w,t.h],[t.f,t.h],[t.palm,t.h],[t.toe,chest]])
    dampers.push({a,b})
@@ -1212,7 +1299,7 @@ function rig(model,normalized=false){
   }
  }
  const project=typeof createRigKernel==='function'&&
-  createRigKernel(body,springs,stops,links,contacts,limits,handPoints,n,top);
+  createRigKernel(body,springs,stops,links,contacts,limits,handPoints,n,top,trunk);
  function step(dt,g,drag,fingerDrag,carry,eye,palms,environment){
   if(statue)return rigidStep(dt,g,drag,eye,environment);
   if(pose.fixed.size)pose.hold();
@@ -1334,7 +1421,8 @@ function rig(model,normalized=false){
    if(palms)for(const pin of palms.values())constrainGrip(pin,.017,.54);
    if(carry&&j%3===1)carry.solve();
   }
-  function neckStep(){
+  function neckStep(j){
+   if(j%3===2){spineStep();rot=torso()}
    if(support)steadyNeck(rot,support,dt);
    constrainNeck(rot);
   }
@@ -1348,7 +1436,7 @@ function rig(model,normalized=false){
    project(dt,motion.range,rolling?handFriction:.82,hooks,(j,stage)=>{
     if(stage===-1)rot=torso();
     else if(stage===0)interact(j);
-    else if(stage===1)neckStep();
+    else if(stage===1)neckStep(j);
     else if(stage===2)environmentStep(j);
     else pose.hold()
    })
@@ -1362,7 +1450,7 @@ function rig(model,normalized=false){
    if(j%2===0)collide();
    for(const limb of limits)hinge(limb);
    for(let link of links)solve(link);
-   neckStep();
+   neckStep(j);
    for(const limb of limits){
     solveTip(limb);
     // Limit a single step's angular travel under a suddenly displaced grip.
@@ -1412,5 +1500,5 @@ function rig(model,normalized=false){
    const f=hands.digits[i];[f.curl,f.spread,f.v,f.lateral,f.relax]=v;f.paused=null;hands.pose(f)
   })
  }
- return {backend:project?"wasm":"js",snapshot,restore,P,pose,setStatue,get statue(){return statue},active,links,visible,hands,cameraRadius,outsideEye,blockEye,poseFingers,skin,step,tune,reset,push,wake,body,chains,capsules,limits,origin,top,turnHead,pullFace,scale,height:y1-y0,tails}
+ return {trunk:{waist,pelvis,chest,lower,upper,hips,torso},backend:project?"wasm":"js",snapshot,restore,P,pose,setStatue,get statue(){return statue},active,links,visible,hands,cameraRadius,outsideEye,blockEye,poseFingers,skin,step,tune,reset,push,wake,body,chains,capsules,limits,origin,top,turnHead,pullFace,scale,height:y1-y0,tails}
 }
