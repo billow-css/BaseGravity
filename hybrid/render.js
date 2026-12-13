@@ -1,0 +1,168 @@
+"use strict";
+function renderer(canvas){
+ const gl=canvas.getContext('webgl2',{antialias:true,alpha:false});
+ if(!gl)throw Error("浏览器未开启 WebGL 2，请使用新版 Safari 或 Edge 并开启硬件加速");
+ function program(v,f){
+  let p=gl.createProgram();
+  for(let [type,s] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){
+   let shader=gl.createShader(type);gl.shaderSource(shader,'#version 300 es\nprecision highp float;\n'+s);gl.compileShader(shader);
+   if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+   gl.attachShader(p,shader);gl.deleteShader(shader)
+  }
+  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));return p
+ }
+ const uniforms=new Map(),contacts=new Float32Array(80);
+ function loc(p,n){
+  if(!uniforms.has(p))uniforms.set(p,new Map());
+  const table=uniforms.get(p);
+  if(!table.has(n))table.set(n,gl.getUniformLocation(p,n));
+  return table.get(n)
+ }
+ const cam=`uniform vec3 eye, rightV, upV, forwardV;uniform vec2 scaleV;`;
+ const ground=program(`out vec2 nd;
+ void main(){nd=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(nd,0.,1.);}`,
+ cam+`in vec2 nd;out vec4 frag;
+ uniform vec4 contacts[20];uniform int amount;uniform bool grid;
+ float lines(vec2 p){vec2 v=abs(fract(p-.5)-.5)/max(fwidth(p),vec2(.001));return 1.-min(min(v.x,v.y),1.);}
+ void main(){
+ vec3 ray=forwardV+rightV*nd.x/scaleV.x+upV*nd.y/scaleV.y;
+ vec3 bg=mix(vec3(.85,.888,.942),vec3(.973,.982,.998),clamp(nd.y*.55+.57,0.,1.));
+ float t=-eye.y/min(ray.y,-.0001);vec2 p=eye.xz+t*ray.xz;
+ float fade=1.-smoothstep(2.,9.,t);
+ float g=lines(p*4.)*.095+lines(p)*.105;
+ if(grid)bg=mix(bg,vec3(.38,.48,.65),g*fade);
+ float sh=0.;
+ if(t<12.)for(int i=0;i<20;i++){
+  if(i>=amount)break;
+  vec4 a=contacts[i];float h=max(0.,a.y-a.w);
+  vec2 d=p-a.xz-vec2(.14,-.22)*a.y;
+  float w=a.w*1.26+.34*h;
+  sh+=exp(-dot(d,d)/(w*w))*.36/(1.+h*6.);
+ }
+ bg*=1.-vec3(.43,.405,.35)*(1.-exp(-sh));
+ frag=vec4(bg,1.);
+ }`);
+ const mesh=program(cam+`
+ layout(location=0) in vec3 pos;layout(location=1) in vec3 nor;layout(location=2) in vec2 uv;
+ layout(location=3) in vec4 joint;layout(location=4) in vec4 weight;
+ layout(location=6) in vec4 bend;layout(location=5) in vec4 offsetV;out float pressure;
+ uniform highp sampler2D bones;
+ out vec3 norm;out vec2 coord;out vec3 world;
+ mat4 bone(int i){
+ return mat4(texelFetch(bones,ivec2(0,i),0),texelFetch(bones,ivec2(1,i),0),texelFetch(bones,ivec2(2,i),0),texelFetch(bones,ivec2(3,i),0));}
+ void main(){
+ mat4 m=bone(int(joint.x))*weight.x+bone(int(joint.y))*weight.y+bone(int(joint.z))*weight.z+bone(int(joint.w))*weight.w;
+ world=(m*vec4(pos,1.)).xyz+offsetV.xyz;pressure=offsetV.w;
+ norm=mat3(m)*nor;coord=uv;
+ if(pressure>.00001){
+  vec3 turn=cross(bend.xyz,norm);
+  norm+=(turn+cross(bend.xyz,turn)/(1.+max(0.,bend.w)))*smoothstep(0.,.006,pressure)*smoothstep(-.3,.25,bend.w);
+ }
+ vec3 v=world-eye;float z=dot(v,forwardV);
+ gl_Position=vec4(vec2(dot(v,rightV),dot(v,upV))*scaleV,z*1.001-.06,z);
+ }`,`in vec2 coord;in vec3 norm,world;in float pressure;uniform bool heat;uniform bool isBall;out vec4 frag;
+ uniform vec4 tint;uniform sampler2D diffuse;uniform vec3 eye;
+ void main(){
+ vec4 c=texture(diffuse,coord)*tint;
+ if(c.a<.12)discard;
+ vec3 n=normalize(norm);vec3 v=normalize(eye-world);
+ if(isBall){float y=abs(sin(coord.y*37.699));float x=abs(sin(coord.x*75.398));
+ c.rgb=mix(c.rgb,vec3(.79,.94,1.),.55*(1.-smoothstep(.015,.085,min(x,y))));}
+ float key=dot(n,normalize(vec3(-.55,.85,.58)));
+ float rim=pow(1.-clamp(abs(dot(n,v)),0.,1.),3.);
+ float light=.79+.21*smoothstep(-.23,.15,key)+.088*max(key,0.);
+ vec3 color=c.rgb*light+vec3(.068,.09,.125)*rim+.027*max(n.y,0.);
+ color*=.79+.21*smoothstep(-.03,.085,world.y);
+ if(heat)color=mix(color,mix(vec3(.06,.94,.83),vec3(1.,.30,.12),smoothstep(.006,.045,pressure)),smoothstep(.0003,.007,pressure)*.84);
+ frag=vec4(color,c.a);
+ }`);
+ function camera(p,c){
+  gl.useProgram(p);
+  for(let key of ['eye','rightV','upV','forwardV'])gl.uniform3fv(loc(p,key),c[key]);
+  gl.uniform2fv(loc(p,'scaleV'),c.scaleV)
+ }
+ function texture(img){
+  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+  if(img)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+  else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);return t
+ }
+ const white=texture(null),objects=new Map();
+ function upload(m,r,images,append=false){
+  if(m.bones.length>gl.getParameter(gl.MAX_TEXTURE_SIZE))throw Error("骨骼数量超出显卡上限");
+  if(!append)for(const key of objects.keys())remove(key);
+  const boneTex=gl.createTexture();
+  const offsets=gl.createBuffer(),vao=gl.createVertexArray();
+  const vb=gl.createBuffer(),ib=gl.createBuffer(),model=m,sim=r;
+  let poseVersion=-1,outputVersion=-1;
+  gl.activeTexture(gl.TEXTURE0);const tex=images.map(i=>i?texture(i):null);
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,m.data,gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.faces,gl.STATIC_DRAW);
+  [3,3,2,4,4].forEach((n,i)=>{gl.vertexAttribPointer(i,n,gl.FLOAT,false,64,[0,12,24,32,48][i]);gl.enableVertexAttribArray(i)});
+  gl.bindBuffer(gl.ARRAY_BUFFER,offsets);
+  gl.bufferData(gl.ARRAY_BUFFER,m.nv*16,gl.DYNAMIC_DRAW);
+  gl.vertexAttribPointer(5,4,gl.FLOAT,false,16,0);gl.enableVertexAttribArray(5);
+  const bends=r.surface.contactBends?new Int8Array(m.nv*4):null;
+  const bendBuffer=bends&&gl.createBuffer();
+  if(bends){
+   gl.bindBuffer(gl.ARRAY_BUFFER,bendBuffer);gl.bufferData(gl.ARRAY_BUFFER,bends.byteLength,gl.DYNAMIC_DRAW);
+   gl.vertexAttribPointer(6,4,gl.BYTE,true,4,0);gl.enableVertexAttribArray(6)
+  }
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,boneTex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,4,m.bones.length,0,gl.RGBA,gl.FLOAT,null);
+  for(let k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);
+  gl.activeTexture(gl.TEXTURE0)
+  objects.set(r,{paint,dispose(){
+   gl.deleteVertexArray(vao);if(bendBuffer)gl.deleteBuffer(bendBuffer);
+   for(const buffer of [vb,ib,offsets])gl.deleteBuffer(buffer);
+   for(const image of [...tex,boneTex])if(image)gl.deleteTexture(image)
+  }});
+  function paint(c,clean){
+   const surf=sim.surface;
+   camera(mesh,c);gl.bindVertexArray(vao);gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);
+   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,boneTex);
+   if(poseVersion!==surf.poseVersion){
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,4,model.bones.length,gl.RGBA,gl.FLOAT,surf.matrices);
+    poseVersion=surf.poseVersion
+   }
+   gl.uniform1i(loc(mesh,'bones'),1);gl.activeTexture(gl.TEXTURE0);
+   gl.uniform1i(loc(mesh,'diffuse'),0);
+   if(outputVersion!==surf.outputVersion){
+    gl.bindBuffer(gl.ARRAY_BUFFER,offsets);gl.bufferSubData(gl.ARRAY_BUFFER,0,surf.out);
+    const range=bends&&surf.contactBends(bends);
+    if(range){
+     gl.bindBuffer(gl.ARRAY_BUFFER,bendBuffer);
+     gl.bufferSubData(gl.ARRAY_BUFFER,range[0],bends,range[0],range[1])
+    }
+    outputVersion=surf.outputVersion
+   }
+   gl.uniform1i(loc(mesh,'heat'),!clean&&sim.surface.settings.heat?1:0);
+   gl.uniform1i(loc(mesh,'isBall'),sim.ball?1:0);
+   for(let m of model.mats){
+    if(m.hidden||m.color[3]<.01)continue;
+    gl.bindTexture(gl.TEXTURE_2D,tex[m.tex]||white);gl.uniform4fv(loc(mesh,'tint'),m.color);
+    gl.drawElements(gl.TRIANGLES,m.size,gl.UNSIGNED_INT,m.start*4)
+   }
+  }
+ }
+ function remove(r){objects.get(r)?.dispose();objects.delete(r)}
+ function draw(c,grid,clean=false){
+  gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.bindVertexArray(null);
+  camera(ground,c);
+  const actors=[...objects.keys()].filter(r=>r.P.length);
+  const quota=Math.max(1,Math.floor(20/actors.length));
+  let amount=0;
+  for(const r of actors)for(let i=0;i<quota&&i<r.P.length&&amount<20;i++){
+   const a=r.P[i];contacts.set(a.p,4*amount);contacts[4*amount+3]=a.radius;amount++
+  }
+  gl.uniform4fv(loc(ground,'contacts[0]'),contacts);
+  gl.uniform1i(loc(ground,'amount'),amount);gl.uniform1i(loc(ground,'grid'),grid);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  for(const obj of objects.values())obj.paint(c,clean)
+ }
+ return {upload,draw,remove}
+}
