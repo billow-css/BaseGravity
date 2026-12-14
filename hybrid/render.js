@@ -22,7 +22,7 @@ function renderer(canvas){
  const ground=program(`out vec2 nd;
  void main(){nd=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(nd,0.,1.);}`,
  cam+`in vec2 nd;out vec4 frag;
- uniform vec4 contacts[20];uniform int amount;uniform bool grid;
+ uniform vec4 contacts[20];uniform int amount;uniform bool grid,darkWorld;
  float lines(vec2 p){vec2 v=abs(fract(p-.5)-.5)/max(fwidth(p),vec2(.001));return 1.-min(min(v.x,v.y),1.);}
  void main(){
  vec3 ray=forwardV+rightV*nd.x/scaleV.x+upV*nd.y/scaleV.y;
@@ -30,7 +30,17 @@ function renderer(canvas){
  float t=-eye.y/min(ray.y,-.0001);vec2 p=eye.xz+t*ray.xz;
  float fade=1.-smoothstep(2.,9.,t);
  float g=lines(p*4.)*.095+lines(p)*.105;
- if(grid)bg=mix(bg,vec3(.38,.48,.65),g*fade);
+ // A soft horizon anchored to the world stays level as the camera turns.
+ if(darkWorld){
+  float elevation=normalize(ray).y;
+  vec3 horizon=vec3(.205,.225,.259);
+  vec3 sky=mix(horizon,vec3(.081,.091,.115),smoothstep(0.,.85,elevation));
+  vec3 floorTone=mix(horizon,vec3(.138,.152,.18),fade);
+  bg=elevation>0.?sky:floorTone;
+  vec2 uv=nd*vec2(.76,1.);
+  bg*=1.-.13*smoothstep(.28,1.6,dot(uv,uv));
+  if(grid)bg=mix(bg,vec3(.49,.55,.65),g*fade);
+ }else if(grid)bg=mix(bg,vec3(.38,.48,.65),g*fade);
  float sh=0.;
  if(t<12.)for(int i=0;i<20;i++){
   if(i>=amount)break;
@@ -39,7 +49,7 @@ function renderer(canvas){
   float w=a.w*1.26+.34*h;
   sh+=exp(-dot(d,d)/(w*w))*.36/(1.+h*6.);
  }
- bg*=1.-vec3(.43,.405,.35)*(1.-exp(-sh));
+ bg*=1.-(darkWorld?vec3(.87,.85,.81):vec3(.43,.405,.35))*(1.-exp(-sh));
  frag=vec4(bg,1.);
  }`);
  const mesh=program(cam+`
@@ -153,6 +163,7 @@ function renderer(canvas){
   gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.bindVertexArray(null);
   camera(ground,c);
+  gl.uniform1i(loc(ground,'darkWorld'),canvas.ownerDocument?.body?.dataset.theme==='dark');
   const actors=[...objects.keys()].filter(r=>r.P.length);
   const quota=Math.max(1,Math.floor(20/actors.length));
   let amount=0;

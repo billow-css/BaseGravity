@@ -45,3 +45,39 @@ test('active playback yields a limb, blends back and suspends during carry',asyn
  for(let i=0;i<180;i++){h.step(1/120,eye,[1,0,0],1.7);tick(null,h,eye)}
  assert.equal(c.time,t);assert.equal(a.hug,undefined);assert.equal(a.embrace,undefined);assert.ok(r.skin().every(Number.isFinite))
 });
+
+for(const portable of [false,true])test('VMD anticipation and chain release '+(portable?'portable':'native'),async()=>{
+ const {model}=await window.readAsset(new File([glb(1)],'motion.vrm'));
+ model.data[1]=0;
+ const r=new Function('model',kernel(portable)+';return rig(model)')(model);
+ const tick=()=>r.step(1/120,9.8);
+ r.drive.enabled=true;
+ for(let i=0;i<120;i++)tick();
+ const arm=r.limits[0],a=r.action;
+ // The authored arm sweeps through the trunk, then returns to rest.
+ const clip=a.clip={time:0,playing:true,weight:.8,duration:3,anchor:r.origin().slice(),sample(time){
+  const angle=-1.86*Math.max(0,Math.min(1,(time-.30)/.05,(.86-time)/.06));
+  return {'左腕':{q:[0,0,Math.sin(angle/2),Math.cos(angle/2)]}}
+ }};
+ const chain=()=>a.compat.chains[0];
+ let anticipated=false,peak=0,shared=false;
+ for(let i=0;i<200;i++){
+  const last=a.compat?chain().shift:[0,0,0];
+  tick();
+  const c=chain(),amount=Math.hypot(...c.shift);
+  if(clip.time<.15)assert.equal(amount,0);
+  if(clip.time<.30&&amount>.001)anticipated=true;
+  if(c.share>.3&&amount>.03)shared=true;
+  peak=Math.max(peak,amount);
+  assert.ok(Math.hypot(...c.shift.map((v,j)=>v-last[j]))<=1.25/120+1e-6);
+  for(const q of [arm.b,arm.c,arm.d])assert.ok(q.p.every(Number.isFinite));
+ }
+ assert.ok(anticipated&&shared&&peak>.04);
+ assert.ok(Math.hypot(...chain().shift)<.005);
+ assert.ok(Math.abs(clip.time-200/120)<1e-6);
+ const before=clip.time;
+ for(const q of r.P){q.p[1]+=.1;q.old[1]+=.1}
+ tick();assert.equal(r.drive.phase,'air');
+ assert.ok(clip.time>before&&a.fade>.9);
+ a.clip=null;tick();assert.equal(a.compat,null)
+});

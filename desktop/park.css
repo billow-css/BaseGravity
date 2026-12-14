@@ -2,12 +2,12 @@
 .park{--ink:#182943;--b:#375fdd;--glass:rgba(250,252,255,.78);--shade:0 6px 25px #19335712,0 1px 3px #14355910;color:var(--ink)}
 .park main{height:100dvh;display:block}
 .park #stage{height:100%;outline:none}
-.park [hidden],.park .omit,.park .actions>button:is(#play,#reset,#push,#playerToggle),.park .foot,.park:not(.details) #meter,.park #time{display:none!important}
+.park [hidden],.park .omit,.park .actions>button:is(#play,#reset,#push,#playerToggle),.park .foot,.park:not(.details) #meter{display:none!important}
 .park header{position:fixed;z-index:5;inset:0 0 auto;pointer-events:none;background:none;border:0;height:auto;padding:22px 26px}
 .park .brand{font:700 18px/1 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.8px;gap:9px;white-space:nowrap}
 .park .brand svg{width:27px;height:27px}
 .park .brand b{font-weight:450}
-.park button{pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:background .14s,color .14s}
+.park button{pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:none}
 .park button svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.85;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .park button:focus-visible{outline:2px solid #537dff;outline-offset:2px}
 .park .tools,.park .actions,.park #restore{background:var(--glass);border:1px solid #fff;box-shadow:var(--shade);backdrop-filter:blur(18px);gap:3px;padding:4px;border-radius:14px}
@@ -157,3 +157,224 @@
 
 #reticle .faceTether{position:absolute;left:50%;top:50%;height:1.5px;margin-top:-.75px;transform-origin:0 50%;background:linear-gradient(90deg,transparent 7px,#8bf5df 8px);filter:drop-shadow(0 0 1px #0b193a);pointer-events:none}
 #reticle .faceTether::after{content:"";position:absolute;right:0;top:50%;width:8px;height:8px;transform:translate(50%,-50%);background:#0eaa91;border:2px solid white;border-radius:50%}
+
+/* Desktop chrome. The viewport and its projection stay full-size. */
+.park{
+ --ink:#e3e6eb;--muted:#a1a8b4;--b:#9abaff;--edge:#393e47;--panel:#22252b;
+ --field:#30343c;--hover:#3b414c;--selection:#334663;--glass:#1d2026f5;
+ --strip:44px;--inspector:min(334px,100vw);color-scheme:dark;color:var(--ink);
+ font-variant-numeric:tabular-nums
+}
+.park header{height:var(--strip);padding:0 14px;gap:16px;background:var(--bar,#191c21);border-bottom:1px solid #101216;pointer-events:auto;cursor:default}
+.park .brand{font-size:15px;letter-spacing:-.35px;gap:8px;color:var(--barInk,#f2f4f8)}
+.park .brand svg{width:21px;height:21px}
+.park .brand b{color:var(--faint,#c7cdd7)}
+.park #readout{position:static;min-width:0;flex:1;gap:9px;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;border-left:1px solid var(--edge);padding:0 0 0 16px;border-radius:0;line-height:18px}
+.park #who{max-width:min(24vw,320px);font-size:12px;font-weight:500;color:var(--ink)}
+.park #state{overflow:hidden;text-overflow:ellipsis}
+.park #dot{flex:none;width:6px;height:6px;border-radius:50%}
+.park .tools{margin-left:auto;background:none;box-shadow:none;backdrop-filter:none;border:0;padding:0;gap:2px}
+.park .tools button,.park #dismiss,.park #restore{width:30px;height:30px;color:var(--dim,#bec5d1);border-radius:4px}
+.park .tools button svg{width:16px;height:16px;stroke-width:1.65}
+.park .tools #quick{padding:0 8px}
+.park .tools button:hover,.park #dismiss:hover,.park #restore:hover{background:var(--field);color:var(--strong,#fff)}
+.park .tools button[aria-expanded=true]{background:var(--selection);color:var(--b)}
+.park #restore{border:1px solid var(--edge);background:var(--bar,#191c21);color:white;top:10px;right:10px}
+.park #viewModes{padding:2px;background:var(--line,#101217);border-radius:5px;margin-right:8px}
+.park .tools #viewModes button{font-size:11px;height:25px;letter-spacing:.3px;border-radius:3px;color:var(--muted)}
+.park .tools #viewModes button[aria-pressed=true]{background:var(--selection);color:var(--choiceOn,#c5d9ff);box-shadow:none}
+.park button:focus-visible,.park input:focus-visible{outline:2px solid var(--b);outline-offset:1px}
+.park .actions{bottom:max(14px,env(safe-area-inset-bottom));background:var(--dock,#1c1f25e8);box-shadow:0 1px 4px #11151b24;gap:1px;padding:3px;border-radius:6px;border:1px solid #ffffff1a}
+.park .actions:is(:hover,:focus-within){background:var(--bar,#191c21);box-shadow:0 2px 6px #171b2226}
+.park .actions button{height:29px;border-radius:3px;font-size:12px;font-weight:500;color:var(--buttonInk,#ccd1da)}
+.park .actions button svg{width:14px;height:14px}
+.park .actions button:is(:hover,:focus-visible,[aria-expanded=true]):enabled{background:var(--hover);color:white}
+.park .actions #do-play{color:var(--b)}
+.park .actions #do-activeRag[aria-pressed=true]{color:var(--activeInk,#96e0c8);background:var(--active,#253d3b)}
+.park .actions #do-activeRag[aria-pressed=true]:hover{background:var(--activeHover,#31504a)}
+.park #tips{bottom:59px;padding:5px 9px;border-radius:3px;background:var(--hint,#191c21e6);color:var(--helpInk,#c6cbd6)}
+.park #tips kbd{color:var(--keyInk,#ebf1ff)}
+.park aside{inset:var(--strip) 0 0 auto;width:var(--inspector);height:auto;max-height:none;border:0;border-left:1px solid var(--line,#101217);background:var(--panel);border-radius:0;box-shadow:none;padding:0 17px 18px;scrollbar-color:#535a66 var(--panel);scrollbar-width:thin;scroll-padding-top:50px;font-size:13px}
+.park .panelTop{margin:0 -17px;padding:6px 12px 6px 17px;border-color:var(--edge);background:var(--topPanel,#1d2026);z-index:3}
+.park .panelTop h2{font-size:14px;font-weight:600}
+.park aside section{border-color:var(--edge);padding:16px 0}
+.park aside section h2,.park .shelfHead strong,.park #scenery h3{font-size:12px;font-weight:600;letter-spacing:.4px;color:var(--sectionInk,#dbe0e9)}
+.park aside #name{font-size:16px}
+.park aside :is(button,select),.park #actorMenu button,.park #holdMenu .row:last-child button{
+ background:var(--field);border-color:var(--controlEdge,#414650);color:var(--ink);box-shadow:none;border-radius:4px;font-size:12px;font-weight:500
+}
+.park aside :is(button,select):enabled:hover,.park #actorMenu button:enabled:hover,.park #holdMenu .row:last-child button:hover{background:var(--hover);color:var(--strong,#fff);border-color:#545d6c}
+.park aside :is(button,select,input):disabled{opacity:.48;cursor:default}
+.park aside :is(#profiles,.headChoice,.propEditor),.park #actorMenu :is(.contextTabs,.propEditor){background:var(--bar,#191c21);border-radius:4px}
+.park aside :is(#profiles,.headChoice) button,.park #actorMenu .contextTabs button{color:var(--choice,#b9c0cc);background:transparent;box-shadow:none;border-radius:3px}
+.park aside button[aria-pressed=true],.park aside :is(#profiles,#actorList,.headChoice) button[aria-pressed=true],.park #actorMenu button[aria-pressed=true],.park #actorMenu .contextTabs button[aria-pressed=true],.park #modelLibrary.editing #editModels,.park aside #folder{background:var(--selection);color:var(--selectedInk,#bdd5ff);box-shadow:none;border-color:var(--focusEdge,#48618b)}
+.park aside #folder:hover{background:var(--accentHover,#405778)}
+.park :is(aside,#actorMenu) :is(output,.badge,kbd){color:var(--inputInk,#b6d0ff);background:var(--bar,#191c21);border:0;border-radius:3px;padding:3px 6px;font:11px ui-monospace,Menlo,monospace}
+.park :is(aside,#actorMenu) input[type=range]{appearance:none;background:var(--range,#484f5a);height:4px;border-radius:2px;accent-color:var(--b)}
+.park input[type=range]::-webkit-slider-thumb{appearance:none;width:10px;height:14px;border-radius:2px;background:var(--thumb,#bacce9)}
+.park input[type=range]:hover::-webkit-slider-thumb{background:var(--b)}
+.park input[type=checkbox]{background:#515966;width:28px;height:16px;flex:none;padding:3px;border-radius:4px}
+.park input[type=checkbox]:before{width:10px;height:10px;border-radius:2px;box-shadow:none;background:#dfe4ed}
+.park input[type=checkbox]:checked{background:#729ce8}
+.park input[type=checkbox]:checked:before{transform:translateX(12px);background:#142239}
+.park #sceneTools,.park #scenery,.park #actorMenu .contextState{border-color:var(--edge)}
+.park aside :is(button small,.shelfNote,.shelfHead span,#imports small,#anglelab),.park #holdMenu small{color:var(--muted)}
+.park aside .modelCard,.park aside .modelCard:hover{background:transparent;border:0;color:var(--ink)}
+.park .modelArt{border-radius:4px}
+.park #actorMenu,.park #holdMenu,.park #meter,.park #msg{color:var(--ink);background:var(--glass);border:1px solid var(--edge);border-radius:6px;box-shadow:0 4px 14px #0b0d1124}
+.park #actorMenu .contextState button,.park #closeHold{color:var(--b);background:transparent}
+.park #actorMenu #deleteActor,.park #actorMenu .deleteProp,.park aside button.deleteProp{background:#432d34;color:#ffadb3}
+.park #actorMenu #deleteActor:hover,.park #actorMenu .deleteProp:hover,.park aside button.deleteProp:hover{background:#61353e}
+.park #meter b{color:#99dfce;font-size:18px}
+.park #meter i{background:#99dfce}
+.park #meter .rail{background:#464d58}
+@media(min-width:820px){.park.drawer :is(.actions,#tips){left:calc((100% - var(--inspector))/2)}}
+@media(max-width:819px){.park.drawer :is(.actions,#tips){visibility:hidden}.park header{gap:9px;padding:0 9px}.park #readout{padding-left:10px}.park #state,.park #dot{display:none}}
+@media(max-width:600px){.park #readout{display:none}.park .tools{gap:0}.park .tools button{width:28px}.park #viewModes{margin-right:3px}}
+@media(max-width:410px){.park header{padding:0 4px}.park .tools{margin:auto}.park .tools button,.park .tools #quick{width:26px}.park .tools #viewModes button{width:34px}}
+@media(pointer:coarse){.park .actions button{height:42px}}
+
+.park #studioTheme{min-width:126px;padding:6px 10px;font-size:12px}
+.park[data-theme=light]{
+ color-scheme:light;--ink:#212b3a;--muted:#556477;--b:#325eab;--edge:#d6dce4;
+ --panel:#f6f7fa;--field:#e9edf3;--hover:#dfe6f1;--selection:#d5e4fb;--glass:#fafbfffa;
+ --bar:#f9fafc;
+ --line:#dce1e9;
+ --selectedInk:#264b87;
+ --buttonInk:#354255;
+ --barInk:#1d2a3c;
+ --controlEdge:#c9d0da;
+ --strong:#121d30;
+ --accentHover:#c5d9fa;
+ --dock:#f7f9fcee;
+ --dim:#48576c;
+ --faint:#55647b;
+ --sectionInk:#374960;
+ --inputInk:#264d88;
+ --topPanel:#eef1f5;
+ --range:#c3ccd9;
+ --thumb:#4569a3;
+ --choice:#506079;
+ --choiceOn:#294879;
+ --focusEdge:#aac1e3;
+ --hint:#f9fafcee;
+ --helpInk:#4b5869;
+ --keyInk:#1e3f76;
+ --active:#d7ebe3;
+ --activeHover:#c2e0d7;
+ --activeInk:#14604c;
+}
+.park[data-theme=light] #meter :is(strong,small){color:var(--ink)}
+.park[data-theme=light] #meter b{color:#147364}
+.park[data-theme=light] #actorMenu #deleteActor,.park[data-theme=light] :is(aside,#actorMenu) button.deleteProp{background:#fcebec;color:#99353a}
+.park[data-theme=light] input[type=checkbox]{background:#abb7c9}
+.park[data-theme=light] input[type=checkbox]:checked{background:var(--b)}
+.park[data-theme=light] input[type=checkbox]:before{background:white}
+
+/* Workspace geometry: the canvas occupies only the available viewport. */
+.park{--strip:36px;--views:34px;--transport:36px;--panelWidth:0px;--rail:clamp(285px,23vw,360px);background:var(--panel)}
+.park.inspecting{--panelWidth:var(--rail)}
+.park:not(.clean) main{position:fixed;inset:calc(var(--strip) + var(--views)) var(--panelWidth) var(--transport) 0;height:auto}
+.park.clean :is(#inspector,#viewbar){display:none!important}
+.park header{padding:0 10px;gap:13px}
+.park .brand{font-size:14px;gap:7px}
+.park .brand svg{width:18px;height:18px}
+.park #workspaceMenu,.park #viewbar,.park #inspector nav,.park #inspector .treeTitle{display:flex;align-items:center;gap:2px}
+.park #workspaceMenu button,.park #viewbar button,.park #inspector .treeTitle button,.park #inspector nav button{
+ padding:0 9px;height:26px;border:0;border-radius:3px;color:var(--ink);background:none;font-size:12px;font-weight:500;gap:6px
+}
+.park #workspaceMenu kbd{font:10px ui-monospace,monospace;background:none;border:none;padding:0;color:var(--muted)}
+.park #viewbar{position:fixed;left:0;right:var(--panelWidth);top:var(--strip);height:var(--views);padding:0 7px;background:var(--panel);border-bottom:1px solid var(--edge)}
+.park #viewbar #home{position:static;border-right:1px solid var(--edge);margin-right:6px}
+.park #viewbar svg{width:15px;height:15px}
+.park #viewbar #capture{margin-left:auto}
+.park #viewbar #viewModes{border-radius:3px;margin-right:3px;padding:1px}
+.park #viewbar #viewModes button{height:23px;width:46px}
+.park #viewbar button[aria-pressed=true],.park #workspaceMenu button[aria-expanded=true],.park .tools #inspectorSwitch[aria-pressed=true]{color:var(--b);background:var(--selection)}
+.park #workspaceMenu button:hover,.park #viewbar button:hover,.park #inspector .treeTitle button:hover,.park #inspector nav button:enabled:hover{background:var(--hover)}
+.park #inspector{display:flex;flex-direction:column;top:var(--strip);width:var(--rail);padding:0;overflow:hidden;max-width:100vw}
+.park #inspector .treeTitle,.park #inspector .subject{padding:0 12px;height:34px;flex:none;line-height:34px;border-bottom:1px solid var(--edge);font-size:12px;font-weight:600;background:var(--topPanel,#1d2026)}
+.park #inspector .treeTitle button{margin-left:auto;color:var(--b)}
+.park #objectCount{font:11px ui-monospace,monospace;color:var(--muted);margin-left:6px}
+.park #inspector .sceneTree{overflow:auto;max-height:32%;min-height:55px;flex:0 1 auto;border-bottom:1px solid var(--edge);padding:6px}
+.park #inspector #sceneTools,.park #inspector #scenery{padding:0;border:none}
+.park #inspector #actorList{display:grid;grid-template-columns:1fr;gap:1px;margin:0 0 5px}
+.park #inspector #actorList button,.park #previewBall{display:block;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:none;border-radius:2px;font-size:12px;padding:6px 10px}
+.park #previewBall{background:var(--selection);color:var(--b)}
+.park #inspector .sceneActions button{padding:6px 0;font-size:11px}
+.park #scenery h3{padding:8px 6px 0}
+.park #inspector .subject{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.park #inspector .subject:before{content:"属性   /   ";white-space:pre;color:var(--muted);font-weight:400}
+.park #inspector nav{flex:none;border-bottom:1px solid var(--edge)}
+.park #inspector nav button{flex:1;height:32px;border-radius:0;box-shadow:none;color:var(--muted)}
+.park #inspector nav button[aria-pressed=true]{color:var(--b);box-shadow:inset 0 -2px var(--b)}
+.park #inspector .propBody{overflow:auto;overscroll-behavior:contain;padding:0 15px 12px;min-height:0;flex:1}
+.park #inspector .row,.park #utility .row{font-size:12px;gap:6px}
+.park #inspector .row+.row{margin-top:11px}
+.park #inspector section h2{margin-bottom:12px}
+.park #inspector .row h2{margin:0}
+.park #inspector input[type=range]{margin:9px 0 15px}
+.park #inspector select{padding:5px}
+.park #utility{left:0;right:auto;width:min(342px,100vw);border-left:0;border-right:1px solid var(--edge);box-shadow:3px 0 12px #0002}
+.park #utility #modelCards{max-height:none}
+.park #utility #modelLibrary{margin-bottom:14px}
+.park #utility #imports{margin-top:16px}
+.park #utility #appendActor{margin-left:auto}
+.park .actions,.park .actions:is(:hover,:focus-within),.park.drawer .actions{
+ position:fixed;left:0;right:var(--panelWidth);bottom:0;height:var(--transport);transform:none;visibility:visible;
+ border:0;border-top:1px solid var(--edge);box-shadow:none;backdrop-filter:none;border-radius:0;background:var(--bar,#191c21);padding:0 8px;gap:2px
+}
+.park .actions #time{display:block;flex:none;margin:0 7px 0 0;padding:0 11px 0 0;min-width:70px;text-align:right;border-right:1px solid var(--edge);font:12px ui-monospace,monospace;color:var(--ink)}
+.park .actions button{height:28px;padding:0 8px}
+.park .actions #tips,.park.drawer .actions #tips{position:static;transform:none;opacity:1;visibility:visible;margin-left:auto;background:none;padding:0 5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.park #meter{bottom:16px;left:16px}
+.park #holdMenu{bottom:22px;max-height:calc(100% - 40px);overflow:auto}
+@media(max-width:1050px){.park .actions #tips,.park #workspaceMenu kbd{display:none}}
+@media(max-width:850px){.park.inspecting{--panelWidth:0px}.park #inspector{width:min(330px,100vw)}.park #readout{display:none}.park #inspector .sceneTree{max-height:30%}}
+@media(max-width:590px){.park header{gap:4px;padding:0 5px}.park #workspaceMenu button,.park #viewbar button{padding:0 6px}.park .brand,.park #quick span{display:none}.park #viewbar #viewModes button{width:35px}.park .actions #time{font-size:11px;min-width:54px;padding-right:6px}.park #viewbar #home{margin:0}}
+@media(max-height:530px){.park #inspector .sceneTree{max-height:25%}.park #inspector nav button,.park #inspector .subject,.park #inspector .treeTitle{height:27px;line-height:27px}}
+
+.park #utility #single{display:inline-flex}
+.park #inspector .sceneTree:has(#actorList button) {min-height:92px}
+.park #inspector .propBody>div>section:last-child{border-bottom:none}
+.park #inspector #probePanel .row{font-size:12px}
+.park #inspector #scenery .propEditor{margin-bottom:4px}
+.park #viewbar button:disabled{opacity:.45}
+.park #inspector #actorList button[aria-pressed=true]{border-left:2px solid var(--b);padding-left:8px}
+.park #utility #modelCards{gap:12px 8px}
+.park #utility #imports button{font-size:12px}
+
+.park :is(.actions,#tips,select,input[type=checkbox],input[type=checkbox]:before){transition:none}
+.park .actions #tips kbd{background:none;border:0;padding:0}
+.park .actions #tips{min-width:0}
+.park .actions button{flex-shrink:0}
+.park #inspector nav button{border-radius:0;background:transparent}
+.park #inspector nav button[aria-pressed=true]{background:var(--field)}
+.park #inspector select{border-radius:3px}
+@media(max-width:415px){.park .actions #time{display:none}.park #viewbar #full{display:none}.park #viewbar #capture{padding:0 4px}}
+
+/* Small line symbols retain the active control's foreground colour. */
+.park :is(#workspaceMenu,#viewbar,#inspector nav) button svg,
+.park #inspector :is(.treeTitle,#previewBall,.propRow strong,#actorList button)>svg{
+ width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;
+ stroke-linejoin:round;stroke-linecap:round;pointer-events:none;vertical-align:middle
+}
+.park #inspector :is(.treeTitle,#previewBall,.propRow strong,#actorList button)>svg{margin-right:7px;color:var(--b)}
+.park #inspector .propRow strong>svg{color:var(--muted)}
+.park #inspector nav button{gap:5px;padding:0 4px}
+.park #viewbar #viewModes button{width:62px;gap:5px}
+.park #viewbar #viewModes svg{width:13px;height:13px}
+.park #workspaceMenu button svg{color:var(--muted)}
+.park #workspaceMenu button[aria-expanded=true] svg{color:inherit}
+@media(max-width:680px){
+ .park #workspaceMenu button svg,.park #viewbar #viewModes svg{display:none}
+ .park #viewbar #viewModes button{width:39px}
+}
+/* Icon-only tools retain their accessible name and native tooltip. */
+.park #viewbar>button,.park .actions :is(#do-play,#do-push,#do-reset),.park .tools #quick{
+ width:31px;min-width:31px;padding:0;justify-content:center
+}
+.park #viewbar>button svg,.park .actions #do-push svg{width:16px;height:16px}
+.park .actions #do-activeRag{margin-inline:5px}
+.park #viewbar #home{margin-right:5px}
+@media(pointer:coarse){.park #viewbar>button,.park .actions :is(#do-play,#do-push,#do-reset){width:36px}}

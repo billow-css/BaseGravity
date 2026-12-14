@@ -4,6 +4,20 @@
  const $id=id=>document.getElementById(id), find=q=>document.querySelector(q);
  const sidebar=find('aside'),bar=find('.actions'),header=find('header'),tools=find('.tools');
  const icons={
+  library:'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z',
+  scene:'M12 3 2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5',
+  joint:'M7 14 14 7M10 17l7-7M14 7a3 3 0 1 1 5-3 3 3 0 1 1-2 6M10 17a3 3 0 1 1-5 3 3 3 0 1 1 2-6',
+  surface:'M2 6q5-4 10 0t10 0v12q-5 4-10 0T2 18zM2 12q5-4 10 0t10 0M8 5v12M16 8v11',
+  motion:'M4 12 11 5l7 7-7 7zM16 5l6 7-6 7',
+  actor:'M9 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0M4 9l8 2 8-2M12 11v4M8 22l4-7 4 7',
+  prop:'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10',
+  grid:'M6 5h12l4 14H2zM4 12h16M10 5 8 19M14 5l2 14',
+  skeleton:'M10 4a2 2 0 1 0 4 0 2 2 0 1 0-4 0M12 6v8M3 13l4-5 5 1 5-1 4 5M6 22l2-6 4-2 4 2 2 6',
+  colliders:'M3 4h11v11H3zM8 15a7 7 0 1 0 14 0 7 7 0 0 0-14 0',
+  flight:'M3 11 21 3l-8 18-2-8zM11 13 21 3',
+  pov:'M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M8 12h8M12 8v8',
+  settings:'M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+  info:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M9 9a3 3 0 1 1 5 2.25Q12 12.5 12 14M12 17v.1',
   camera:'M2 7h5l2-3h6l2 3h5v13H2ZM8 13a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
   people:'M9 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10M1 21c0-9 16-9 16 0M17 4a4 4 0 0 1 0 8m1 3q5 1 5 6',
   help:'M8 8a4 4 0 1 1 6 3.5q-2 1-2 3M12 19v.2',
@@ -27,13 +41,14 @@
   const b=document.createElement('button');b.id=id;b.type='button';b.title=label;b.setAttribute('aria-label',label);
   b.innerHTML=(icon?svg(icon):'')+(compact?'':'<span>'+label+'</span>');b.onclick=action;return b
  }
- document.title='PMX Studio · 自由模式';
+ document.title='PMX Studio';
  stage.setAttribute('aria-label','场景，V 切换飞行和 POV，Q 打开角色列表，Z 撤销放入，E 或中键旋转，右键或 F 冻结抓取部位，R 全部解冻，Home 视角复位');
- find('.brand').innerHTML='<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#6485ff" d="M6 1h4v1h2v1h2v1h1v8h-2v1h-2v1H9v1H7v-1H5v-1H3v-1H1V4h1V3h2V2h2Z"/><path fill="#365bdc" d="M1 5h2v1h2v1h2v1h1v7H7v-1H5v-1H3v-1H1Z"/><path fill="#183892" d="M15 5h-2v1h-2v1H9v1H8v7h1v-1h2v-1h2v-1h2Z"/><path fill="white" d="M4 4h2v1H4zm2-1h2v1H6Z"/></svg><div>PMX <b>Studio</b></div>';
+ find('.brand').innerHTML='<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#aac6ff" d="M6 1h4v1h2v1h2v1h1v8h-2v1h-2v1H9v1H7v-1H5v-1H3v-1H1V4h1V3h2V2h2Z"/><path fill="#6b93dc" d="M1 5h2v1h2v1h2v1h1v7H7v-1H5v-1H3v-1H1Z"/><path fill="#425f9c" d="M15 5h-2v1h-2v1H9v1H8v7h1v-1h2v-1h2v-1h2Z"/><path fill="white" d="M4 4h2v1H4zm2-1h2v1H6Z"/></svg><div>PMX <b>Studio</b></div>';
  const name=document.createElement('span');name.id='who';$id('readout').prepend(name);
- const picker=button('roster','people','角色',()=>open('cast'));
- const settings=button('prefs','gear','游戏设置',()=>open('prefs'),true);
- const help=button('guide','help','玩法与按键',()=>open('guide'),true);
+ header.insertBefore($id('readout'),tools);
+ const picker=button('roster','people','资产库 · Q',()=>open('cast'));
+ const settings=button('prefs','gear','设置',()=>open('prefs'),true);
+ const help=button('guide','help','操作指南',()=>open('guide'),true);
  const full=button('full','full','切换全屏',async()=>{
   try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
   catch{msg('当前浏览器不支持全屏',1500)}
@@ -62,6 +77,26 @@
  const resetView=$id('home');resetView.innerHTML=svg('home');resetView.title='视角复位 · Home';resetView.setAttribute('aria-label','视角复位');
  const panelTitle=document.createElement('h2'),cap=document.createElement('div');
  cap.className='panelTop';cap.append(panelTitle,button('dismiss','close','关闭',close,true));
+ const appearance=document.createElement('section');
+ appearance.innerHTML='<label class="row">主题<select id="studioTheme"><option value="dark">深色</option><option value="light">浅色</option><option value="system">跟随系统</option></select></label>';
+ sidebar.querySelector('section').after(appearance);
+ const theme=appearance.querySelector('select'),themeKey='pmx-studio-theme';
+ const systemTheme=window.matchMedia('(prefers-color-scheme: dark)');
+ try{
+  const saved=localStorage.getItem(themeKey);
+  if(['dark','light','system'].includes(saved))theme.value=saved
+ }catch{}
+ function applyTheme(){
+  const dark=theme.value==='system'?systemTheme.matches:theme.value==='dark';
+  document.body.dataset.theme=dark?'dark':'light';
+  dirty=true
+ }
+ theme.onchange=()=>{
+  applyTheme();
+  try{localStorage.setItem(themeKey,theme.value)}catch{}
+ };
+ systemTheme.addEventListener('change',()=>{if(theme.value==='system')applyTheme()});
+ applyTheme();
  const sections=[...sidebar.querySelectorAll('section')],cast=sections[0],guide=sections.at(-1);
  sidebar.prepend(cap);
  const imports=document.createElement('div');imports.id='imports';
@@ -77,6 +112,7 @@
   const box=document.createElement('div'),row=document.createElement('div'),title=document.createElement('strong');
   row.className='propRow';box.className='propBox';
   title.textContent=(i+1)+'　'+prop.model.name;title.title=prop.model.name;
+  title.insertAdjacentHTML('afterbegin',svg('prop'));
   const edit=document.createElement('button'),del=document.createElement('button');
   edit.textContent=editingProp===prop?'收起':'编辑';
   edit.setAttribute('aria-expanded',editingProp===prop);
@@ -103,6 +139,7 @@
   $id('platform').onclick=()=>scene.toggle();
   $id('removeActor').onclick=()=>scene.remove();
   window.refreshCast=()=>{
+   queueMicrotask(updateInspector);
    window.actorMenu?.close();
    refreshProps();
    options.hidden=!scene.actors.length;
@@ -112,6 +149,7 @@
    $id('actorList').replaceChildren(...scene.actors.map((a,i)=>{
     const b=document.createElement('button');
     b.textContent=(i+1)+'　'+(a.model.name||'PMX');
+    b.insertAdjacentHTML('afterbegin',svg('actor'));
     b.setAttribute('aria-pressed',a.r===sim);
     b.onclick=()=>{endFlight();scene.activate(a);close()};
     return b
@@ -138,7 +176,7 @@
  }
  const flight=button('flightMode','', '飞行',()=>setView(false));
  const pov=button('do-playerToggle','', 'POV',()=>setView(true));
- flight.textContent='飞行';pov.textContent='POV';
+ flight.innerHTML=svg('flight')+'飞行';pov.innerHTML=svg('pov')+'POV';
  modes.append(flight,pov);tools.prepend(modes);
  const reticle=document.createElement('div');reticle.id='reticle';reticle.hidden=true;
  reticle.setAttribute('aria-hidden','true');stage.append(reticle);
@@ -154,26 +192,31 @@
  function open(key){
   rightTouch.stop();
   document.body.classList.remove('clean');
+  if(compact.matches)showInspector(false);
   if(key===panel){close();return}
   if(key==='cast')window.modelLibrary?.refresh();
   window.povMouse.leave();close();closeHolds();panel=key;
-  const [title,trigger]={cast:['角色与场景',picker],prefs:['游戏设置',settings],guide:['玩法与按键',help]}[key];
+  const [title,trigger]={cast:['资产库',picker],prefs:['设置',settings],guide:['操作指南',help]}[key];
   trigger.setAttribute('aria-expanded','true');panelTitle.textContent=title;
-  for(const el of sections)el.classList.toggle('omit',key==='cast'?el!==cast:key==='guide'?el!==guide:el===cast||el===guide);
+  for(const el of sections)if(sidebar.contains(el))el.classList.toggle('omit',key==='cast'?el!==cast:key==='guide'?el!==guide:el===cast||el===guide);
   sidebar.hidden=false;sidebar.scrollTop=0;document.body.classList.add('drawer')
  }
  function toggleHUD(){
-  close();document.body.classList.toggle('clean');stage.focus({preventScroll:true})
+  close();document.body.classList.toggle('clean');dirty=true;stage.focus({preventScroll:true})
  }
  function sync(){
+  updateInspector();
   const ball=sim.ball;
   name.textContent=ball?'测试球':$id('name').textContent;
-  quick.hidden=ball&&!loading;quick.lastChild.textContent=loading?'取消加载':'切回球体';
+  quick.hidden=ball&&!loading;quick.innerHTML=svg(loading?'close':'ball');
+  quick.title=loading?'取消加载':'切回球体';quick.setAttribute('aria-label',quick.title);
   back.classList.toggle('omit',!!(ball&&!storedModel&&!loading));
-  start.innerHTML=svg(running?'pause':'play')+'<span>'+(running?'暂停':now?'继续':'Alive')+'</span>';
+  start.innerHTML=svg(running?'pause':'play');
+  start.title=(running?'暂停':now?'继续':'Alive')+' · K';
   pushBtn.hidden=player&&!ball&&!experimentsOn();
-  pushBtn.innerHTML=svg(player&&!ball?'pulse':'push')+'<span>'+$id('push').textContent.replace(/^↗　| H$/g,'')+'</span>';
-  for(const b of [start,pushBtn]){b.title=b.lastChild.textContent;b.setAttribute('aria-label',b.title)}
+  pushBtn.innerHTML=svg(player&&!ball?'motion':'push');
+  pushBtn.title=$id('push').textContent.replace(/^↗　/,'').replace(/ H$/,' · H');
+  for(const b of [start,pushBtn])b.setAttribute('aria-label',b.title)
   flight.setAttribute('aria-pressed',!player);pov.setAttribute('aria-pressed',player);
   window.povMouse.sync();
   const tips=drag?.arms?'滚轮调手间距   ·   松开 G 放手':drag?'滚轮调距离   ·   按住 E 或中键旋转   ·   右键或 F 冻结   ·   R 解冻':carry?.lying?'A / D 侧身   ·   空白处右键转头   ·   H 起身':player&&!ball?'WASD 移动   ·   长按 G 后左键点手'+(experimentsOn()?'   ·   H 实验性玩法':''):'左键拖拽   ·   滚轮缩放   ·   K Alive 或暂停';
@@ -203,7 +246,7 @@
  if(scene)window.actorMenu=installActorMenu(scene,close);
  const observe=new MutationObserver(sync);
  for(const id of ['name','state','play','ball','holdMenu','push'])observe.observe($id(id),{childList:true,attributes:true,attributeFilter:['hidden']});
- document.addEventListener('pointerdown',e=>{if(panel&&!sidebar.contains(e.target)&&!e.target.closest('button'))close()},true);
+ document.addEventListener('pointerdown',e=>{if(panel&&!sidebar.contains(e.target)&&!e.target.closest('button'))close();if(compact.matches&&!dock.hidden&&stage.contains(e.target))showInspector(false)},true);
  window.addEventListener('keydown',keydown,true);
  $id('heat').checked=false;$id('heat').onchange?.();dirty=true;
  const wheelRow=document.createElement('label');wheelRow.className='row';
@@ -212,7 +255,7 @@
  const invert=wheelRow.lastChild;
  try{invert.checked=localStorage.getItem('pmx-studio-invert-grab')!=='0'}catch{}
  invert.onchange=()=>{try{localStorage.setItem('pmx-studio-invert-grab',invert.checked?'1':'0')}catch{}};
- $id('probePanel').prepend(wheelRow);
+ appearance.append(wheelRow);
  const detail=document.createElement('label');detail.className='row';detail.innerHTML='显示接触数据<input type="checkbox">';
  detail.lastChild.onchange=e=>{document.body.classList.toggle('details',e.target.checked);dirty=true};
  $id('probePanel').append(detail);
@@ -220,7 +263,85 @@
  for(const p of guide.querySelectorAll('p')){
   if(p.textContent.includes('Q 下降')||p.textContent.includes('Shift 加左键')||p.textContent.includes('按住 Z'))p.remove()
  }
- guide.insertAdjacentHTML('afterbegin','<h2>快捷操作</h2><p>Q 角色与导入　Z 撤销放入<br>P 设置　K 播放或暂停　F8 截图<br>Home 视角复位　空手中键拖动平移<br>飞行和 POV 抓住后滚轮拉近或推远。POV 转头时抓取目标跟随准星。按住 E 或中键旋转，右键或 F 冻结当前部位，R 全部解冻。<br>飞行时空格上升，Shift 下降。POV 时空格跳跃，Shift 潜行。<br>V 切换飞行与 POV。POV 下移动鼠标转头，长按 G 后左键点手牵起，松开 G 放手。左键按准星抓取，鼠标上侧键（前进键）轻推准星处。Alt（Option）释放鼠标，右键角色可删除、雕像化、切换配件或表情。右键物件可编辑、复位或删除。点击场景恢复。<br>对准角色右键短按推一下，长按并移动抚摸，大幅划动带动身体。空白处右键转头。左键抓住部位后，右键冻结。<br>载入角色后，按 Q 勾选「追加角色」可放入多只。点击身体即可选中。<br>点击场景后按 Tab 隐藏或显示界面。按 Esc 切回球体。若浏览器先解除了鼠标锁定，再按一次。</p>');
+ guide.insertAdjacentHTML('afterbegin','<h2>快捷操作</h2><p>Q 资产库　Z 撤销放入<br>P 设置　K 播放或暂停　F8 截图<br>Home 视角复位　空手中键拖动平移<br>飞行和 POV 抓住后滚轮拉近或推远。POV 转头时抓取目标跟随准星。按住 E 或中键旋转，右键或 F 冻结当前部位，R 全部解冻。<br>飞行时空格上升，Shift 下降。POV 时空格跳跃，Shift 潜行。<br>V 切换飞行与 POV。POV 下移动鼠标转头，长按 G 后左键点手牵起，松开 G 放手。左键按准星抓取，鼠标上侧键（前进键）轻推准星处。Alt（Option）释放鼠标，右键角色可删除、雕像化、切换配件或表情。右键物件可编辑、复位或删除。点击场景恢复。<br>对准角色右键短按推一下，长按并移动抚摸，大幅划动带动身体。空白处右键转头。左键抓住部位后，右键冻结。<br>载入角色后，按 Q 勾选「追加角色」可放入多只。点击身体即可选中。<br>点击场景后按 Tab 隐藏或显示界面。按 Esc 切回球体。若浏览器先解除了鼠标锁定，再按一次。</p>');
+ // Reparent the live controls, preserving their original event handlers.
+ const dock=document.createElement('aside');
+ dock.id='inspector';dock.setAttribute('aria-label','场景与属性');
+ dock.innerHTML='<div class="treeTitle">场景<span id="objectCount"></span><button type="button" title="打开资产库 · Q">＋ 导入</button></div><div class="sceneTree"><div id="previewBall">测试球</div></div><div class="subject"></div><nav aria-label="属性分类"></nav><div class="propBody"></div>';
+ document.body.append(dock);
+ const tree=dock.querySelector('.sceneTree'),pages=dock.querySelector('.propBody'),nav=dock.querySelector('nav');
+ dock.querySelector('.treeTitle').insertAdjacentHTML('afterbegin',svg('scene'));
+ $id('previewBall').insertAdjacentHTML('afterbegin',svg('ball'));
+ dock.querySelector('.treeTitle button').onclick=()=>open('cast');
+ const options=$id('sceneTools');
+ if(options){
+  imports.before($id('appendActor').closest('label'));
+  tree.append(options,scenery)
+ }
+ const subject=dock.querySelector('.subject');
+ const sectionOf=id=>$id(id).closest('section');
+ const region=(icon,title,...blocks)=>{
+  const page=document.createElement('div'),tab=document.createElement('button');
+  tab.innerHTML=svg(icon)+'<span>'+title+'</span>';tab.type='button';nav.append(tab);pages.append(page);
+  for(const block of blocks){
+   block.classList.remove('omit');page.append(block)
+  }
+  tab.onclick=()=>{
+   for(const t of nav.children)t.setAttribute('aria-pressed',String(t===tab));
+   for(const el of pages.children)el.hidden=el!==page;
+   pages.scrollTop=0
+  };
+  return tab
+ };
+ const globalTab=region('scene','场景',sectionOf('grav'),sectionOf('grid'));
+ const rigTab=region('joint','关节',$id('joints'));
+ region('surface','表面',$id('probePanel'),sectionOf('softness'));
+ const motionTab=region('motion','动作',$id('motionPanel'));
+ globalTab.click();
+ const compact=matchMedia('(max-width: 850px)');
+ const inspectorButton=button('inspectorSwitch','gear','属性面板',()=>showInspector(dock.hidden),true);
+ inspectorButton.innerHTML='<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M14 4v16"/></svg>';
+ function showInspector(show){
+  if(show&&compact.matches)close();
+  dock.hidden=!show;
+  document.body.classList.toggle('inspecting',show);
+  inspectorButton.setAttribute('aria-pressed',String(show));
+  dirty=true
+ }
+ compact.addEventListener('change',()=>showInspector(!compact.matches));
+ function updateInspector(){
+  const ball=!!sim.ball;
+  $id('previewBall').hidden=!ball;
+  $id('objectCount').textContent=String((scene?.actors.length||0)+(scene?.props.length||0)+(ball?1:0));
+  const label=ball?'测试球':$id('name').textContent;
+  if(subject.textContent!==label){subject.textContent=label;subject.title=label}
+  rigTab.disabled=ball;motionTab.disabled=!sim.action;
+  if(nav.querySelector('button:disabled[aria-pressed=true]'))globalTab.click()
+ }
+ const viewbar=document.createElement('div');
+ viewbar.id='viewbar';viewbar.setAttribute('role','toolbar');viewbar.setAttribute('aria-label','视口工具');
+ viewbar.append(modes,resetView);
+ for(const id of ['grid','skeleton','colliders']){
+  const source=$id(id);
+  const toggle=button('view-'+id,id,({grid:'网格',skeleton:'骨架',colliders:'碰撞体'})[id],()=>source.click(),true);
+  const reflect=()=>toggle.setAttribute('aria-pressed',String(source.checked));
+  source.addEventListener('change',reflect);reflect();viewbar.append(toggle)
+ }
+ viewbar.append(photo,full);
+ document.body.append(viewbar);
+ const menu=document.createElement('nav');menu.id='workspaceMenu';
+ for(const [b,label,key] of [[picker,'资产库','Q'],[settings,'设置','P'],[help,'帮助','/']]){
+  b.innerHTML=svg(b===picker?'library':b===settings?'settings':'info')+'<span>'+label+'</span><kbd>'+key+'</kbd>';menu.append(b)
+ }
+ header.insertBefore(menu,$id('readout'));
+ tools.append(inspectorButton,hide);
+ sidebar.id='utility';
+ const clock=$id('time');clock.setAttribute('aria-label','模拟时间');
+ bar.prepend(clock);document.body.append(bar);
+ bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','模拟控制');
+ bar.append(hint);
+ showInspector(!compact.matches);
+
  close();sync();document.body.classList.add('park');stage.focus({preventScroll:true})
 })();
 

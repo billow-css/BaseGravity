@@ -195,6 +195,9 @@ function createRigKernel(body,springs,stops,links,contacts,limits,handPoints,nec
    for(let k=0;k<3;k++){q.p[k]=buf[j+k];q.old[k]=buf[j+3+k]}
   }
   let count=0;
+  project.refreshPairs=()=>{
+   for(let i=0;i<contacts.length;i++){const [a,b,margin]=contacts[i];buf[pair+5*i+4]=a.r+b.r-(margin||0)}
+  };
   project.prepare=list=>{
    count=list.length;
    list.forEach(({a,b,r},i)=>{

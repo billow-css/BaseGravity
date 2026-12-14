@@ -196,3 +196,27 @@ test('side rest waits for a settled roll and stops on turning back',async t=>{
   roll=.8
  }
 });
+
+test('hand pull turns the shoulders toward the lead with and without G',async()=>{
+ const {model}=await window.readAsset(new File([glb(1)],'actor.vrm'));
+ model.data[1]=0;
+ const r=new Function('model',kernel()+';return rig(model)')(model);
+ r.drive.enabled=true;
+ const arms=r.limits.filter(l=>!l.isLeg);
+ for(const sign of [1,-1]){
+  r.reset();
+  for(let i=0;i<160;i++)r.step(1/120,9.8);
+  const arm=arms.find(l=>l.a.r[0]*sign>0),drag={a:arm.d};
+  const start=drag.a.p.slice();
+  for(let i=0;i<420;i++){
+   drag.target=[start[0]+sign*i*.0035,1.13,0];
+   if(sign<0){drag.arms=[arm];drag.eye=[drag.target[0]-.8,1.6,0]}
+   r.step(1/120,9.8,drag,null,null,drag.eye)
+  }
+  const [a,b]=arms.map(l=>l.a).sort((a,b)=>b.r[0]-a.r[0]);
+  const facing=()=>sign*(b.p[2]-a.p[2])/(a.r[0]-b.r[0]);
+  assert.ok(facing()>.55,'turn while following '+facing());
+  for(let i=0;i<90;i++)r.step(1/120,9.8);
+  assert.ok(facing()>.35,'retain turn on release '+facing())
+ }
+});

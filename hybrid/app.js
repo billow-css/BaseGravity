@@ -1294,7 +1294,7 @@ function draw(){
  ctx.setTransform(dpr,0,0,dpr,0,0);cam=camera();
  if(!window.pmxPlay||document.body.classList.contains('details'))meter();
  gpu.draw(cam,$('grid').checked);overlay();window.petHand?.draw();
- if(!window.pmxPlay)$('time').textContent=now.toFixed(2)+' s'
+ $('time').textContent=now.toFixed(2)+' s'
 }
 async function tick(t){
  rightTouch.tick();
