@@ -70,8 +70,21 @@ function enterPlayer(){
  pitch=Math.atan2(flightEye[1]-at[1],distance);
  stage.focus({preventScroll:true});playerUI();cam=camera();window.povMouse?.enter()
 }
+function detachActorView(){
+ if(!desktopMode||!cam)return;
+ if(carry){
+  const c=camera();
+  flightEye=c.eye.slice();yaw=Math.atan2(-c.forwardV[0],-c.forwardV[2]);
+  pitch=Math.asin(clamp(-c.forwardV[1],-1,1));carry=null
+ }
+ closeHolds();palmPins.clear();orbit=null;playerUI();dirty=true
+}
 function togglePlayer(){
- if(player)home();else enterPlayer()
+ if(!desktopMode){if(player)home();else enterPlayer();return}
+ release();detachActorView();beginFlight();held.clear();
+ player=!player;jumpHeight=jumpSpeed=crouch=0;
+ playerUI();cam=camera();
+ if(player)window.povMouse?.enter();else window.povMouse?.leave()
 }
 function chooseHold(){
  if(!experimentsOn())return;
@@ -474,6 +487,9 @@ function center(){
  if(sim.ball)return sim.top.p.slice();let root=sim.origin(),pt=mid(root,sim.top.p);
  return [pt[0],Math.max(.44,root[1]+.1),pt[2]]
 }
+function resetCamera(){
+ const pov=player;home();cam=camera();if(pov&&desktopMode)enterPlayer()
+}
 function home(){
  endFlight();
  yaw=.27;pitch=.145;zoom=1;focus=center();pan=[0,0,0];dirty=true;
@@ -484,10 +500,10 @@ function reset(){
  rightTouch.stop();
  window.petHand?.stop();
  palmPins.clear();
- if(flightEye)home();
+ if(desktopMode)detachActorView();else if(flightEye)home();
  now=0;drag=orbit=pointer=jawDrag=fingerDrag=mouthHover=null;settling=0;mode(false);
  if(window.castScene?.multi)window.castScene.reset();
- else{sim.reset(+$('height').value);sim.surface.reset();focus=center();pan=[0,0,0]}
+ else{sim.reset(+$('height').value);sim.surface.reset();if(!desktopMode){focus=center();pan=[0,0,0]}}
 }
 function play(){
  if(!sim)return;
@@ -501,7 +517,7 @@ function push(){
  sim.push([[Math.cos(a)*2,1.35,Math.sin(a)*2],[0,1,2.4],[0,1,-2.4],[-2.4,1,0],[2.4,1,0],[.35,4.6,.2]][$('direction').selectedIndex]);
  mode(true)
 }
-$('reset').onclick=reset;$('play').onclick=play;$('home').onclick=()=>sim&&home();$('push').onclick=()=>player&&!sim.ball?chooseHold():push();
+$('reset').onclick=reset;$('play').onclick=play;$('home').onclick=()=>sim&&resetCamera();$('push').onclick=()=>player&&!sim.ball?chooseHold():push();
 for(let [id,suffix] of [['grav',' m/s²'],['speed',' ×'],['height',' m']]){
  const update=()=>$(id+'Out').textContent=(+$(id).value).toFixed(1)+suffix;
  $(id).oninput=()=>{update();if(id==='height')reset();};update()
@@ -540,13 +556,13 @@ function updateSoft(){
 $('softness').oninput=updateSoft;updateSoft();
 for(let id of ['grid','skeleton','colliders'])$(id).onchange=()=>dirty=true;
 $('follow').onchange=()=>{
- if(flightEye&&$('follow').checked){restoreFollow=true;home()}
+ if(flightEye&&$('follow').checked){if(desktopMode&&player){$('follow').checked=false;return}restoreFollow=true;home()}
  dirty=true
 };
 window.addEventListener('keydown',e=>{
  if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
- if(e.code==='Escape'&&(!sim?.ball||loading)){showBall();return}
- if(e.code==='Escape'&&player){home();return}
+ if(e.code==='Escape'&&(!window.pmxPlay&&!sim?.ball||loading)){showBall();return}
+ if(e.code==='Escape'&&player){if(desktopMode){release();window.povMouse?.leave()}else home();return}
  if(e.target.isContentEditable||['SELECT','TEXTAREA'].includes(e.target.tagName)||
     (e.target.tagName==='INPUT'&&!['range','checkbox'].includes(e.target.type)))return;
  if(e.code==='KeyV'){e.preventDefault();togglePlayer();return}
@@ -574,7 +590,7 @@ window.addEventListener('keydown',e=>{
  if(flightKeys.has(e.code)&&cam){
   e.preventDefault();beginFlight();held.add(e.code);return
  }
- if(e.code===(desktopMode?'Home':'KeyF')&&sim){e.preventDefault();home();return}
+ if(e.code===(desktopMode?'Home':'KeyF')&&sim){e.preventDefault();resetCamera();return}
  if(e.code===(desktopMode?'KeyK':'Space')){e.preventDefault();play()}
  if(e.code===turnCode){
   held.add(e.code);
@@ -712,8 +728,10 @@ function install(model,r,images,missing=0,file=false,append=false){
  if(scene?.props?.length&&sim?.ball)gpu.remove(sim);
  gpu.upload(model,r,images,append||!!scene?.props?.length);
  r.environment=null;
- if(append){endFlight();scene.register(args,true);draw();return}
- sim=r;scene?.register(args,false);sim.tune(jointValues);setupParameters();updateSoft();reset();home();draw();
+ const keepView=desktopMode&&!!cam;
+ if(keepView){detachActorView();if(!flightEye)beginFlight()}
+ if(append){if(!desktopMode)endFlight();scene.register(args,true);draw();return}
+ sim=r;scene?.register(args,false);sim.tune(jointValues);setupParameters();updateSoft();reset();if(!keepView)home();draw();
  describe(...args)
 }
 function describe(model,r,images,missing,file){
@@ -729,7 +747,13 @@ function describe(model,r,images,missing,file){
 }
 function showBall(){
  serial++;loading=false;
+ const initial=!cam;
  const b=makeBall();install(b.model,b.sim,[])
+ if(window.pmxPlay){
+  gpu.remove(sim);sim.surface.pick=()=>null;storedModel=null;
+  $('name').textContent='空场景';$('stats').textContent='Q · 打开资产库';
+  if(initial)enterPlayer();dirty=true
+ }
 }
 $('ball').onclick=()=>{
  if(loading||!sim?.ball){showBall();return}
@@ -1198,7 +1222,7 @@ stage.addEventListener('wheel',e=>{
 new ResizeObserver(()=>dirty=true).observe(stage);
 let overlayDirty=true;
 function overlay(){
- const visible=!!($('colliders').checked||$('support').checked||$('skeleton').checked||mouthHover||pointer||jawDrag?.second||sim.pose.locks.size||seeking||drag||fingerDrag);
+ const visible=!(window.pmxPlay&&sim.ball)&&!!($('colliders').checked||$('support').checked||$('skeleton').checked||mouthHover||pointer||jawDrag?.second||sim.pose.locks.size||seeking||drag||fingerDrag);
  if(!visible&&!overlayDirty)return;
  overlayDirty=visible;
  ctx.clearRect(0,0,ov.width,ov.height);
@@ -1297,6 +1321,7 @@ function draw(){
  $('time').textContent=now.toFixed(2)+' s'
 }
 async function tick(t){
+ if(window.studio?.editing){last=t;requestAnimationFrame(tick);return}
  rightTouch.tick();
  driveUI();motionUI();
  let dt=clamp((t-last)/1000,0,.1);last=t;
@@ -1316,7 +1341,7 @@ async function tick(t){
    pointer.moved=false;
    sample()
   }
-  surf.settings.g=+$('grav').value;
+  surf.settings.g=sim.noGravity?0:+$('grav').value;
   let updating=running||posing||surf.active||surf.posing||settling>0;
   if(updating){
    debt+=dt*(running?Number($('speed').value):1);
@@ -1324,7 +1349,7 @@ async function tick(t){
    const owner=sim;
    let steps=0;
    while(debt>=1/120){debt-=1/120;steps++}
-   const batch=running&&window.castScene?.dispatch?.(steps,surf.settings.g,dt);
+   const batch=running&&window.castScene?.dispatch?.(steps,+$('grav').value,dt);
    for(let step=0;step<steps;step++){
     surf.advance(1/120,running);
     const fingers=fingerDrag||(surf.hook?.palm?surf.hook:null);
@@ -1337,7 +1362,7 @@ async function tick(t){
      }
      if(jawDrag){driveFace(jawDrag,1/120);driveFace(jawDrag.second,1/120)}
      sim.step(1/120,surf.settings.g,drag,fingers,support,player?(support?.view?.eye||flightEye):null,palmTargets(1/120),sim.environment);
-     window.castScene?.others(1/120,surf.settings.g,batch);
+     window.castScene?.others(1/120,+$('grav').value,batch);
      now+=1/120
     }
     else if(posing)sim.poseFingers(1/120,fingers);
@@ -1368,8 +1393,10 @@ async function tick(t){
  requestAnimationFrame(tick)
 }
 const pathKey=s=>s.replaceAll('\\','/').normalize('NFC').toLowerCase().replace(/^\.\//,'');
-async function loadModel(file,files=[]){
- const append=window.castScene?.append;
+async function loadModel(file,files=[],options={}){
+ if(window.studio?.busy&&!options.restore){msg("请先完成当前编辑或读取",2000);return}
+ const append=options.append??window.castScene?.append;
+ const wasPOV=player;
  let ticket=++serial;loading=true;$('ball').textContent='取消加载';msg("正在载入模型和贴图…");
  try{
   const saved=typeof file==='string',sourceId=saved?file:null;
@@ -1377,9 +1404,35 @@ async function loadModel(file,files=[]){
    [file,...files]=await window.modelLibrary.retrieve(file);
    if(ticket!==serial)return
   }
-  function remember(r,dependencies){
-   if(saved)window.modelLibrary?.updatePreview(sourceId,r);
-   else if(file)window.modelLibrary?.remember(file,dependencies,r)
+  async function remember(r,dependencies){
+   if(!window.modelLibrary)return;
+   if(saved)window.modelLibrary.updatePreview(sourceId,r);
+   const card=saved?await window.modelLibrary.card(sourceId):await window.modelLibrary.remember(file,dependencies,r);
+   if(ticket!==serial)return;
+   r.assetId=card.id;
+   if(r.drive)window.studio.place(r,card,options,wasPOV);
+   return r
+  }
+  async function character(args,deps){
+   if(window.studio){
+    let [model,r,images]=args;
+    if(!saved)r.surface=hybridSurface(model,r,images);
+    const card=saved?await window.modelLibrary.card(sourceId):await window.modelLibrary.remember(file,deps,r);
+    if(ticket!==serial)return;
+    const profile=(options.restore?options.profile:card.profile)||{};
+    if(profile.manualParts?.length){
+     ({model,r}=rebuildBinding(model,r,profile.manualParts,images));args[0]=model;args[1]=r
+    }
+    r.assetId=card.id;
+    if(options.edit||card.draft){
+     window.studio.edit({model,r,args,title:card.title,profile,draft:!!card.draft,detached:true});
+     return r
+    }
+    install(...args,append);storedModel=args;window.studio.place(r,{...card,profile},options,wasPOV);
+    if(saved)window.modelLibrary.updatePreview(sourceId,r);
+    return r
+   }
+   install(...args,append);storedModel=args;return await remember(args[1],deps)
   }
   if(file&&/\.(vrm|glb|fbx)$/i.test(file.name)){
    if(!window.readAsset)throw Error('导入器尚未加载');
@@ -1387,11 +1440,11 @@ async function loadModel(file,files=[]){
    if(ticket!==serial)return;
    const {model,images,missing,avatar}=asset;
    if(!avatar){
-    const prop=window.castScene.addProp(asset);remember(prop,asset.dependencies);
-    msg((/\.glb$/i.test(file.name)?'未识别人形骨骼，已作为物件放入':'已放入静态网格')+' · 按 Q 编辑或删除'+(missing?' · 部分贴图缺失':''),3600);return
+    const prop=window.castScene.addProp(asset);await remember(prop,asset.dependencies);
+    msg((/\.glb$/i.test(file.name)?'未识别人形骨骼，已作为物件放入':'已放入静态网格')+' · 按 Q 编辑或删除'+(missing?' · 部分贴图缺失':''),3600);return prop
    }
    const args=[model,rig(model),images,missing,file];
-   install(...args,append);storedModel=args;remember(args[1],asset.dependencies);return
+   return await character(args,asset.dependencies)
   }
   const model=parsePMX(await file.arrayBuffer(),true);
   const r=rig(model);
@@ -1419,7 +1472,7 @@ async function loadModel(file,files=[]){
    catch{missing++}finally{URL.revokeObjectURL(url)}
   }
   if(ticket!==serial)return;
-  install(model,r,images,missing,file,append);storedModel=[model,r,images,missing,file];remember(r,dependencies);
+  return await character([model,r,images,missing,file],dependencies);
  }catch(e){if(ticket===serial){msg('载入失败 · '+e.message,sim?7000:0);console.error(e)}}
  finally{if(ticket===serial){loading=false;$('ball').textContent=sim?.ball?(storedModel?'返回角色':'载入角色'):'切回球体'}}
 }
@@ -1439,6 +1492,6 @@ for(let [button,input] of [['single','files'],['folder','dir']]){
  $(button).onclick=()=>$(input).click();
  $(input).onchange=()=>{if($(input).files.length)choose($(input).files);$(input).value=''}
 }
-window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();choose(e.dataTransfer.files)};
+window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();if(!window.studio?.drop(e))choose(e.dataTransfer.files)};
 window.onerror=(s,_,l)=>msg('运行错误 · '+s+' ('+l+')');
 try{gpu=renderer(world);requestAnimationFrame(tick);showBall()}catch(e){msg(e.message)}

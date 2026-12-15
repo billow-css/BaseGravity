@@ -70,12 +70,15 @@ function renderer(canvas){
  }
  vec3 v=world-eye;float z=dot(v,forwardV);
  gl_Position=vec4(vec2(dot(v,rightV),dot(v,upV))*scaleV,z*1.001-.06,z);
- }`,`in vec2 coord;in vec3 norm,world;in float pressure;uniform bool heat;uniform bool isBall;out vec4 frag;
+ }`,`in vec2 coord;in vec3 norm,world;in float pressure;uniform bool heat;uniform bool isBall;uniform int shading;out vec4 frag;
  uniform vec4 tint;uniform sampler2D diffuse;uniform vec3 eye;
  void main(){
  vec4 c=texture(diffuse,coord)*tint;
  if(c.a<.12)discard;
  vec3 n=normalize(norm);vec3 v=normalize(eye-world);
+ if(shading==0){frag=vec4(.19,.53,.72,.86);return;}
+ if(shading==1){float d=max(0.,dot(n,normalize(vec3(-.4,.8,.55))));
+ frag=vec4(vec3(.69,.74,.81)*(.48+.52*d)+.06*max(n.y,0.),1.);return;}
  if(isBall){float y=abs(sin(coord.y*37.699));float x=abs(sin(coord.x*75.398));
  c.rgb=mix(c.rgb,vec3(.79,.94,1.),.55*(1.-smoothstep(.015,.085,min(x,y))));}
  float key=dot(n,normalize(vec3(-.55,.85,.58)));
@@ -105,6 +108,7 @@ function renderer(canvas){
   const boneTex=gl.createTexture();
   const offsets=gl.createBuffer(),vao=gl.createVertexArray();
   const vb=gl.createBuffer(),ib=gl.createBuffer(),model=m,sim=r;
+  let edges=null;
   let poseVersion=-1,outputVersion=-1;
   gl.activeTexture(gl.TEXTURE0);const tex=images.map(i=>i?texture(i):null);
   gl.bindVertexArray(vao);
@@ -125,6 +129,7 @@ function renderer(canvas){
   for(let k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);
   gl.activeTexture(gl.TEXTURE0)
   objects.set(r,{paint,model,dispose(){
+   if(edges)gl.deleteBuffer(edges);
    gl.deleteVertexArray(vao);if(bendBuffer)gl.deleteBuffer(bendBuffer);
    for(const buffer of [vb,ib,offsets])gl.deleteBuffer(buffer);
    for(const image of [...tex,boneTex])if(image)gl.deleteTexture(image)
@@ -151,10 +156,23 @@ function renderer(canvas){
    }
    gl.uniform1i(loc(mesh,'heat'),!clean&&sim.surface.settings.heat?1:0);
    gl.uniform1i(loc(mesh,'isBall'),sim.ball?1:0);
+   const shading=clean?2:canvas.liverMode??2;
+   gl.uniform1i(loc(mesh,'shading'),shading);
+   if(shading===0&&!edges){
+    const faces=model.faces,lines=new Uint32Array(faces.length*2);
+    for(let i=0,j=0;i<faces.length;i+=3){
+     lines[j++]=faces[i];lines[j++]=faces[i+1];lines[j++]=faces[i+1];
+     lines[j++]=faces[i+2];lines[j++]=faces[i+2];lines[j++]=faces[i]
+    }
+    edges=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,edges);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,lines,gl.STATIC_DRAW)
+   }
+   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,shading===0?edges:ib);
    for(let m of model.mats){
     if(m.hidden||m.color[3]<.01)continue;
     gl.bindTexture(gl.TEXTURE_2D,tex[m.tex]||white);gl.uniform4fv(loc(mesh,'tint'),m.color);
-    gl.drawElements(gl.TRIANGLES,m.size,gl.UNSIGNED_INT,m.start*4)
+    if(shading===0)gl.drawElements(gl.LINES,m.size*2,gl.UNSIGNED_INT,m.start*8);
+    else gl.drawElements(gl.TRIANGLES,m.size,gl.UNSIGNED_INT,m.start*4)
    }
   }
  }

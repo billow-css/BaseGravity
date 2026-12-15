@@ -95,9 +95,10 @@ function makeScene(){
  function activate(a){
   if(!a||a.r===sim)return;
   pool?.invalidate(a.r);
-  release();palmPins.clear();sim=a.r;
+  release();if(typeof detachActorView==='function')detachActorView();
+  palmPins.clear();sim=a.r;
   storedModel=a.args;
-  describe(...a.args);setupParameters();updateSoft();sim.tune(jointValues);updateState();dirty=true;refresh()
+  describe(...a.args);setupParameters();updateSoft();sim.tune(jointValues);if(a.profile)window.studio?.tune(a);updateState();dirty=true;refresh()
  }
  function register(args,append){
   if(!append){
@@ -118,11 +119,12 @@ function makeScene(){
    }
    const x=append?Math.max(...actors.flatMap(a=>[a.x,a.r.origin()[0]]))+1.85:r.origin()[0];
    const a={args,r,model,x,samples};actors.push(a);
-   if(append){place(a);activate(a);$('follow').checked=false;frame()}
+   if(append){place(a);activate(a);$('follow').checked=false}
   }
   refresh()
  }
  function trace(eye,d){
+
   let best=platform?.distance(eye,d)??Infinity,hit=null,owner,prop;
   for(const p of props){
    const h=p.surface.pick(eye,d);
@@ -166,9 +168,9 @@ function makeScene(){
  }
  function others(dt,g,batch){
   for(const {r} of actors)if(r!==sim){
-   const s=r.surface;s.settings.g=g;
+   const s=r.surface;s.settings.g=r.noGravity?0:g;
    if(batch?.has(r))continue;
-   s.advance(dt,true);r.step(dt,g,null,null,null,null,null,r.environment)
+   s.advance(dt,true);r.step(dt,s.settings.g,null,null,null,null,null,r.environment)
   }
  }
  function finish(dt,batch){
@@ -176,10 +178,10 @@ function makeScene(){
    const s=r.surface;s.sync();s.floorContacts(dt);s.display(true)
   }
  }
- function toggle(){
+ function toggle(at){
   if(platform){gpu.remove(platform);platform=null}
   else{
-   const [x,,z]=sim.origin();platform=makePlinth(x,z+.93);
+   const [x,,z]=sim.origin();platform=makePlinth(at?.[0]??x,at?.[1]??z+.93);
    gpu.upload(platform.model,platform,[],true)
   }
   for(const a of actors)a.r.environment=null;
@@ -187,12 +189,13 @@ function makeScene(){
  }
  function remove(a=current()){
   if(!actors.includes(a))return;
+  if(typeof beginFlight==='function'&&!flightEye)beginFlight();
   if(actors.length===1){showBall();return}
-  if(a.r===sim){release();endFlight()}
+  if(a.r===sim){release();if(typeof detachActorView==="function")detachActorView()}
   pool?.clear();gpu.remove(a.r);actors.splice(actors.indexOf(a),1);
   if(a.r===sim)activate(actors.at(-1));
   for(const other of actors){other.r.environment=null;other.peers=[]}
-  if(!flightEye)frame();
+
   dirty=true;refresh()
  }
  function undo(){
@@ -202,7 +205,7 @@ function makeScene(){
  function refresh(){window.refreshCast?.()}
  return {actors,props,addProp,removeProp,register,frame,activate,prepare,dispatch,pool,others,finish,pick,trace,toggle,remove,undo,
   get platform(){return platform},get multi(){return actors.length>1},
-  reset(){for(const a of actors)place(a);frame()},
+  reset(){for(const a of actors)place(a)},
   get append(){return !!$('appendActor')?.checked&&actors.length>0}}
 }
 window.castScene=makeScene();

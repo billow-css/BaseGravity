@@ -32,15 +32,19 @@ function rigWorkerMain(){
     const r=rig(job.model,true);
     r.scale=job.scale;
     r.surface=hybridSurface(job.model,r,[],job.mask);
-    r.materials=job.model.mats;
+    r.materials=job.model.mats;r.shapes=job.model.presets;
     rigs.set(job.id,r)
    }
    const r=rigs.get(job.id);
    r.restore(job.state);
    const s=r.surface;
-   Object.assign(s.settings,job.settings,{g});
+   Object.assign(s.settings,job.settings,{g:job.noGravity?0:g});
    r.materials.forEach((m,i)=>m.hidden=job.hidden[i]);
-   if(s.presetName!==job.preset)s.setPreset(job.preset);
+   if(s.presetName!==job.preset){
+    if(job.blend)r.shapes.set(job.preset,job.blend.flatMap(k=>r.shapes.get(k)));
+    s.setPreset(job.preset);
+    if(job.blend)r.shapes.delete(job.preset)
+   }
    // On handoff reconstruct the reference pose before cloth integration.
    if(job.dynamics){s.applyDynamics(job.dynamics);s.sync();s.out.set(job.previous)}
    const actor={r,peers:job.peers.map(mesh),samples:job.samples.map(([a,b,t,radius])=>({a:r.P[a],b:r.P[b],t,radius}))};
@@ -48,7 +52,7 @@ function rigWorkerMain(){
    if((platform||objects.length)&&r.drive?.enabled)env.probe=contactPlanes(actor,platform,objects,'probe');
    for(let i=0;i<steps;i++){
     s.advance(1/120,true);
-    r.step(1/120,g,null,null,null,null,null,env)
+    r.step(1/120,s.settings.g,null,null,null,null,null,env)
    }
    s.sync();s.floorContacts(dt);s.display(true);
    const dynamics=s.captureDynamics(),base=s.base.slice(),out=s.out.slice();
@@ -117,8 +121,9 @@ function createRigPool(){
       a.workerBackend=results[i].backend;s.acceptFrame(results[i]);lane.rigs.set(id(a),s.outputVersion);
       batch.ready.add(r);completed++
      }else{
+      s.settings.g=r.noGravity?0:g;
       for(let k=0;k<steps;k++){
-       s.advance(1/120,true);r.step(1/120,g,null,null,null,null,null,r.environment)
+       s.advance(1/120,true);r.step(1/120,s.settings.g,null,null,null,null,null,r.environment)
       }
      }
     });
@@ -129,10 +134,10 @@ function createRigPool(){
    try{
     const jobs=group.map(a=>{
      const key=id(a),{bones,data,nv,faces,mats,jaw,corners,upper,presets}=a.model,r=a.r,s=r.surface;
-     const model=lane.rigs.has(key)?null:{bones,data,nv,faces,mats,jaw,corners,upper,presets};
+     const model=lane.rigs.has(key)?null:{bones,data,nv,faces,mats,jaw,corners,upper,presets,manualParts:a.model.manualParts};
      const dynamics=lane.rigs.get(key)===s.outputVersion?null:s.captureDynamics();
      return {id:key,model,scale:r.scale,previous:dynamics?s.out:null,mask:model?s.alphaMasks:null,dynamics,
-      settings:s.settings,preset:s.presetName,hidden:mats.map(m=>m.hidden),state:r.snapshot(),peers:a.peers.map(b=>geometry(lane,b)),
+      noGravity:r.noGravity,blend:a.shapes?.length>1?a.shapes:null,settings:s.settings,preset:s.presetName,hidden:mats.map(m=>m.hidden),state:r.snapshot(),peers:a.peers.map(b=>geometry(lane,b)),
       samples:a.samples.map(({a,b,t,radius})=>[r.P.indexOf(a),r.P.indexOf(b),t,radius])}
     });
     lane.worker.postMessage({jobs,steps,g,dt,props:props.map(p=>geometry(lane,p)),

@@ -143,20 +143,20 @@
    window.actorMenu?.close();
    refreshProps();
    options.hidden=!scene.actors.length;
-   if(options.hidden)$id('appendActor').checked=false;
+   if(options.hidden)$id('appendActor').checked=true;
    $id('platform').textContent=scene.platform?'撤掉平台':'放置平台';
-   $id('removeActor').disabled=!scene.multi;
+   $id('removeActor').disabled=!scene.actors.length;
    $id('actorList').replaceChildren(...scene.actors.map((a,i)=>{
     const b=document.createElement('button');
     b.textContent=(i+1)+'　'+(a.model.name||'PMX');
     b.insertAdjacentHTML('afterbegin',svg('actor'));
     b.setAttribute('aria-pressed',a.r===sim);
-    b.onclick=()=>{endFlight();scene.activate(a);close()};
+    b.onclick=()=>{if(!flightEye)beginFlight();scene.activate(a);close()};
     return b
    }))
   };
   window.refreshCast();
-  window.modelLibrary=mountLibrary(cast,imports);
+  window.modelLibrary=mountLibrary(cast,imports);window.closeLibrary=close;
   options.after(scenery)
  }
  const proxy=(id,ico,label)=>button('do-'+id,ico,label,()=>{$id(id).click();stage.focus({preventScroll:true})});
@@ -177,7 +177,7 @@
  const flight=button('flightMode','', '飞行',()=>setView(false));
  const pov=button('do-playerToggle','', 'POV',()=>setView(true));
  flight.innerHTML=svg('flight')+'飞行';pov.innerHTML=svg('pov')+'POV';
- modes.append(flight,pov);tools.prepend(modes);
+ modes.append(pov,flight);tools.prepend(modes);
  const reticle=document.createElement('div');reticle.id='reticle';reticle.hidden=true;
  reticle.setAttribute('aria-hidden','true');stage.append(reticle);
  let previousGuide='',guideTimer;
@@ -207,13 +207,13 @@
  function sync(){
   updateInspector();
   const ball=sim.ball;
-  name.textContent=ball?'测试球':$id('name').textContent;
-  quick.hidden=ball&&!loading;quick.innerHTML=svg(loading?'close':'ball');
+  name.textContent=ball?'空场景':$id('name').textContent;
+  quick.hidden=!loading;quick.innerHTML=svg(loading?'close':'ball');
   quick.title=loading?'取消加载':'切回球体';quick.setAttribute('aria-label',quick.title);
-  back.classList.toggle('omit',!!(ball&&!storedModel&&!loading));
+  back.classList.toggle('omit',true);
   start.innerHTML=svg(running?'pause':'play');
   start.title=(running?'暂停':now?'继续':'Alive')+' · K';
-  pushBtn.hidden=player&&!ball&&!experimentsOn();
+  pushBtn.hidden=ball||player&&!experimentsOn();
   pushBtn.innerHTML=svg(player&&!ball?'motion':'push');
   pushBtn.title=$id('push').textContent.replace(/^↗　/,'').replace(/ H$/,' · H');
   for(const b of [start,pushBtn])b.setAttribute('aria-label',b.title)
@@ -232,6 +232,7 @@
   if(!$id('holdMenu').hidden){close();document.body.classList.remove('clean')}
  }
  function keydown(e){
+  if(document.getElementById("liverWindow")?.open)return;
   if(e.metaKey||e.ctrlKey||e.altKey)return;
   if(e.code==='F8'){e.preventDefault();if(!e.repeat)capture();return}
   if(e.code==='Escape'){close();closeHolds();document.body.classList.remove('clean');return}
@@ -295,6 +296,11 @@
  };
  const globalTab=region('scene','场景',sectionOf('grav'),sectionOf('grid'));
  const rigTab=region('joint','关节',$id('joints'));
+ rigTab.hidden=true;rigTab.style.display='none';
+ for(const id of ['spring','dragF','cloth']){
+  $id(id).hidden=true;document.querySelector('label[for="'+id+'"]').style.display='none'
+ }
+ sectionOf('softness').style.display='none';
  region('surface','表面',$id('probePanel'),sectionOf('softness'));
  const motionTab=region('motion','动作',$id('motionPanel'));
  globalTab.click();
@@ -311,9 +317,9 @@
  compact.addEventListener('change',()=>showInspector(!compact.matches));
  function updateInspector(){
   const ball=!!sim.ball;
-  $id('previewBall').hidden=!ball;
-  $id('objectCount').textContent=String((scene?.actors.length||0)+(scene?.props.length||0)+(ball?1:0));
-  const label=ball?'测试球':$id('name').textContent;
+  $id('previewBall').hidden=true;
+  $id('objectCount').textContent=String((scene?.actors.length||0)+(scene?.props.length||0));
+  const label=ball?'空场景':$id('name').textContent;
   if(subject.textContent!==label){subject.textContent=label;subject.title=label}
   rigTab.disabled=ball;motionTab.disabled=!sim.action;
   if(nav.querySelector('button:disabled[aria-pressed=true]'))globalTab.click()
@@ -539,17 +545,14 @@ function installActorMenu(scene,closePanel){
   const exit=action('×',close);exit.setAttribute('aria-label','关闭');
   top.append(title,exit);menu.append(top);
   const tools=document.createElement('div');tools.className='contextGrid';
-  const statue=action(r.statue?'解除雕像':'雕像化',()=>{
-   if(r===sim){release();palmPins.clear()}
-   if(!r.statue)r.pose.thaw();
-   r.setStatue(!r.statue);updateState();dirty=true;close();
-   msg(r.statue?'姿势已固定 · 拖动整只角色，按住 E 或中键旋转':'已恢复关节活动',1600)
-  });statue.id='makeStatue';statue.setAttribute('aria-pressed',r.statue);
+  const gravity=action('重力',()=>{
+   r.noGravity=!r.noGravity;scene.pool?.invalidate(r);gravity.setAttribute('aria-pressed',!r.noGravity);dirty=true
+  });gravity.setAttribute('aria-pressed',!r.noGravity);
   const remove=action('删除角色',()=>{close();scene.remove(a)});remove.id='deleteActor';
-  tools.append(statue,remove);menu.append(tools);
-  const items=model.mats.filter(m=>m.size&&m.color[3]>=.12&&!m.expressionLayer&&
+  tools.append(gravity,remove,action('Liver',()=>{close();studio.edit(a)}),action('另存为副本',()=>{close();studio.edit(a,true)}));menu.append(tools);
+  const items=model.mats.filter((m,i)=>a.profile?.parts?Object.hasOwn(a.profile.parts,i):m.size&&m.color[3]>=.12&&!m.expressionLayer&&
    (Object.hasOwn(names,m.label.toLowerCase())||accessory.test(m.label)||accessory.test(m.english||'')));
-  const keys=[...(model.presets?.keys()||[])];
+  const keys=[...(model.presets?.keys()||[])].filter(k=>!k.startsWith('BG:'));
   const extras=['OO 眼','>< 眼','一字眼','星星眼','爱心眼','缩瞳','哭泣','脸红','生气','吐舌','鼓腮','眯眼笑'];
   const titles={eyesnone:'隐藏眼睛',mouthdepress:'撇嘴',mouthFunnel:'拢嘴',mouthPucker:'噘嘴',mouthLeft:'向左偏',mouthRight:'向右偏',
    mouthRollUpper:'抿上唇',mouthRollLower:'抿下唇',mouthShrugUpper:'抬上唇',mouthShrugLower:'抬下唇',mouthClose:'合嘴',
@@ -563,13 +566,13 @@ function installActorMenu(scene,closePanel){
   tabs.className='contextTabs';pages.className='contextPages';
   const buttons=[];
   function highlight(){
-   const key=r.surface.presetName;
-   current.textContent=key?caption(key):'默认表情';current.title=key;
-   for(const el of buttons)el.setAttribute('aria-pressed',el.dataset.shape===key)
+   const selected=a.shapes||[];
+   current.textContent=selected.map(caption).join(' + ')||'默认表情';current.title=current.textContent;
+   for(const el of buttons)el.setAttribute('aria-pressed',selected.includes(el.dataset.shape))
   }
   function preset(key){
    const b=action(key?caption(key):'还原',()=>{
-    if(!r.surface.setPreset(r.surface.presetName===key?'':key)){msg('此表情的顶点位移超出范围',1800);return}
+    if(!studio.expressions(a,key?(a.shapes||[]).includes(key)?a.shapes.filter(k=>k!==key):[...(a.shapes||[]),key]:[])){msg('此表情的顶点位移超出范围',1800);return}
     highlight();dirty=true
    });
    b.dataset.shape=key;b.title=key;buttons.push(b);return b
@@ -593,7 +596,7 @@ function installActorMenu(scene,closePanel){
   }
   page('配件','accessories',items.map(m=>{
    const key=m.label.toLowerCase();
-   const b=action(Object.hasOwn(names,key)?names[key]:m.label,()=>{
+   const b=action(a.profile?.parts?.[model.mats.indexOf(m)]||(Object.hasOwn(names,key)?names[key]:m.label),()=>{
     m.hidden=!m.hidden;b.setAttribute('aria-pressed',!m.hidden);
     a.query=null;dirty=true
    });

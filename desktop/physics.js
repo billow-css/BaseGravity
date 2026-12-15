@@ -170,7 +170,7 @@ function createRigKernel(body,springs,stops,links,contacts,limits,handPoints,nec
   const start=8,spring=start+body.length*9,stop=spring+springs.length*5;
   const bone=stop+stops.length*5,pair=bone+links.length*5,limb=pair+contacts.length*5;
   let callback;
-  const base=limb+limits.length*44,spheres=base+3,caps=spheres+7*body.length;
+  const base=limb+limits.length*46,spheres=base+3,caps=spheres+7*body.length;
   const {memory,api}=physicsInstance(Math.ceil((caps+7*body.length*4)/8192),(j,k)=>callback(j,k));
   const buf=new Float64Array(memory.buffer),neckIds=[index(neck),index(head)];
   const trunkIds=[...trunk.map(index),index(head)];
@@ -184,7 +184,7 @@ function createRigKernel(body,springs,stops,links,contacts,limits,handPoints,nec
    const {a,b,c,d,u,fold,l1,l2,isLeg,tip}=t;
    const {axis,side,flex,length,bend,lateral}=tip.end;
    buf.set([index(a),index(b),index(c),index(d),l1,l2,+isLeg,...u,...fold,...sub(c.r,b.r),
-    ...axis,...side,...flex,length,bend,lateral],limb+44*i)
+    ...axis,...side,...flex,length,bend,lateral],limb+46*i)
   });
   function write(i){
    const q=body[i],j=start+9*i;
@@ -223,8 +223,9 @@ function createRigKernel(body,springs,stops,links,contacts,limits,handPoints,nec
    for(let i=0;i<stops.length;i++)buf[stop+5*i+2]=stops[i].l;
    for(let i=0;i<links.length;i++)buf[bone+5*i+3]=links[i].k;
    for(let i=0;i<limits.length;i++){
-    const t=limits[i],j=limb+44*i+28;
+    const t=limits[i],j=limb+46*i+28;
     for(let k=0;k<3;k++)buf.set(t.upper.rotation[k],j+3*k);
+    buf[j+16]=t.range??range;buf[j+17]=t.tipRange??range;
     const {toEye,palm}=t.tip;
     buf[j+9]=+(!!toEye&&!!palm);
     if(toEye&&palm){buf.set(toEye,j+10);buf.set(palm,j+13)}

@@ -145,9 +145,9 @@ function mountLibrary(cast,imports){
  function status(){
   count.textContent=cards.length||'';
   note.textContent=pending?'正在保存到本机…':unavailable?'浏览器未开放本地存储，模型仅本次可用':
-   temporary.size?'本地存储不足或不可用，标有「临时」的模型仅本次可用':
+   cards.some(c=>temporary.has(c.id))?'本地存储不足或不可用，标有「临时」的模型仅本次可用':
    editing?'点「人 / 兽」切换头像，点卡片两次移出模型库':
-   cards.length?'已保存在当前浏览器，点击卡片放入场景':'导入后自动保存在当前浏览器，下次直接点选'
+   cards.length?'已保存在当前浏览器，点击卡片放入场景':'首次导入角色后，在 Liver 保存注册'
  }
  function render(){
   pixel.setAttribute('aria-pressed',pixelated);edit.textContent=editing?'完成':'管理';
@@ -176,7 +176,7 @@ function mountLibrary(cast,imports){
    b.setAttribute('aria-label',(confirm?'确认移除 ':editing?'移除 ':'放入 ')+card.title);
    b.classList.toggle('armed',confirm);
    b.onclick=async()=>{
-    if(!editing){if(!loading)await loadModel(card.id);return}
+    if(!editing){if(!loading)await loadModel(card.id,[],{append:true});return}
     if(!confirm){armed=card.id;render();grid.querySelector('.armed')?.focus({preventScroll:true});return}
     b.disabled=true;
     try{
@@ -185,6 +185,14 @@ function mountLibrary(cast,imports){
     }catch{b.disabled=false;msg('无法从模型库移除，请重试',3500)}
    };
    b.append(art,name);
+   if(avatar&&!editing){
+    b.draggable=true;
+    b.ondragstart=e=>{e.dataTransfer.setData('application/x-basegravity',card.id);e.dataTransfer.effectAllowed='copy';msg('放置人偶',2000)};
+    const liver=document.createElement('button');liver.className='liverEdit';liver.title='在 Liver 编辑';liver.setAttribute('aria-label','编辑 '+card.title);
+    liver.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 16 16 4l4 4L8 20H4zM13 7l4 4"/></svg>';
+    liver.onclick=()=>{if(!loading)loadModel(card.id,[],{edit:true})};
+    const tile=document.createElement('div');tile.className='headTile';tile.append(b,liver);grid.append(tile);continue
+   }
    if(!editing||!avatar){grid.append(b);continue}
    const tile=document.createElement('div'),choices=document.createElement('div');
    tile.className='headTile';choices.className='headChoice';
@@ -243,7 +251,7 @@ function mountLibrary(cast,imports){
   try{saved=await store.list();unavailable=false}catch{unavailable=true}
   if(token!==revision)return;
   cards=saved.filter(c=>!temporary.has(c.id)).concat([...temporary.values()].map(e=>e.card));
-  cards.sort((a,b)=>b.time-a.time);
+  cards=cards.filter(c=>!c.draft);cards.sort((a,b)=>b.time-a.time);
   if(!cards.length)editing=false;
   render()
  }
@@ -257,6 +265,9 @@ function mountLibrary(cast,imports){
   try{
    const {id,parts}=await librarySnapshot(files);
    card.id=id;
+   const existing=(await store.list()).find(c=>c.id===id);
+   if(existing)return existing;
+   if(r.drive){card.draft=true;temporary.set(id,{card,files,parts});return card}
    await store.put(card,parts);
    temporary.delete(id)
   }catch{
@@ -265,6 +276,23 @@ function mountLibrary(cast,imports){
   }finally{
    pending--;await refresh()
   }
+  return card
+ }
+ async function card(id){
+  const result=temporary.get(id)?.card||(await store.list()).find(c=>c.id===id);
+  if(!result)throw Error('资产库中找不到该模型');
+  return result
+ }
+ async function saveProfile(id,changes,copy=false){
+  const old=await card(id),draft=temporary.get(id);
+  const next={...old,...changes,draft:false,time:Date.now()};
+  if(copy)next.id='copy-'+crypto.randomUUID();
+  if(copy||draft){
+   const parts=draft?.parts||(draft?(await librarySnapshot(draft.files)).parts:await store.read(id));
+   if(!parts)throw Error('缺少模型文件');
+   await store.put(next,parts)
+  }else await store.preview(id,changes);
+  temporary.delete(next.id);await refresh();return next
  }
  async function retrieve(id){
   const local=temporary.get(id);
@@ -276,5 +304,5 @@ function mountLibrary(cast,imports){
   })
  }
  render();refresh();
- return {remember,retrieve,refresh,finishEditing,updatePreview}
+ return {discard(id){if(temporary.get(id)?.card.draft)temporary.delete(id)},card,saveProfile,remember,retrieve,refresh,finishEditing,updatePreview}
 }
