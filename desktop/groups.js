@@ -95,18 +95,9 @@ function chainParameter(config,chain,key,defaults,familyOnly=false){
  if(Number.isFinite(family))return {value:clampValue(family),source:'分组'};
  return {value:key==='softness'?defaults.softness:100,source:'默认'}
 }
-function chainRootSettings(config,chain,familyOnly=false){
- const family=config['family:'+chain.kind],local=familyOnly?null:config['chain:'+chain.ids[0]];
- const enabled=local?.ignoreRoot??family?.ignoreRoot??true;
- const length=local?.rootSegments??family?.rootSegments??1;
- const max=Math.max(1,(chain.nodes?.length??chain.ids.length)-1);
- return {enabled:enabled!==false,length:clamp(Number.isInteger(length)?length:1,1,max),max}
-}
 function applyChainSettings(r,config={}){
  r.configureParts(config.joints||{});
  for(const chain of r.chains){
-  const root=chainRootSettings(config,chain);
-  chain.skipRoot=root.enabled?root.length:0;
   const family=config['family:'+chain.kind],local=config['chain:'+chain.ids[0]];
   const softness=local?.softness??family?.softness,damping=local?.damping??family?.damping;
   chain.softness=Number.isFinite(softness)?clamp(softness,0,100)/100:null;

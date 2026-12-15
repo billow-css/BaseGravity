@@ -86,10 +86,6 @@
 #lvSelected svg{color:var(--lv-accent)}
 .lvParameter{display:flex;align-items:center;gap:6px}
 .lvParameter label{flex:1}
-.lvRootSteps{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:11px}
-.lvRootSteps output{min-width:34px;text-align:center}
-#liverWindow #liver .lvRootSteps button{margin:0;min-width:26px;padding:4px;font-size:14px}
-#liverWindow #liver #lvRootLess{margin-left:auto}
 .lvRevert{padding:3px!important}
 .lvBinding label{display:grid!important;grid-template-columns:58px minmax(0,1fr)}
 #liverWindow #liver [role=alert]{color:#d97947}

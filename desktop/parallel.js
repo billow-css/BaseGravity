@@ -10,7 +10,7 @@ function rigWorkerSource(){
   typeof createSurfaceKernel==='function'&&typeof physicsBytes==='string'
    ?'const physicsBytes='+JSON.stringify(physicsBytes)+';'+[physicsInstance,createSurfaceKernel,createRigKernel,createBVHKernel].join('\n')+'\ncreateSurfaceKernel.bindLayers='+createSurfaceKernel.bindLayers+';'
    :'const createRigKernel=undefined,createSurfaceKernel=undefined,createBVHKernel=undefined;',
-  frame,carryBlend,meshPicker,attachChainMesh,instantiateSolver,
+  frame,carryBlend,meshPicker,instantiateSolver,
   'const {rig,hybridSurface,collisionMesh,contactPlanes}=instantiateSolver(solverBytes,{createRigKernel,createSurfaceKernel,createBVHKernel});',
   '('+rigWorkerMain+')();'].join('\n')
 }
@@ -37,11 +37,9 @@ function rigWorkerMain(){
    }
    const r=rigs.get(job.id);
    r.restore(job.state);
-   if(job.rootSkips)r.chains.forEach((chain,i)=>chain.skipRoot=job.rootSkips[i]);
    const s=r.surface;
    Object.assign(s.settings,job.settings,{g:job.noGravity?0:g});
    r.materials.forEach((m,i)=>m.hidden=job.hidden[i]);
-   r.tailMesh?.refresh();
    if(s.presetName!==job.preset){
     if(job.blend)r.shapes.set(job.preset,job.blend.flatMap(k=>r.shapes.get(k)));
     s.setPreset(job.preset);
@@ -139,7 +137,6 @@ function createRigPool(){
      const model=lane.rigs.has(key)?null:{bones,data,nv,faces,mats,jaw,corners,upper,presets,manualParts:a.model.manualParts};
      const dynamics=lane.rigs.get(key)===s.outputVersion?null:s.captureDynamics();
      return {id:key,model,scale:r.scale,previous:dynamics?s.out:null,mask:model?s.alphaMasks:null,dynamics,
-      rootSkips:r.chainMesh?r.chains.map(c=>c.skipRoot??1):null,
       noGravity:r.noGravity,blend:a.shapes?.length>1?a.shapes:null,settings:s.settings,preset:s.presetName,hidden:mats.map(m=>m.hidden),state:r.snapshot(),peers:a.peers.map(b=>geometry(lane,b)),
       samples:a.samples.map(({a,b,t,radius})=>[r.P.indexOf(a),r.P.indexOf(b),t,radius])}
     });

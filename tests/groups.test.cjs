@@ -1,19 +1,16 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {glb}=require('./fixtures.cjs'),{kernel}=require('./kernel.cjs');
 global.window={};global.self=global;require('../desktop/loaders.js');
-test('root filter inherits, clamps to each chain and remembers the disabled length',()=>{
- const {applyChainSettings}=new Function(kernel()+';'+groupSource+';return {applyChainSettings}')();
- const chains=[[1,2,3],[4,5,6,7,8]].map(ids=>({ids,nodes:ids,kind:'尾巴'}));
- const r={chains,configureParts(){}};
- const read=config=>{applyChainSettings(r,config);return chains.map(c=>c.skipRoot)};
- assert.deepEqual(read({}),[1,1]);
- const config={'family:尾巴':{rootSegments:3},'chain:4':{ignoreRoot:false,rootSegments:2}};
- assert.deepEqual(read(config),[2,0]);
- config['chain:4'].ignoreRoot=true;
- assert.deepEqual(read(JSON.parse(JSON.stringify(config))),[2,2]);
- delete config['chain:4'];assert.deepEqual(read(config),[2,3])
-});
 const groupSource=fs.readFileSync(__dirname+'/../desktop/groups.js','utf8');
+test('legacy root options remain inert while ordinary chain settings apply',()=>{
+ const {applyChainSettings}=new Function(kernel()+';'+groupSource+';return {applyChainSettings}')();
+ const chain={ids:[4,5,6],kind:'尾巴'},r={chains:[chain],configureParts(){}};
+ const config={'family:尾巴':{rootSegments:3,softness:65},'chain:4':{ignoreRoot:false,rootSegments:2,damping:80}};
+ const original=structuredClone(config);
+ applyChainSettings(r,config);
+ assert.deepEqual(config,original);
+ assert.equal(chain.softness,.65);assert.equal(chain.damping,.8);assert.ok(!('skipRoot' in chain))
+});
 test('accessories keep legacy switches independent and round-trip explicit groups',()=>{
  const {accessoryProfile,accessoryList,toggleAccessory}=new Function(groupSource+';return {accessoryProfile,accessoryList,toggleAccessory}')();
  const mats=[{size:3},{size:6},{size:3},{size:3,expressionLayer:true}];

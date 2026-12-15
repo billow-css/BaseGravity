@@ -162,7 +162,6 @@ window.studio=(()=>{
    r.surface.sync();r.surface.display(false);
    scene.pool?.clear();
    if(sim===old){release();palmPins.clear();carry=null;sim=r}
-   if(a.bodySamples){a.samples=a.bodySamples;delete a.bodySamples;delete a.tailSource}
    for(const sample of a.samples){
     sample.a=r.P[old.P.indexOf(sample.a)];sample.b=r.P[old.P.indexOf(sample.b)]
    }

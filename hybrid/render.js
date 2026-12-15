@@ -1,4 +1,20 @@
 "use strict";
+function viewportFPS(viewport){
+ const label=document.createElement('div');label.className='viewportFPS';viewport.append(label);
+ let start=null,frames=0;
+ function reset(){start=null;frames=0;label.textContent='— FPS'}
+ reset();document.addEventListener('visibilitychange',reset);
+ function sample(drawn){
+  if(document.hidden)return;
+  if(start===null){if(drawn)start=performance.now();return}
+  const now=performance.now(),elapsed=now-start;
+  if(drawn)frames++;
+  if(elapsed<500)return;
+  if(!frames){reset();return}
+  label.textContent=Math.round(frames*1000/elapsed)+' FPS';start=now;frames=0
+ }
+ return {sample,reset}
+}
 function renderer(canvas){
  const gl=canvas.getContext('webgl2',{antialias:true,alpha:false});
  if(!gl)throw Error("浏览器未开启 WebGL 2，请使用新版 Safari 或 Edge 并开启硬件加速");

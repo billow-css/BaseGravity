@@ -75,12 +75,12 @@ async function dressed(n=6,surface=hybridSurface,factory=surface===portableSurfa
  s.end();s.display(true);s.jaw.target=.8;
  return {model,r,samples:[],peers:[]}
 }
-test('skinned tail matches serial platform contacts after worker handoff',async t=>{
+test('skinned tail matches serial simulation after worker handoff',async t=>{
  const pool=createRigPool();t.after(()=>pool.clear());
  const tail=require('./tail-fixture.cjs');
  const [a,b]=await Promise.all([tail(.09,{rig,hybridSurface}),tail(.09,{rig,hybridSurface})]);
  const platform={low:[-.2,.5,-1],high:[.2,.8,-.3]};
- for(const actor of [a,b])Object.assign(actor,{samples:actor.r.tailMesh.samples,peers:[]});
+ for(const actor of [a,b])Object.assign(actor,{samples:actor.r.capsules.map(({a,b,r})=>({a,b,t:.5,radius:r})),peers:[]});
  for(let i=0;i<4;i++){
   const batch=pool.start([a,b],b.r,[],platform,2,0);
   const s=b.s;s.settings.g=0;

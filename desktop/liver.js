@@ -69,6 +69,7 @@ function liverPreview(win,panel){
  layout.prepend(tree,viewport);
  const canvas=$('lvGL'),overlay=$('lvOverlay'),ctx=overlay.getContext('2d'),list=tree.lastElementChild;
  const [play,step,reset]=viewport.querySelectorAll('button'),status=viewport.querySelector('span');
+ const fps=viewportFPS(viewport);
  const inspector=$('boneRoles').parentElement;
  inspector.open=true;
  const params=document.createElement('div');inspector.after(params);
@@ -222,7 +223,7 @@ function liverPreview(win,panel){
  function syncAccessoryVisibility(){
   const registered=new Set(session.accessories.flatMap(item=>item.ids));
   for(const id of session.hiddenAccessories)session.model.mats[id].hidden=registered.has(id);
-  session.r.chainMesh?.refresh();redraw=true
+  redraw=true
  }
  function deleteAccessoryButton(item,compact=false){
   const remove=button('',()=>{
@@ -467,49 +468,6 @@ function liverPreview(win,panel){
     slider.onchange=record;row.append(label,out,slider);const field=document.createElement('div');field.className='lvParameter';field.append(row,inherit);settings.append(field)
    }
 
-   const rootBox=document.createElement('div'),toggle=document.createElement('input'),label=document.createElement('label');
-   const count=document.createElement('output'),stepper=document.createElement('div');
-   toggle.type='checkbox';toggle.id='lvIgnoreRoot';label.append('忽略根部碰撞',toggle);
-   rootBox.title='从挂接处起，跳过与自身网格的碰撞。场景碰撞仍生效。';
-   stepper.className='lvRootSteps';count.id='lvRootCount';count.setAttribute('aria-live','polite');
-   const readRoots=()=>chains.map(c=>chainRootSettings(config,c,family));
-   function setRoot(key,value){
-    for(const id of keys){config[id]??={};config[id][key]=value}
-    applyChainSettings(session.r,config);record();refreshRoot();redraw=true
-   }
-   function stepLength(delta){
-    const roots=readRoots();
-    if(family){
-     const longest=roots.reduce((a,b)=>a.max>=b.max?a:b);
-     setRoot('rootSegments',clamp(longest.length+delta,1,longest.max));return
-    }
-    keys.forEach((id,i)=>{
-     const {length,max}=roots[i];
-     const next=clamp(length+delta,1,max);
-     if(next!==length){config[id]??={};config[id].rootSegments=next}
-    });
-    applyChainSettings(session.r,config);record();refreshRoot();redraw=true
-   }
-   const minus=button('−',()=>stepLength(-1)),plus=button('+',()=>stepLength(1));
-   const revert=lvTool(button('',()=>{
-    for(const id of keys)if(config[id]){
-     delete config[id].rootSegments;delete config[id].ignoreRoot;
-     if(!Object.keys(config[id]).length)delete config[id]
-    }
-    applyChainSettings(session.r,config);record();refreshRoot();redraw=true
-   }),'reset','恢复根部碰撞继承');
-   minus.id='lvRootLess';plus.id='lvRootMore';
-   minus.setAttribute('aria-label','减少一节');plus.setAttribute('aria-label','增加一节');
-   toggle.onchange=()=>setRoot('ignoreRoot',toggle.checked);
-   function refreshRoot(){
-    const roots=readRoots(),first=roots[0],mixed=roots.some(r=>r.length!==first.length);
-    toggle.checked=roots.every(r=>r.enabled);toggle.indeterminate=!toggle.checked&&roots.some(r=>r.enabled);
-    count.textContent=mixed?'混合':first.length+' 节';
-    minus.disabled=!toggle.checked||roots.every(r=>r.length===1);
-    plus.disabled=!toggle.checked||roots.every(r=>r.length>=r.max);
-    revert.hidden=!keys.some(id=>config[id]?.rootSegments!=null||config[id]?.ignoreRoot!=null)
-   }
-   stepper.append('忽略长度',minus,count,plus,revert);rootBox.append(label,stepper);settings.append(rootBox);refreshRoot();
   }else if(!joints.length){
    const note=document.createElement('small');note.textContent=groups.some(g=>g.type==='待绑定')?'仅识别到部位，未找到物理链。':'未找到可独立调节的关节，请选择已绑定部件。';settings.append(note)
   }
@@ -634,6 +592,7 @@ function liverPreview(win,panel){
    return [w/2+dot(v,rightV)*f,h/2-dot(v,upV)*f,z,f]
   }}
  }
+ let painted=false;
  function paint(){
   const w=viewport.clientWidth,h=viewport.clientHeight,dpr=Math.min(devicePixelRatio,2);
   if(!w||!h)return;
@@ -661,7 +620,7 @@ function liverPreview(win,panel){
    ctx.fillStyle=color;ctx.beginPath();ctx.arc(p[0],p[1],highlight?5:2,0,Math.PI*2);ctx.fill()
   });
   status.textContent=(steps/120).toFixed(2)+' s';status.title=model.bones.length+' 根骨骼';
-  redraw=false
+  painted=true;redraw=false
  }
  function advance(n){
   const {r}=session,s=r.surface;
@@ -675,17 +634,13 @@ function liverPreview(win,panel){
    const n=Math.floor(accum);accum-=n;if(n)advance(n)
   }
   previous=t;if(redraw)paint();
+  fps.sample(painted);painted=false;
   if(pendingHover){
    const [x,y]=pendingHover,id=pickPart(x,y);showHint(tab===meshTab?session.surfaces.regions.get(id):partData.byBone[id],x,y)
   }
   raf=requestAnimationFrame(frame)
  }
- function endPreviewGrab(){
-  if(grab?.tail)session.r.surface.end();
-  grab=pointer=null
- }
  function run(on){
-  endPreviewGrab();
   showHint(null);playing=on;lvTool(play,on?'pause':'play',on?'暂停 · 空格':'播放 · 空格');play.setAttribute('aria-pressed',on);step.disabled=on;inspect();
   previous=performance.now();accum=0;grab=pointer=null;redraw=true;if(view?.cam)paint()
  }
@@ -737,17 +692,6 @@ function liverPreview(win,panel){
   if(index>=0){select(index,e.shiftKey);if(!playing){pointer=null;return}}
   else if(!draft&&!playing&&!e.shiftKey)choose([]);
   if(playing){
-   const {r}=session;
-   if(r.tailMesh){
-    const h=viewport.clientHeight,w=viewport.clientWidth;
-    const dir=unit(add(c.forwardV,add(mul(c.rightV,(x-w/2)/(h*1.25)),mul(c.upV,(h/2-y)/(h*1.25)))));
-    const hit=r.surface.pick(c.eye,dir),a=r.tailMesh.pick(hit);
-    if(a){
-     const contact=r.surface.start(hit);
-     grab={a,target:a.p.slice(),tail:true};pointer.f=c.project(hit.p)[3];
-     r.surface.bindGrab(grab,contact,grab.target);return
-    }
-   }
    let best=28;
    for(const a of session.r.P){
     const [u,v,z,f]=c.project(a.p),distance=Math.hypot(x-u,y-v);
@@ -767,7 +711,7 @@ function liverPreview(win,panel){
   }else{view.az-=dx*.008;view.el=clamp(view.el+dy*.008,-1.5,1.5)}
   redraw=true
  };
- overlay.onlostpointercapture=overlay.onpointercancel=endPreviewGrab;
+ overlay.onlostpointercapture=overlay.onpointercancel=()=>{grab=pointer=null};
  overlay.onwheel=e=>{e.preventDefault();view.d=clamp(view.d*Math.exp(e.deltaY*.001),.25,30);redraw=true};
  new ResizeObserver(()=>redraw=true).observe(viewport);
  win.addEventListener('keydown',e=>{
@@ -781,6 +725,7 @@ function liverPreview(win,panel){
   e.stopPropagation()
  });
  return {canvas,flags,modified,finishDraft,portrait(){try{return gpu.portrait(session.r)}catch{return null}},refresh(){redraw=true},open(a,roles,parts){
+  fps.reset();painted=false;
   gpu??=renderer(canvas);
   const model={...a.model,bones:a.model.bones.map(b=>({...b})),data:a.model.data.slice(),mats:a.model.mats.map(m=>({...m,color:m.color.slice()}))};
   const r=rig(model,true);r.scale=a.r.scale;r.surface=hybridSurface(model,r,a.args[2]);

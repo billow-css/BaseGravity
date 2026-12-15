@@ -166,8 +166,6 @@ function stepCarry(dt){
  return carry
 }
 function targetPart(x,y,hit,s){
- const tail=sim.tailMesh?.pick(hit);
- if(tail&&!sim.statue)return tail;
  if(s.head)return sim.top;
  const near=pick(x,y);
  if(near&&len(sub(near.p,hit.p))<near.radius+.08)return near;
@@ -1311,6 +1309,7 @@ function overlay(){
  }
  if(fingerDrag)spot({p:fingerDrag.digit.parts.at(-1).q},4,'#11b996aa','white')
 }
+const worldFPS=viewportFPS(stage);
 function draw(){
  let w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
  let dpr=Math.min(window.devicePixelRatio||1,2);
@@ -1320,10 +1319,10 @@ function draw(){
  ctx.setTransform(dpr,0,0,dpr,0,0);cam=camera();
  if(!window.pmxPlay||document.body.classList.contains('details'))meter();
  gpu.draw(cam,$('grid').checked);overlay();window.petHand?.draw();
- $('time').textContent=now.toFixed(2)+' s'
+ $('time').textContent=now.toFixed(2)+' s';return true
 }
 async function tick(t){
- if(window.studio?.editing){last=t;requestAnimationFrame(tick);return}
+ if(window.studio?.editing){worldFPS.sample(false);last=t;requestAnimationFrame(tick);return}
  rightTouch.tick();
  driveUI();motionUI();
  let dt=clamp((t-last)/1000,0,.1);last=t;
@@ -1390,8 +1389,8 @@ async function tick(t){
    const to=center();focus=mix(focus,to,1-Math.exp(-dt*5));
    if(len(sub(focus,to))>.002)dirty=true
   }
-  draw()
- }
+  worldFPS.sample(draw())
+ }else worldFPS.sample(false);
  requestAnimationFrame(tick)
 }
 const pathKey=s=>s.replaceAll('\\','/').normalize('NFC').toLowerCase().replace(/^\.\//,'');

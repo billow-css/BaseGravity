@@ -1,4 +1,7 @@
 /* Shared desktop palette and control sizing. */
+.viewportFPS{position:absolute;z-index:3;right:12px;bottom:12px;pointer-events:none;user-select:none;background:#101621cf;color:#eef6ff;border:1px solid #ffffff26;border-radius:6px;padding:4px 8px;font:600 12px/1.3 ui-monospace,Menlo,monospace;white-space:nowrap}
+.park.clean #stage>.viewportFPS{display:none}
+@container (max-width:390px){.lvViewport>.viewportFPS{bottom:68px}}
 .park{--strip:46px;--views:42px;--transport:46px;--rail:clamp(287px,23vw,348px);--ink:#e6eaf1;--muted:#aab4c5;--edge:#363c48;--panel:#22252d;--topPanel:#1f222a;--bar:#1c1f26;--field:#303540;--well:#191c23;--selection:#304564;--b:#9cbcff;--selectedInk:#bed3ff;--cta:#376de3;--hover:#373e4b;--glass:#22252df7;--line:var(--edge);font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif}
 .park[data-theme=light]{--panel:#fff;--bar:#f5f7fb;--topPanel:#f5f7fb;--field:#eef2f8;--well:#eff2f7;--edge:#dce2ec;--ink:#202939;--muted:#5c687e;--b:#2456be;--cta:#2d60cd;--selection:#e1ebff;--selectedInk:#234f9c;--glass:#fffffff7;--hover:#e7edf6}
 .park .lvIcon{width:16px;height:16px;flex:none;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
