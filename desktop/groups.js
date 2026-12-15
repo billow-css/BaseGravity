@@ -1,6 +1,32 @@
 "use strict";
 // A part is a selection of bone indices. Solver chains retain their own
 // identity when the user reorganizes that selection.
+// Legacy assets use one switch per material, even when labels match.
+function accessoryList(mats,parts={},groups=[]){
+ const result=[],used=new Set();
+ const valid=id=>Number.isInteger(id)&&mats[id]?.size&&!mats[id].expressionLayer&&Object.hasOwn(parts,id)&&!used.has(id);
+ function add(ids){
+  const active=[...new Set(ids)].filter(valid);if(!active.length)return;
+  active.forEach(id=>used.add(id));
+  const first=active[0];result.push({ids:active,name:parts[first]||mats[first].label||'配件 '+(first+1)})
+ }
+ if(Array.isArray(groups))for(const ids of groups)if(Array.isArray(ids))add(ids);
+ for(const id of Object.keys(parts))add([Number(id)]);
+ return result
+}
+function accessoryProfile(items){
+ const parts={},accessoryGroups=[];
+ for(const {ids,name} of items){
+  for(const id of ids)parts[id]=name;
+  if(ids.length>1)accessoryGroups.push([...ids])
+ }
+ return {parts,accessoryGroups}
+}
+function toggleAccessory(mats,ids){
+ const hide=ids.every(id=>!mats[id].hidden);
+ for(const id of ids)mats[id].hidden=hide;
+ return !hide
+}
 function physicalGroups(model,r,overrides={}){
  const groups=new Map(),byBone=[],chainOf=new Map(),jointOf=[];
  const manual=new Map();
@@ -38,15 +64,49 @@ function physicalGroups(model,r,overrides={}){
    else if(part==='下肢')jointOf[i]=side+'腿';
    else if(part==='手掌')jointOf[i]=side+'手掌'
   }
-  const key=JSON.stringify([family,title,type]);
+  // Keep distinct solver chains independently selectable even with identical names.
+  const key=JSON.stringify([family,title,type,custom?null:chain?.ids[0]]);
   if(!groups.has(key))groups.set(key,{key,title,family,type,ids:[],chains:new Set()});
   const group=groups.get(key);group.ids.push(i);if(chain)group.chains.add(chain);byBone[i]=group
  });
+ const names=new Map();
+ for(const g of groups.values())names.set(g.title,(names.get(g.title)||0)+1);
+ for(const g of groups.values())if(g.chains.size===1&&names.get(g.title)>1&&g.family!=='自定义'){
+  const root=[...g.chains][0].ids[0],b=model.bones[root];
+  g.title+=' · '+(b.label||b.english||'链条')+' #'+root
+ }
  return {groups:[...groups.values()].sort((a,b)=>Number(b.chains.size>0)-Number(a.chains.size>0)||Number(a.family==='未识别')-Number(b.family==='未识别')),byBone,jointOf}
+}
+function bindingProtection(model,selected,jointOf){
+ const source=model.pmxPhysics;
+ const bodies=new Set();
+ source?.bodies.forEach((body,i)=>{if(selected.has(body.bone))bodies.add(i)});
+ const joints=source?.joints.filter(j=>bodies.has(j.a)||bodies.has(j.b))||[];
+ let reason='';
+ if(source?.error)reason='PMX 物理区段未能完整读取，已暂停新增绑定。';
+ else if(bodies.size)reason='选区已有 PMX 刚体，保留原绑定。';
+ else if([...selected].some(id=>jointOf[id]))reason='选区包含身体关节，保留原绑定。';
+ return {bodies,joints,reason}
+}
+function chainParameter(config,chain,key,defaults,familyOnly=false){
+ const local=config['chain:'+chain.ids[0]]?.[key],family=config['family:'+chain.kind]?.[key];
+ const clampValue=x=>key==='softness'?clamp(x,0,100):clamp(x,20,200);
+ if(!familyOnly&&Number.isFinite(local))return {value:clampValue(local),source:'单链'};
+ if(Number.isFinite(family))return {value:clampValue(family),source:'分组'};
+ return {value:key==='softness'?defaults.softness:100,source:'默认'}
+}
+function chainRootSettings(config,chain,familyOnly=false){
+ const family=config['family:'+chain.kind],local=familyOnly?null:config['chain:'+chain.ids[0]];
+ const enabled=local?.ignoreRoot??family?.ignoreRoot??true;
+ const length=local?.rootSegments??family?.rootSegments??1;
+ const max=Math.max(1,(chain.nodes?.length??chain.ids.length)-1);
+ return {enabled:enabled!==false,length:clamp(Number.isInteger(length)?length:1,1,max),max}
 }
 function applyChainSettings(r,config={}){
  r.configureParts(config.joints||{});
  for(const chain of r.chains){
+  const root=chainRootSettings(config,chain);
+  chain.skipRoot=root.enabled?root.length:0;
   const family=config['family:'+chain.kind],local=config['chain:'+chain.ids[0]];
   const softness=local?.softness??family?.softness,damping=local?.damping??family?.damping;
   chain.softness=Number.isFinite(softness)?clamp(softness,0,100)/100:null;

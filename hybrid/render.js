@@ -71,14 +71,18 @@ function renderer(canvas){
  vec3 v=world-eye;float z=dot(v,forwardV);
  gl_Position=vec4(vec2(dot(v,rightV),dot(v,upV))*scaleV,z*1.001-.06,z);
  }`,`in vec2 coord;in vec3 norm,world;in float pressure;uniform bool heat;uniform bool isBall;uniform int shading;out vec4 frag;
- uniform vec4 tint;uniform sampler2D diffuse;uniform vec3 eye;
+ uniform vec4 tint;uniform sampler2D diffuse;uniform vec3 eye;uniform int regionMark;
+ vec3 marked(vec3 c){
+  if(regionMark==0)return c;
+  return regionMark==2?mix(c,vec3(1.,.51,.13),.62):mix(c,vec3(.22,.81,1.),.42);
+ }
  void main(){
  vec4 c=texture(diffuse,coord)*tint;
  if(c.a<.12)discard;
  vec3 n=normalize(norm);vec3 v=normalize(eye-world);
- if(shading==0){frag=vec4(.19,.53,.72,.86);return;}
+ if(shading==0){frag=vec4(marked(vec3(.19,.53,.72)),.86);return;}
  if(shading==1){float d=max(0.,dot(n,normalize(vec3(-.4,.8,.55))));
- frag=vec4(vec3(.69,.74,.81)*(.48+.52*d)+.06*max(n.y,0.),1.);return;}
+ frag=vec4(marked(vec3(.69,.74,.81)*(.48+.52*d)+.06*max(n.y,0.)),1.);return;}
  if(isBall){float y=abs(sin(coord.y*37.699));float x=abs(sin(coord.x*75.398));
  c.rgb=mix(c.rgb,vec3(.79,.94,1.),.55*(1.-smoothstep(.015,.085,min(x,y))));}
  float key=dot(n,normalize(vec3(-.55,.85,.58)));
@@ -87,7 +91,7 @@ function renderer(canvas){
  vec3 color=c.rgb*light+vec3(.068,.09,.125)*rim+.027*max(n.y,0.);
  color*=.79+.21*smoothstep(-.03,.085,world.y);
  if(heat)color=mix(color,mix(vec3(.06,.94,.83),vec3(1.,.30,.12),smoothstep(.006,.045,pressure)),smoothstep(.0003,.007,pressure)*.84);
- frag=vec4(color,c.a);
+ frag=vec4(marked(color),c.a);
  }`);
  function camera(p,c){
   gl.useProgram(p);
@@ -168,8 +172,12 @@ function renderer(canvas){
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,lines,gl.STATIC_DRAW)
    }
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,shading===0?edges:ib);
+   const highlight=!clean&&canvas.liverHighlight;
+   const mark=loc(mesh,'regionMark');
+   if(!highlight)gl.uniform1i(mark,0);
    for(let m of model.mats){
     if(m.hidden||m.color[3]<.01)continue;
+    if(highlight)gl.uniform1i(mark,highlight.selected.has(m)?2:highlight.hover===m?1:0);
     gl.bindTexture(gl.TEXTURE_2D,tex[m.tex]||white);gl.uniform4fv(loc(mesh,'tint'),m.color);
     if(shading===0)gl.drawElements(gl.LINES,m.size*2,gl.UNSIGNED_INT,m.start*8);
     else gl.drawElements(gl.TRIANGLES,m.size,gl.UNSIGNED_INT,m.start*4)

@@ -77,38 +77,38 @@ aside{width:320px}section{padding:16px 0}
 @media(max-width:970px){aside{width:260px;padding:0 15px}#meter{min-width:135px;left:12px;bottom:90px;padding:10px}#meter b{font-size:16px}.foot{display:none}.actions{bottom:14px}.brand span{display:none}}
 @media(max-width:620px){aside{width:100%}#meter{bottom:75px;transform:scale(.8);transform-origin:bottom left}#ball{padding:8px 5px}.brand{font-size:0;gap:0}#single{display:none}}
 </style>
-<header><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36"><rect width="36" height="36" fill="#385df1" rx="10"/><g fill="white"><circle cx="20" cy="8" r="3.2"/><path d="M8 11l10 4 10-3m-10 3-2 7-7 5m7-5 7 1 3 6" fill="none" stroke="white" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg> PMX Hybrid <span>混合布娃娃实验室</span></div>
+<header><div class="brand"><svg width="36" height="36" viewBox="0 0 36 36"><rect width="36" height="36" fill="#385df1" rx="10"/><g fill="white"><circle cx="20" cy="8" r="3.2"/><path d="M8 11l10 4 10-3m-10 3-2 7-7 5m7-5 7 1 3 6" fill="none" stroke="white" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg> PMX <span>Studio</span></div>
 <div class="tools"><button id="ball">载入角色</button><button id="single">导入模型</button><button class="primary" id="folder">＋ 导入文件夹</button></div></header>
-<main><div id="stage" data-player="no" tabindex="-1" aria-label="模拟场景，V 切换第一人称，长按 G 后左键点手牵起，WASD 飞行，F 视角复位，抓取时按住 Z 左右和上下旋转，X 锁定，R 全部解冻"><canvas id="world"></canvas><canvas id="overlay"></canvas>
+<main><div id="stage" data-player="no" tabindex="-1" aria-label="模拟视口，V 切换视角，Q 打开资产库，K 播放或暂停，Home 复位视角"><canvas id="world"></canvas><canvas id="overlay"></canvas>
 <div id="readout"><i id="dot"></i><span id="state">载入中</span><span id="time">0.00 s</span></div>
 <button id="home">◎　视角复位</button>
 <div id="meter"><strong id="contactArea">等待接触</strong><div id="pressureRow" class="row"><span><b id="mm">0.0</b> mm</span><span id="load">0.0 N</span></div><div class="rail"><i id="bar"></i></div><small id="depthInfo">局部压缩量 · 模拟反力</small></div>
 <div id="holdMenu" role="dialog" aria-labelledby="holdHeading" hidden>
-<div class="row"><strong id="holdHeading">选择抱姿</strong><button id="closeHold" aria-label="关闭抱姿选择">✕</button></div>
-<div class="row"><button id="cradle">公主抱<small>托住腰背和膝弯</small></button><button id="upright">竖着抱<small>面对面扶住腰背</small></button><button id="lying">竖抱平躺<small>向后躺下 · A / D 侧身</small></button><button id="prone">趴在角色身上<small>角色仰卧 · A / D 侧身</small></button></div>
+<div class="row"><strong id="holdHeading">选择支撑姿态</strong><button id="closeHold" aria-label="关闭姿态选择">✕</button></div>
+<div class="row"><button id="cradle">横向托举<small>支撑腰背与膝部</small></button><button id="upright">直立支撑<small>面向角色，支撑腰背</small></button><button id="lying">后仰支撑<small>视角后仰 · A / D 侧转</small></button><button id="prone">俯身支撑<small>角色仰卧 · A / D 侧转</small></button></div>
 </div>
-<div class="actions"><button id="play" class="primary">▶　Alive</button><button id="push">↗　推一下</button><button id="playerToggle" aria-pressed="false" title="V 切换第一人称">第一人称 V</button><button id="reset">↺　重置</button></div>
-<div class="foot" id="playerKeys"><span id="playerMove"><kbd>WASD</kbd> 移动</span><span>右键转向</span><span>长按 <kbd>G</kbd> 后左键点手</span><span><kbd>V</kbd> 退出</span></div>
-<div class="foot" id="regularKeys"><span><kbd>WASD</kbd> 飞行</span><span>右键转向</span><span><kbd>Q/E</kbd> 降升</span><span><kbd>F</kbd> 视角复位</span><span><kbd>空格</kbd> 暂停</span><span><kbd>Z</kbd> 双轴旋转</span><span><kbd>X</kbd> 锁定</span><span><kbd>R</kbd> 全部解冻</span></div>
+<div class="actions"><button id="play" class="primary">▶　播放</button><button id="push">↗　施加推力</button><button id="playerToggle" aria-pressed="false" title="V 切换第一人称">第一人称 V</button><button id="reset">↺　重置</button></div>
+<div class="foot" id="playerKeys"><span id="playerMove"><kbd>WASD</kbd> 移动</span><span>右键转向</span><span>按住 <kbd>G</kbd> 并选择手部</span><span><kbd>V</kbd> 退出</span></div>
+<div class="foot" id="regularKeys"><span><kbd>WASD</kbd> 飞行</span><span>右键转向</span><span><kbd>Shift / 空格</kbd> 降升</span><span><kbd>Home</kbd> 视角复位</span><span><kbd>K</kbd> 暂停</span><span><kbd>E</kbd> 双轴旋转</span><span><kbd>F</kbd> 锁定</span><span><kbd>R</kbd> 全部解锁</span></div>
 <div id="msg">正在载入模型…</div></div>
 <aside><section><div class="row"><strong id="name">本地模型</strong><span class="badge">PMX</span></div>
-<div id="stats"></div><p id="privacy" hidden>按 Esc 快速切回测试球</p><select id="variants" hidden style="width:100%;margin-top:10px"></select>
+<div id="stats"></div><p id="privacy" hidden>按 Esc 返回空场景</p><select id="variants" hidden style="width:100%;margin-top:10px"></select>
 </section>
-<section><label class="row">实验性玩法<input id="experimentalPlay" type="checkbox" autocomplete="off"></label></section>
+<section><label class="row">角色托举<input id="experimentalPlay" type="checkbox" autocomplete="off"></label></section>
 <section id="probePanel">
-<p id="help">按住施力，拖动抓起。暂停时可单独按压表面。</p>
+<p id="help">按住左键施力，拖动可抓取。</p>
 <label class="row" for="power">按压力度<output id="powerOut"></output></label><input type="range" id="power" min="5" max="100" value="68" aria-label="按压力度">
 <label class="row" for="rightPower">右键力度<output id="rightPowerOut">100%</output></label>
-<input type="range" id="rightPower" min="20" max="200" step="5" value="100" title="调节点推、抚摸和转动力度">
+<input type="range" id="rightPower" min="20" max="200" step="5" value="100" title="调节右键施力和滑动强度">
 <label class="row" for="radius">接触半径<output id="radiusOut"></output></label><input type="range" id="radius" min="3" max="18" value="9" aria-label="接触半径">
-<label class="row" for="spring">表面硬度<output id="springOut"></output></label><input type="range" id="spring" min="80" max="1200" value="480" aria-label="表面硬度">
+<label class="row" for="spring">表面刚度<output id="springOut"></output></label><input type="range" id="spring" min="80" max="1200" value="480" aria-label="表面刚度">
 <label class="row" for="dragF">表面摩擦<output id="dragFOut"></output></label><input type="range" id="dragF" min="0" max="100" value="50" aria-label="表面摩擦">
 <label class="row" for="cloth">衣物松量<output id="clothOut"></output></label><input type="range" id="cloth" min="0" max="100" value="72" aria-label="衣物松量">
 <label class="row">形变热图<input type="checkbox" id="heat" checked></label>
 <label class="row">内部支撑<input type="checkbox" id="support"></label>
 </section><section id="motionPanel">
-<h2>主动动作</h2>
-<label class="row">转头看向玩家<input type="checkbox" id="gaze" checked></label>
+<h2>动作控制</h2>
+<label class="row">视线跟随<input type="checkbox" id="gaze" checked></label>
 <label class="row">触碰反应<input type="checkbox" id="response" checked></label>
 <input id="vmdFile" type="file" accept=".vmd" hidden>
 <button type="button" id="vmdLoad" style="width:100%;margin-top:9px">导入 VMD 动作</button>
@@ -117,7 +117,7 @@ aside{width:320px}section{padding:16px 0}
 <div class="row"><button id="vmdPlay">播放动作</button><button id="vmdClear">卸载</button></div>
 <label class="row" for="vmdTime">进度<output id="vmdClock"></output></label>
 <input id="vmdTime" type="range" min="0" max="1" step=".01">
-<label class="row" for="vmdWeight">动作服从度<output id="vmdPercent"></output></label>
+<label class="row" for="vmdWeight">动作跟随强度<output id="vmdPercent"></output></label>
 <input type="range" min="0" max="100" id="vmdWeight" value="80">
 <label class="row">循环播放<input type="checkbox" id="vmdLoop" checked></label>
 </div>
@@ -126,11 +126,11 @@ aside{width:320px}section{padding:16px 0}
 <div class="row"><h2>关节调节</h2><span id="profileName">自然</span></div>
 <div class="row">平衡状态<small id="balanceState">已关闭</small><input id="activeRag" type="checkbox" hidden disabled></div>
 <label class="row">倒地后自动起身<input type="checkbox" id="autoRise" checked disabled></label>
-<label class="row" for="musclePower">肌肉力量<output id="muscleValue">100%</output></label>
+<label class="row" for="musclePower">驱动力度<output id="muscleValue">100%</output></label>
 <input id="musclePower" type="range" min="30" max="150" value="100" step="5" disabled>
 <div id="profiles" role="group" aria-label="关节预设"><button data-preset="loose">松软</button><button data-preset="natural">自然</button><button data-preset="firm">偏硬</button></div>
-<label for="stiffness" class="row">关节硬度<small>回正力度</small><output id="stiffnessOut"></output></label>
-<input type="range" aria-label="关节硬度" id="stiffness" min="0" max="100">
+<label for="stiffness" class="row">关节刚度<small>回正力度</small><output id="stiffnessOut"></output></label>
+<input type="range" aria-label="关节刚度" id="stiffness" min="0" max="100">
 <label for="friction" class="row">关节阻尼<small>抑制摆动</small><output id="frictionOut"></output></label>
 <input type="range" aria-label="关节阻尼" id="friction" min="0" max="100">
 <label for="range" class="row">活动范围<small>弯曲限位</small><output id="rangeOut"></output></label>
@@ -149,9 +149,11 @@ aside{width:320px}section{padding:16px 0}
 <label class="row">身体碰撞体<input id="colliders" type="checkbox"></label>
 <label class="row">地面网格<input id="grid" type="checkbox" checked></label>
 <label class="row">镜头跟随<input id="follow" type="checkbox" checked></label></section>
-<section><h2>操作提示</h2><p>按 V 切换第一人称。长按 G 后左键点手牵起，手被挡住也能选中。再点另一只手可以同时牵起。掌心会转向镜头，指针停在手上时可以点按，继续移动就能带着手走。左键可以按掌心、拨手指或单独拽一只手。滚轮或双指缩放调节双手间距，松开 G 放手。单独用左键抓住脸或手时，滚轮可调节远近。</p><p>WASD 飞行，按住右键拖动转向。Q 下降，E 上升，按住 Shift 加速。按 F 回到模型。</p><p>左键拖动空白处旋转，Shift 加左键平移，滚轮拉近或拉远。空格暂停或继续。</p><p>抓住后按住 Z，左右拖转向，上下拖俯仰。按 X 锁定，按 R 全部解冻。</p><p>换模型时，选择包含 PMX 和贴图的整个文件夹。文件只在本机读取。</p></section></aside></main>
+<section id="shortcutGuide"></section></aside></main>
 <input type="file" id="files" accept=".pmx,.vrm,.glb,.fbx,image/*" multiple hidden><input type="file" id="dir" webkitdirectory multiple hidden>
 <link rel="stylesheet" href="desktop/park.css">
+<link rel="stylesheet" href="desktop/workspace.css">
+<link rel="stylesheet" href="desktop/liver.css">
 <script>window.pmxPlay=true</script>
 <script src="src/pmx.js"></script>
 <script src="hybrid/math.js"></script>
@@ -166,6 +168,7 @@ aside{width:320px}section{padding:16px 0}
 <script src="desktop/scene.js"></script>
 <script src="desktop/library.js"></script>
 <script src="desktop/petpet.js"></script>
+<script src="desktop/liver-icons.js"></script>
 <script src="desktop/park.js"></script>
 <script src="desktop/groups.js"></script>
 <script src="desktop/liver.js"></script>

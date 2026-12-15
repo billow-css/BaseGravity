@@ -25,7 +25,7 @@ function libraryStorage(){
    const tx=db.transaction(stores,write||stores.length>1?'readwrite':'readonly');
    let request;
    tx.oncomplete=()=>resolve(request?.result);
-   tx.onabort=()=>reject(tx.error||Error('模型库写入中断'));
+   tx.onabort=()=>reject(tx.error||Error('资产库写入中断'));
    try{request=fn(...stores.map(name=>tx.objectStore(name)))}
    catch(e){tx.abort();reject(e)}
   })
@@ -135,26 +135,32 @@ function pixelHead(p,beast){
 function mountLibrary(cast,imports){
  const store=libraryStorage(),temporary=new Map();
  const root=document.createElement('div');root.id='modelLibrary';
- root.innerHTML='<div class="shelfHead"><strong>我的模型</strong><span></span><button type="button" id="pixelView">像素</button><button type="button" id="editModels">管理</button></div>'+
-  '<div id="modelCards"></div><div class="shelfNote" role="status"></div>';
+ root.innerHTML='<div class="shelfHead"><strong>本地资产</strong><span></span><button type="button" id="pixelView">像素</button><button type="button" id="editModels">管理</button></div>'+
+  '<label class="assetSearch"><input type="search" id="assetSearch" placeholder="搜索名称或格式" aria-label="搜索资产名称或格式"></label><div id="modelCards"></div><div class="shelfNote" role="status"></div>';
+ const search=root.querySelector('input');search.before(lvIcon('search'));
+ search.oninput=()=>{armed=null;render()};
  cast.querySelector('#sceneTools').after(root,imports);
  const grid=$('modelCards'),pixel=$('pixelView'),edit=$('editModels');
  const count=root.querySelector('.shelfHead span'),note=root.querySelector('.shelfNote');
  let cards=[],editing=false,armed=null,pixelated=true,pending=0,revision=0,unavailable=false;
  try{pixelated=localStorage.getItem('pmx-studio-pixel-heads')!=='0'}catch{}
  function status(){
-  count.textContent=cards.length||'';
-  note.textContent=pending?'正在保存到本机…':unavailable?'浏览器未开放本地存储，模型仅本次可用':
+  const filtering=search.value.trim()!=='';
+  count.textContent=filtering?grid.childElementCount+' / '+cards.length:cards.length||'';
+  note.textContent=pending?'正在保存到本机…':filtering&&!grid.childElementCount?'未找到匹配的资产':unavailable?'浏览器未开放本地存储，模型仅本次可用':
    cards.some(c=>temporary.has(c.id))?'本地存储不足或不可用，标有「临时」的模型仅本次可用':
-   editing?'点「人 / 兽」切换头像，点卡片两次移出模型库':
-   cards.length?'已保存在当前浏览器，点击卡片放入场景':'首次导入角色后，在 Liver 保存注册'
+   editing?'选择头像样式，连续点击同一张卡片可从资产库移除':
+   cards.length?'已保存在当前浏览器，点击卡片放入场景':'首次导入角色后，在 Liver 中保存'
  }
  function render(){
   pixel.setAttribute('aria-pressed',pixelated);edit.textContent=editing?'完成':'管理';
   edit.hidden=pixel.hidden=!cards.length;
   root.classList.toggle('editing',editing);root.classList.toggle('pixel',pixelated);
+  const query=search.value.trim().toLowerCase();
+  search.parentElement.hidden=!cards.length&&!query;
   grid.replaceChildren();
   for(const card of cards){
+   if(query&&![card.title,card.filename,card.format].some(value=>value?.toLowerCase().includes(query)))continue;
    const b=document.createElement('button'),art=document.createElement('span'),name=document.createElement('span');
    b.type='button';b.className='modelCard';art.className='modelArt';name.className='modelCaption';
    const avatar=card.avatar??['PMX','VRM'].includes(card.format);
@@ -172,7 +178,7 @@ function mountLibrary(cast,imports){
    mark.append(temporary.has(card.id)?'临时':card.format);art.append(mark);
    const confirm=armed===card.id;
    name.textContent=confirm?'确认移除':card.title;
-   b.title=(editing?'移出模型库 · ':'放入场景 · ')+card.filename;
+   b.title=(editing?'移出资产库 · ':'放入场景 · ')+card.filename;
    b.setAttribute('aria-label',(confirm?'确认移除 ':editing?'移除 ':'放入 ')+card.title);
    b.classList.toggle('armed',confirm);
    b.onclick=async()=>{
@@ -182,12 +188,12 @@ function mountLibrary(cast,imports){
     try{
      if(!temporary.delete(card.id))await store.remove(card.id);
      armed=null;await refresh()
-    }catch{b.disabled=false;msg('无法从模型库移除，请重试',3500)}
+    }catch{b.disabled=false;msg('无法从资产库移除，请重试',3500)}
    };
    b.append(art,name);
    if(avatar&&!editing){
     b.draggable=true;
-    b.ondragstart=e=>{e.dataTransfer.setData('application/x-basegravity',card.id);e.dataTransfer.effectAllowed='copy';msg('放置人偶',2000)};
+    b.ondragstart=e=>{e.dataTransfer.setData('application/x-basegravity',card.id);e.dataTransfer.effectAllowed='copy';msg('以被动模式放置',2000)};
     const liver=document.createElement('button');liver.className='liverEdit';liver.title='在 Liver 编辑';liver.setAttribute('aria-label','编辑 '+card.title);
     liver.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 16 16 4l4 4L8 20H4zM13 7l4 4"/></svg>';
     liver.onclick=()=>{if(!loading)loadModel(card.id,[],{edit:true})};

@@ -75,6 +75,20 @@ async function dressed(n=6,surface=hybridSurface,factory=surface===portableSurfa
  s.end();s.display(true);s.jaw.target=.8;
  return {model,r,samples:[],peers:[]}
 }
+test('skinned tail matches serial platform contacts after worker handoff',async t=>{
+ const pool=createRigPool();t.after(()=>pool.clear());
+ const tail=require('./tail-fixture.cjs');
+ const [a,b]=await Promise.all([tail(.09,{rig,hybridSurface}),tail(.09,{rig,hybridSurface})]);
+ const platform={low:[-.2,.5,-1],high:[.2,.8,-.3]};
+ for(const actor of [a,b])Object.assign(actor,{samples:actor.r.tailMesh.samples,peers:[]});
+ for(let i=0;i<4;i++){
+  const batch=pool.start([a,b],b.r,[],platform,2,0);
+  const s=b.s;s.settings.g=0;
+  for(let j=0;j<2;j++){s.advance(1/120,true);b.r.step(1/120,0,null,null,null,null,null,()=>contactPlanes(b,platform,[]))}
+  s.sync();s.floorContacts(2/120);s.display(true);
+  await batch.done;assert.ok(batch.ready.has(a.r));assert.deepEqual(a.tip.p,b.tip.p)
+ }
+});
 test('worker cloth, released pressure, morphs, skinning and picking survive handoff',async t=>{
  const pool=createRigPool();t.after(()=>pool.clear());
  const [a,b]=await Promise.all([dressed(),dressed(6,portableSurface)]);

@@ -1,6 +1,49 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {glb}=require('./fixtures.cjs'),{kernel}=require('./kernel.cjs');
 global.window={};global.self=global;require('../desktop/loaders.js');
+test('root filter inherits, clamps to each chain and remembers the disabled length',()=>{
+ const {applyChainSettings}=new Function(kernel()+';'+groupSource+';return {applyChainSettings}')();
+ const chains=[[1,2,3],[4,5,6,7,8]].map(ids=>({ids,nodes:ids,kind:'尾巴'}));
+ const r={chains,configureParts(){}};
+ const read=config=>{applyChainSettings(r,config);return chains.map(c=>c.skipRoot)};
+ assert.deepEqual(read({}),[1,1]);
+ const config={'family:尾巴':{rootSegments:3},'chain:4':{ignoreRoot:false,rootSegments:2}};
+ assert.deepEqual(read(config),[2,0]);
+ config['chain:4'].ignoreRoot=true;
+ assert.deepEqual(read(JSON.parse(JSON.stringify(config))),[2,2]);
+ delete config['chain:4'];assert.deepEqual(read(config),[2,3])
+});
+const groupSource=fs.readFileSync(__dirname+'/../desktop/groups.js','utf8');
+test('accessories keep legacy switches independent and round-trip explicit groups',()=>{
+ const {accessoryProfile,accessoryList,toggleAccessory}=new Function(groupSource+';return {accessoryProfile,accessoryList,toggleAccessory}')();
+ const mats=[{size:3},{size:6},{size:3},{size:3,expressionLayer:true}];
+ assert.equal(accessoryList(mats,{0:'眼镜',1:'眼镜'}).length,2);
+ const items=[{ids:[1,0],name:'眼镜'},{ids:[2],name:'耳环'}];
+ const saved=JSON.parse(JSON.stringify(accessoryProfile(items)));
+ const loaded=accessoryList(mats,saved.parts,saved.accessoryGroups);
+ assert.deepEqual(loaded,items);
+ assert.equal(toggleAccessory(mats,loaded[0].ids),false);
+ assert.deepEqual(mats.slice(0,2).map(m=>m.hidden),[true,true]);assert.equal(mats[2].hidden,undefined);
+ assert.equal(toggleAccessory(mats,loaded[0].ids),true);
+ assert.deepEqual(mats.slice(0,2).map(m=>m.hidden),[false,false]);
+ assert.deepEqual(accessoryList(mats,{0:'眼镜',1:'眼镜',3:'表情'},[[0,1,1,3,42],[1]]),[{ids:[0,1],name:'眼镜'}]);
+});
+test('identically named hair chains stay separate and reset one property at a time',()=>{
+ const {physicalGroups,chainParameter,applyChainSettings}=new Function(kernel()+'\n'+groupSource+';return {physicalGroups,chainParameter,applyChainSettings}')();
+ const bones=Array.from({length:4},()=>({label:'Hair',english:'',pos:[0,1,0]}));
+ const chains=[[0,1],[2,3]].map(ids=>({ids,kind:'头发'}));
+ const r={chains,active:[],configureParts(){}};
+ const {groups,byBone}=physicalGroups({bones},r);
+ assert.equal(groups.length,2);assert.notEqual(groups[0].title,groups[1].title);
+ assert.equal(byBone[0],byBone[1]);assert.notEqual(byBone[0],byBone[2]);
+ const config={'family:头发':{softness:70},'chain:0':{softness:30,damping:150}};
+ const read=()=>chainParameter(config,chains[0],'softness',{softness:80});
+ applyChainSettings(r,config);assert.equal(chains[0].softness,.3);assert.equal(chains[1].softness,.7);
+ assert.deepEqual(read(),{value:30,source:'单链'});
+ delete config['chain:0'].softness;applyChainSettings(r,config);
+ assert.deepEqual(read(),{value:70,source:'分组'});assert.equal(chains[0].damping,1.5);
+ delete config['family:头发'];assert.deepEqual(read(),{value:80,source:'默认'})
+});
 for(const portable of [false,true])test('ear groups inherit and override physical settings '+portable,async()=>{
  const {model}=await window.readAsset(new File([glb(1)],'test.vrm'));
  model.data[1]=0;

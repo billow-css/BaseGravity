@@ -3,7 +3,7 @@ window.studio=(()=>{
  const scene=window.castScene,lib=window.modelLibrary;
  const panel=document.createElement('section');
  panel.id='liver';panel.hidden=true;document.body.append(panel);
- panel.innerHTML='<header>Liver <small>角色注册</small></header><label>资产名称<input id="assetTitle" maxlength="80"></label><label><input type="checkbox" id="autoDrive"> 注册为主动布娃娃</label><details><summary>骨骼分类</summary><div id="boneRoles"></div></details><details><summary>配件与显示名称</summary><div id="partNames"></div></details><footer><button id="cancelEdit">取消</button><button id="saveEdit">保存到资产库</button></footer>';
+ panel.innerHTML='<label>名称<input id="assetTitle" maxlength="80"></label><label><input type="checkbox" id="autoDrive">主动驱动</label><details><summary>骨骼分类</summary><div id="boneRoles"></div></details><div class="lvSave"><button id="cancelEdit">取消</button><button id="saveEdit">保存到资产库</button></div>';
  const win=document.createElement('dialog');
  win.id='liverWindow';win.setAttribute('aria-label','Liver 角色编辑器');
  win.innerHTML='<div class="lvTitle"><strong>Liver</strong><span>角色编辑器</span><div class="lvTools"></div><button title="取消并关闭" aria-label="关闭">×</button></div><div class="lvBody"></div>';
@@ -35,30 +35,55 @@ window.studio=(()=>{
   });
   b.innerHTML=$('view-'+id).innerHTML;return b
  });
+ const expand=document.createElement('button');
+ title.lastElementChild.before(expand);
+ function sizeLabel(){
+  const full=win.classList.contains('lvMax');
+  lvTool(expand,full?'restore':'maximize',full?'还原窗口':'最大化')
+ }
+ sizeLabel();
+ title.querySelector('strong').prepend(lvIcon('logo'));
+ lvTool(title.lastElementChild,'close','关闭 · Esc');
+ const save=panel.querySelector('.lvSave');expand.before(save);
+ const sides=document.createElement('div');sides.className='lvSides';save.before(sides);
+ for(const [key,cls,label] of [['left','lvNoTree','对象列表'],['right','lvNoPanel','属性检查器']]){
+  const b=lvTool(document.createElement('button'),key,label);sides.append(b);
+  b.setAttribute('aria-pressed','true');
+  b.onclick=()=>b.setAttribute('aria-pressed',!win.classList.toggle(cls))
+ }
+ win.querySelector('.lvViewportBar').prepend(tools);
+ expand.onclick=()=>{
+  if(!win.classList.toggle('lvMax'))move(parseFloat(win.style.left),parseFloat(win.style.top));
+  sizeLabel()
+ };
+ title.ondblclick=e=>{if(!e.target.closest('button,select'))expand.click()};
  function move(x,y){
+  if(win.classList.contains('lvMax'))return;
   win.style.left=Math.max(0,Math.min(innerWidth-win.offsetWidth,x))+'px';
   win.style.top=Math.max(0,Math.min(innerHeight-win.offsetHeight,y))+'px'
  }
  title.onpointerdown=e=>{
-  if(e.button||e.target.closest('button'))return;
+  if(win.classList.contains('lvMax')||e.button||e.target.closest('button,select'))return;
   const x=e.clientX-win.offsetLeft,y=e.clientY-win.offsetTop;
   title.setPointerCapture(e.pointerId);title.onpointermove=p=>move(p.clientX-x,p.clientY-y)
  };
  title.onlostpointercapture=()=>title.onpointermove=null;
  window.addEventListener('resize',()=>{if(win.open)move(win.offsetLeft,win.offsetTop)});
  function showWindow(a){
-  preview.flags.fill(true);toggles.forEach(b=>b.setAttribute('aria-pressed',true));
+  preview.flags[0]=true;preview.flags[1]=false;toggles.forEach((b,i)=>b.setAttribute('aria-pressed',preview.flags[i]));
   shade(1);win.showModal();
   if(!win.style.left)move((innerWidth-win.offsetWidth)/2,(innerHeight-win.offsetHeight)/2);
   else move(win.offsetLeft,win.offsetTop);
-  editing.preview=preview.open(a,a.model.bones.map((b,i)=>a.profile.roles?.[i]||role(b)));
+  editing.preview=preview.open(a,a.model.bones.map((b,i)=>a.profile.roles?.[i]||role(b)),a.profile.parts||partsFor(a));
  }
  function hideWindow(){preview.close();win.close();dirty=true}
  function tune(a){tuneActor(a.r,liverSettings(a.profile));applyChainSettings(a.r,a.profile.chainConfig)}
  const actions=document.createElement('div');
  actions.className='sceneActions';
  actions.innerHTML='<button id="writeScene">保存场景</button><button id="readScene">打开场景</button><input id="sceneFile" type="file" accept=".json,.bgscene" hidden>';
- $('modelLibrary').before(actions);
+ actions.classList.add('sceneFiles');
+ actions.querySelector('#writeScene').prepend(lvIcon('save'));actions.querySelector('#readScene').prepend(lvIcon('folder'));
+ $('modelLibrary').after(actions);
  const report=e=>msg(e.message||String(e),5000);
  let editing,busy=false;
  const partsFor=a=>Object.fromEntries(a.model.mats.flatMap((m,i)=>m.size&&!m.expressionLayer&&/帽|镜|眼鏡|飾|饰|围巾|手套|リボン|アクセ|メガネ|髪留|マフラー|goggles|glasses|scarf|ribbon|bracelet|necklace|earring|hairpin|accessor|backpack|belt|glove|pendant|ヘッドホン|headphone|choker|hat/i.test(m.label+' '+m.english)?[[i,m.label]]:[]));
@@ -106,16 +131,8 @@ window.studio=(()=>{
   editing={a,copy,running};mode(false);panel.hidden=false;
   $('assetTitle').value=a.title+(copy?' 副本':'');
   $('autoDrive').checked=copy?a.r.drive.enabled:!!a.profile.active;
-  $('saveEdit').textContent=copy?'另存为副本':'保存到资产库';
-  const parts=a.profile.parts||partsFor(a);
-  $('partNames').replaceChildren();
-  for(const [i,m] of a.model.mats.entries()){
-   if(!m.size||m.expressionLayer)continue;
-   const row=document.createElement('label'),box=document.createElement('input'),name=document.createElement('input');
-   box.type='checkbox';box.checked=Object.hasOwn(parts,i);box.dataset.index=i;
-   name.value=parts[i]||m.label;name.title=m.label;name.maxLength=48;
-   row.append(box,name);$('partNames').append(row)
-  }
+  lvTool($('saveEdit'),'save',copy?'另存为副本':'保存到资产库',copy?'另存':'保存');
+  win.classList.remove('lvNoTree','lvNoPanel');sides.lastElementChild.setAttribute('aria-pressed',true);sides.firstElementChild.setAttribute('aria-pressed',true);
   try{showWindow(a);msg()}catch(e){finish();report(e);console.error(e)}
  }
  function finish(){
@@ -123,6 +140,7 @@ window.studio=(()=>{
   hideWindow();panel.hidden=true;editing=null;mode(resume);driveUI()
  }
  $('cancelEdit').onclick=()=>{
+  if(preview.modified()&&!window.confirm('有未保存的修改。放弃修改并关闭 Liver？'))return;
   const {a}=editing;
   if(a.draft){lib.discard(a.r.assetId);if(!a.detached)scene.remove(a)}
   finish()
@@ -144,6 +162,7 @@ window.studio=(()=>{
    r.surface.sync();r.surface.display(false);
    scene.pool?.clear();
    if(sim===old){release();palmPins.clear();carry=null;sim=r}
+   if(a.bodySamples){a.samples=a.bodySamples;delete a.bodySamples;delete a.tailSource}
    for(const sample of a.samples){
     sample.a=r.P[old.P.indexOf(sample.a)];sample.b=r.P[old.P.indexOf(sample.b)]
    }
@@ -152,15 +171,15 @@ window.studio=(()=>{
   a.model=a.args[0]=model;a.r=a.args[1]=r;dirty=true
  }
  $('saveEdit').onclick=async()=>{
-  const {a,copy}=editing,parts={};
+  const {a,copy}=editing;
   if(!a.detached&&!scene.actors.includes(a))return report(Error('角色已移除'));
-  for(const row of $('partNames').children){
-   const [box,name]=row.children;
-   if(box.checked)parts[box.dataset.index]=name.value.trim()||name.title
-  }
-  const {roles,values:physics,manualParts,chainConfig,custom:customGroups}=editing.preview;
-  const profile={...describeAsset(a),parts,roles,physics,manualParts,chainConfig,customGroups,active:$('autoDrive').checked};
-  $('saveEdit').disabled=$('cancelEdit').disabled=true;
+  if(!preview.finishDraft())return;
+  const {parts,accessoryGroups}=accessoryProfile(editing.preview.accessories);
+  const {namedParts,roles,values:physics,manualParts,chainConfig,custom:customGroups}=editing.preview;
+  const profile={...describeAsset(a),parts,accessoryGroups,namedParts,roles,physics,manualParts,chainConfig,customGroups,active:$('autoDrive').checked};
+   const restored=editing.preview.hiddenAccessories;
+   profile.hidden=profile.hidden.filter(id=>!restored.has(id)||Object.hasOwn(parts,id));
+   $('saveEdit').disabled=$('cancelEdit').disabled=true;
   try{
    const changed=JSON.stringify(manualParts)!==JSON.stringify(a.model.manualParts||[]);
    const replacement=changed&&(!a.detached||a.draft)?rebuildBinding(a.model,a.r,manualParts,a.args[2]):null;

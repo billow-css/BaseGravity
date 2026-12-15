@@ -23,7 +23,7 @@ function attachPalms(){
   const n=mul(unit(v),r);
   const local=[view.rightV,view.upV,view.forwardV].map(axis=>dot(n,axis));
   palmPins.set(arm,{a:arm.d,local,strain:0});
-  msg('手掌已贴住 · 大幅拖开可松脱',1250)
+  msg('手掌已连接 · 拖离可解除',1250)
  }
 }
 function palmTargets(dt){
@@ -55,7 +55,7 @@ function playerUI(){
  $('playerToggle').textContent=player?'退出视角 V':'第一人称 V';
  $('playerToggle').setAttribute('aria-pressed',String(player));
  $('push').hidden=player&&!sim.ball&&!experimentsOn();
- $('push').textContent=player&&!sim.ball&&experimentsOn()?(carry?(!carry.attached?'取消 H':carry.lowering?'放下中':'放下 H'):'实验性玩法 H'):'↗　推一下';
+ $('push').textContent=player&&!sim.ball&&experimentsOn()?(carry?(!carry.attached?'取消 H':carry.lowering?'放下中':'放下 H'):'角色托举 H'):'↗　施加推力';
  updateState();dirty=true
 }
 function closeHolds(){
@@ -89,7 +89,7 @@ function togglePlayer(){
 function chooseHold(){
  if(!experimentsOn())return;
  if(!sim||sim.ball){msg('请先载入角色',1300);return}
- if(sim.statue){msg('请先解除雕像',1400);return}
+ if(sim.statue){msg('请先解除姿态固定',1400);return}
  if(!player)enterPlayer();
  if(!$('holdMenu').hidden){closeHolds();return}
  if(carry){
@@ -100,8 +100,8 @@ function chooseHold(){
   }
   return
  }
- if(sim.pose.locks.size){msg(window.pad?'请先点左侧解冻，再抱起角色':'先按 R 解冻，再抱起角色',1800);return}
- if(len(sub(center(),flightEye))>2.45){msg('再靠近角色一点',1400);return}
+ if(sim.pose.locks.size){msg(window.pad?'请先解除部位锁定':'按 R 解除锁定后再托举',1800);return}
+ if(len(sub(center(),flightEye))>2.45){msg('超出托举距离，请靠近角色',1400);return}
  release();$('holdMenu').hidden=false;$('cradle').focus({preventScroll:true})
 }
 function lift(style){
@@ -110,7 +110,7 @@ function lift(style){
  if(sim.pose.locks.size||len(sub(center(),flightEye))>2.6){msg('请靠近未锁定的角色',1600);return}
  const delta=sub(sim.origin(),flightEye);
  if(dot(delta,cam.forwardV)<.12||Math.hypot(delta[0],delta[2])>1.95){
-  msg('请走近一些，面向角色再抱起',1800);return
+  msg('请靠近并面向角色',1800);return
  }
  release();
  if(desktopMode){flightEye[1]+=crouch-jumpHeight;jumpHeight=jumpSpeed=crouch=0}
@@ -142,7 +142,7 @@ function approach(dt){
  if(t===1&&len(sub(dest,flightEye))<.055){
   carry.stoop=flightEye[1];carry.attach();playerUI();mode(true)
  }else if(path.elapsed>1.55||Math.hypot(dest[0]-path.eye[0],dest[2]-path.eye[2])>1.75){
-  cancelApproach();msg('距离变远了，走近后再试',1500)
+  cancelApproach();msg('角色已超出范围，请靠近后重试',1500)
  }
 }
 function stepCarry(dt){
@@ -166,6 +166,8 @@ function stepCarry(dt){
  return carry
 }
 function targetPart(x,y,hit,s){
+ const tail=sim.tailMesh?.pick(hit);
+ if(tail&&!sim.statue)return tail;
  if(s.head)return sim.top;
  const near=pick(x,y);
  if(near&&len(sub(near.p,hit.p))<near.radius+.08)return near;
@@ -416,8 +418,8 @@ function driveUI(){
  if(riseToggle){riseToggle.disabled=drivePower.disabled;riseToggle.checked=!!d?.autoRise}
  const value=Math.round((d?.strength??1)*100);
  if(+drivePower.value!==value)drivePower.value=value;
- const status=!d?'仅限角色':sim.statue?'雕像':!d.enabled?'已关闭':
-  ({reachPlayer:'伸手借力',assisted:'扶着玩家起身',seat:'坐稳',follow:'跟随拉力',step:'迈步稳身',stand:'站立',recover:'回正中',brace:'伸手支撑',fallen:'已倒地',plant:'手掌落地',support:'撑起上身',gather:'收腿',rising:'起身中',air:'腾空',free:'放松'})[d.phase]||'准备';
+ const status=!d?'仅限角色':sim.statue?'姿态固定':!d.enabled?'已关闭':
+  ({reachPlayer:'伸手借力',assisted:'辅助起身',seat:'坐稳',follow:'跟随拉力',step:'迈步稳身',stand:'站立',recover:'回正中',brace:'伸手支撑',fallen:'已倒地',plant:'手掌落地',support:'撑起上身',gather:'收腿',rising:'起身中',air:'腾空',free:'放松'})[d.phase]||'准备';
  if($('balanceState').textContent!==status)$('balanceState').textContent=status;
  if($('muscleValue').textContent!==value+'%')$('muscleValue').textContent=value+'%'
 }
@@ -438,7 +440,7 @@ if(driveToggle){
 function updateState(){
  const count=sim?.pose.locks.size||0;
  const label=running?(drag?.turning?'旋转中':drag?'抓取中':'模拟中'):now?'已暂停':'就绪';
- const action=drag?.arms?(drag.pair?'牵住双手':drag.a.label+'已吸附'):seeking?'左键点手牵起':carry&&!carry.attached?'靠近中':carry?.lowering?'放下中':carry?.lying?(carry.tilt<0?'左侧身':carry.tilt>0?'右侧身':carry.prone?'趴在角色身上':'竖抱平躺'):carry?.style==='cradle'?'公主抱':carry?'竖着抱':'第一人称';
+ const action=drag?.arms?(drag.pair?'双手联动':drag.a.label+'已连接'):seeking?'选择手部':carry&&!carry.attached?'靠近中':carry?.lowering?'放下中':carry?.lying?(carry.tilt<0?'左侧身':carry.tilt>0?'右侧身':carry.prone?'俯身支撑':'后仰支撑'):carry?.style==='cradle'?'横向托举':carry?'直立支撑':'第一人称';
  $('state').textContent=(player?action+' · ':'')+label+(count?' · 已锁定 '+count:'')
 }
 function lockParts(a,b){
@@ -481,7 +483,7 @@ function mode(on){
  running=on;if(on)sim.wake();dirty=true;debt=0;
  updateState();
  $('dot').style.background=on?'#18b289':'#385df1';
- $('play').textContent=on?'Ⅱ　暂停':now?'▶　继续':'▶　Alive'
+ $('play').textContent=on?'Ⅱ　暂停':now?'▶　继续':'▶　播放'
 }
 function center(){
  if(sim.ball)return sim.top.p.slice();let root=sim.origin(),pt=mid(root,sim.top.p);
@@ -606,7 +608,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyR'&&(sim?.pose.locks.size||window.castScene?.multi)){
   window.castScene?.actors.forEach(a=>a.r.pose.thaw());
   e.preventDefault();sim.pose.thaw();updateState();dirty=true;
-  msg('已全部解冻',1000)
+  msg('已全部解锁',1000)
  }
 });
 if(desktopMode)window.addEventListener('mousedown',e=>{
@@ -677,17 +679,17 @@ function meter(){
  if(drag&&!drag.arms){
   const degrees=a=>Math.round(a*180/Math.PI)+'°';
   $('contactArea').textContent=drag.a.label+(drag.pair?' ＋ '+drag.pair.a.label:'')+(drag.turning?' · 双轴旋转':'');
-  $('depthInfo').textContent=drag.turning?'左右 '+degrees(drag.rotation.yaw)+'　上下 '+degrees(drag.rotation.pitch):drag.pair?'双点拖拽 · 单独松开任一侧':window.pad?'按住旋转 · 点按锁定':desktopMode?'按住 E 或中键旋转 · 右键或 F 冻结':'按住 Z 旋转 · X 锁定'
+  $('depthInfo').textContent=drag.turning?'左右 '+degrees(drag.rotation.yaw)+'　上下 '+degrees(drag.rotation.pitch):drag.pair?'双点拖拽 · 单独松开任一侧':window.pad?'按住旋转 · 点按锁定':desktopMode?'按住 E 或中键旋转 · 右键或 F 锁定':'按住 Z 旋转 · X 锁定'
  }
  if(drag?.arms&&!pointer&&!fingerDrag){
-  $('contactArea').textContent=drag.pair?'牵住双手 · 间距 '+Math.round(drag.spacing*100)+' cm':drag.a.label+' · 已吸附';
-  $('depthInfo').textContent=window.pad?'滑动牵手 · 点放手结束':drag.pair?'左键按压或拉动 · 滚轮调间距':'左键点另一只手吸附 · 松开 G 放手'
+  $('contactArea').textContent=drag.pair?'双手联动 · 间距 '+Math.round(drag.spacing*100)+' cm':drag.a.label+' · 已连接';
+  $('depthInfo').textContent=window.pad?'拖动手部 · 点击释放':drag.pair?'左键按压或拉动 · 滚轮调间距':'左键选择另一侧手部 · 松开 G 解除连接'
  }
  if(fingerDrag){
   const {digit}=fingerDrag;
   const width=Math.round(digit.curl*100)+'%';
   $('contactArea').textContent=digit.label+' · '+width;
-  $('depthInfo').textContent=drag?.arms?'轻拨手指 · 拖远带动手掌':'上下屈伸 · 左右拨动 · 拖远抓起';
+  $('depthInfo').textContent=drag?.arms?'轻拨手指 · 拖远带动手掌':'上下屈伸 · 左右拨动 · 继续拖动以抓取';
   $('bar').style.width=digit.curl<0?'0%':width
  }
  if(jawDrag?.second){
@@ -696,7 +698,7 @@ function meter(){
   $('depthInfo').textContent='双指调表情 · 松开一侧可继续拖另一侧'
  }else if(jawDrag?.both){
   $('contactArea').textContent='双侧微笑';
-  $('depthInfo').textContent='上提嘴唇中间 · 松手恢复';
+  $('depthInfo').textContent='上提唇部中心 · 释放后复位';
   $('bar').style.width=Math.round(jawDrag.both[0].shapes.smile.x*100)+'%'
  }else if(jawDrag?.corner){
   const {corner}=jawDrag;
@@ -705,19 +707,19 @@ function meter(){
   const [kind]=Object.entries(corner.shapes).sort((a,b)=>b[1].x-a[1].x)[0];
   const action={smile:'微笑',frown:'下撇',stretch:'外拉',raise:'上提',lower:'下拉',outerUp:'抬眉',out:'外拉',inward:'内收'}[kind];
   $('contactArea').textContent=corner.label+' · '+action+' '+width;
-  $('depthInfo').textContent=corner.kind?'上下拖动 · 横向拉扯':'上提微笑 · 下拉撇嘴 · 向外延展';
+  $('depthInfo').textContent=corner.kind?'垂直或水平拖动':'上提或下压嘴角 · 水平拉伸';
   $('bar').style.width=width
  }else if(jawDrag){
   const width=Math.round(sim.surface.jaw.x*100)+'%';
   $('contactArea').textContent='下颌开合 · '+width;
-  $('depthInfo').textContent='下拉张嘴 · 松手合嘴';
+  $('depthInfo').textContent='下拉调整开口幅度 · 释放后复位';
   $('bar').style.width=width
  }else if(pointer?.corner||mouthHover?.corner){
   $('contactArea').textContent=(pointer?.corner||mouthHover.corner).label;
-  $('depthInfo').textContent=(pointer?.corner||mouthHover.corner).kind?'上下拖动 · 横向拉扯':'上提微笑 · 下拉撇嘴 · 向外延展'
+  $('depthInfo').textContent=(pointer?.corner||mouthHover.corner).kind?'垂直或水平拖动':'上提或下压嘴角 · 水平拉伸'
  }else if(pointer?.centerLip||mouthHover?.centerLip){
-  $('contactArea').textContent='下唇中间';
-  $('depthInfo').textContent='向上微笑 · 向下张嘴'
+  $('contactArea').textContent='下唇中心';
+  $('depthInfo').textContent='上提嘴角 · 下拉下颌'
  }
 }
 function install(model,r,images,missing=0,file=false,append=false){
@@ -737,9 +739,9 @@ function install(model,r,images,missing=0,file=false,append=false){
 function describe(model,r,images,missing,file){
  $('name').textContent=model.name||file?.name||'PMX';
  $('privacy').hidden=!!r.ball;
- $('help').textContent='按住施力，拖动抓起。暂停时可单独按压表面。'+(r.hands?.digits.length?'按掌心时附近手指会收拢，轻拖指尖可屈伸或分指。':'')+(r.surface.jaw?'下拉下唇张嘴。':'')+(r.surface.corners.length?'拖两侧亮点调整嘴角，上提中间微笑。':'')+(r.surface.upper.length?'拖眼周或眉毛上的点调整表情。':'');
+ $('help').textContent='按住左键施力，拖动可抓取。暂停时仅按压表面。';
  $('stats').textContent=r.ball?'单刚体 · 外层厚度 115 mm':model.nv.toLocaleString()+' 顶点 · '+r.capsules.length+' 个支撑体 · '+r.surface.clothCount+' 个布料节点';
- $('ball').textContent=r.ball?(storedModel?'返回角色':'载入角色'):'切回球体';
+ $('ball').textContent=r.ball?(storedModel?'返回角色':'载入角色'):'返回空场景';
  $('joints').hidden=!!r.ball;$('variants').hidden=$('variants').options.length<2||(!window.readAsset&&(r.ball||!file));
  for(const el of [$('cloth'),$('softness')])el.disabled=!!r.ball;
  document.querySelector('.badge').textContent=r.ball?'P1':file?.name?.split('.').pop().toUpperCase()||'PMX';
@@ -1474,7 +1476,7 @@ async function loadModel(file,files=[],options={}){
   if(ticket!==serial)return;
   return await character([model,r,images,missing,file],dependencies);
  }catch(e){if(ticket===serial){msg('载入失败 · '+e.message,sim?7000:0);console.error(e)}}
- finally{if(ticket===serial){loading=false;$('ball').textContent=sim?.ball?(storedModel?'返回角色':'载入角色'):'切回球体'}}
+ finally{if(ticket===serial){loading=false;$('ball').textContent=sim?.ball?(storedModel?'返回角色':'载入角色'):'返回空场景'}}
 }
 function choose(list){
  let files=Array.from(list),models=files.filter(f=>(window.readAsset?/\.(pmx|vrm|glb|fbx)$/i:/\.pmx$/i).test(f.name));

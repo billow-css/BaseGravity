@@ -1,0 +1,86 @@
+/* Shared desktop palette and control sizing. */
+.park{--strip:46px;--views:42px;--transport:46px;--rail:clamp(287px,23vw,348px);--ink:#e6eaf1;--muted:#aab4c5;--edge:#363c48;--panel:#22252d;--topPanel:#1f222a;--bar:#1c1f26;--field:#303540;--well:#191c23;--selection:#304564;--b:#9cbcff;--selectedInk:#bed3ff;--cta:#376de3;--hover:#373e4b;--glass:#22252df7;--line:var(--edge);font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif}
+.park[data-theme=light]{--panel:#fff;--bar:#f5f7fb;--topPanel:#f5f7fb;--field:#eef2f8;--well:#eff2f7;--edge:#dce2ec;--ink:#202939;--muted:#5c687e;--b:#2456be;--cta:#2d60cd;--selection:#e1ebff;--selectedInk:#234f9c;--glass:#fffffff7;--hover:#e7edf6}
+.park .lvIcon{width:16px;height:16px;flex:none;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.park header{padding:0 14px;gap:16px;border-color:var(--edge)}
+.park .brand{font-size:15px;letter-spacing:-.35px}
+.park .brand svg{width:21px;height:21px}
+.park #workspaceMenu,.park .tools{gap:4px}
+.park #workspaceMenu button,.park #viewbar button,.park .tools button,.park .actions button{height:30px;border-radius:7px;font-size:12px}
+.park #workspaceMenu button{padding:0 11px;gap:7px}
+.park #workspaceMenu kbd{display:inline-flex;align-items:center;justify-content:center;min-width:15px;height:16px;background:var(--field);border-radius:4px}
+.park #workspaceMenu #roster{background:var(--selection);color:var(--selectedInk)}
+.park #workspaceMenu #roster[aria-expanded=true],.park .actions #do-play,.park #utility #folder{background:var(--cta);color:white;border-color:transparent}
+.park #roster svg{color:inherit}
+.park #readout{gap:9px;padding-left:15px}
+.park #dot{width:6px;height:6px;border-radius:50%}
+.park #viewbar{gap:4px;padding:0 12px}
+.park #viewbar #viewModes{background:var(--well);border:1px solid var(--edge);padding:2px;border-radius:8px}
+.park #viewbar #viewModes button{height:26px;border-radius:5px}
+.park #viewbar #home{border-right:0;margin-right:7px}
+.park #viewbar #home:after{content:'';position:absolute;height:17px;margin-left:41px;border-right:1px solid var(--edge);pointer-events:none}
+.park #viewbar>button svg,.park .tools svg,.park .actions button svg{width:16px;height:16px;stroke-width:1.7}
+.park .actions,.park .actions:is(:hover,:focus-within),.park.drawer .actions{padding:0 12px;gap:5px}
+.park .actions .simClock{display:flex;align-items:center;gap:7px;margin:0 5px;color:var(--muted)}
+.park .actions #time{min-width:58px;margin:0;padding-right:12px;text-align:left;font:12px ui-monospace,Menlo,monospace}
+.park .actions #do-play:hover,.park #utility #folder:hover{background:var(--cta);filter:brightness(1.12);color:#fff}
+.park .actions #tips{font-size:11px;white-space:nowrap}
+.park #inspector,.park #utility{border-color:var(--edge);font-size:12px}
+.park #inspector .treeTitle,.park #inspector .subjectBar{display:flex;align-items:center;height:var(--views);flex:none;padding:0 14px;border-bottom:1px solid var(--edge);background:var(--topPanel)}
+.park #inspector .subject{background:none;border:0;padding:0;flex:1;min-width:0}
+.park #inspector .subject:before{content:'属性  /  '}
+.park #inspector #editCurrent,.park #inspector .treeTitle button{width:28px;height:28px;padding:0;background:var(--field);color:var(--b);border-radius:6px;border:0}
+.park #inspector .sceneTree{min-height:64px;padding:10px 12px}
+.park #inspector #addFirstActor{display:none}
+.park #inspector.sceneEmpty #addFirstActor{width:100%;display:flex;background:transparent;border:1px dashed var(--controlEdge,#505966);padding:10px;color:var(--b);border-radius:7px}
+.park #inspector.sceneEmpty #addFirstActor:hover{background:var(--selection)}
+.park #inspector #actorList button{border-radius:6px;padding:8px 10px}
+.park #inspector nav{padding:8px 10px;gap:4px}
+.park #inspector nav button{height:30px;border-radius:6px}
+.park #inspector nav button[aria-pressed=true]{box-shadow:none;background:var(--selection);color:var(--b)}
+.park #inspector .propBody{padding:0 16px 20px}
+.park aside section h2{font-weight:600;letter-spacing:0;font-size:13px;margin-bottom:12px}
+.park aside :is(button,select),.park #actorMenu button,.park #holdMenu .row:last-child button{border-radius:7px;border-color:transparent;gap:6px}
+.park aside :is(button,select):enabled:hover,.park #actorMenu button:enabled:hover{border-color:transparent}
+.park aside select{padding:6px 10px}
+.park input[type=checkbox]{border-radius:10px}
+.park input[type=checkbox]:before{border-radius:50%}
+.park .propEditor label{grid-template-columns:46px minmax(0,1fr) 62px}
+.park #inspector .propBody input[type=range]:not(#vmdTime){background:linear-gradient(to right,var(--b) 0 var(--progress,0%),var(--range,#485060) var(--progress,0%) 100%);height:4px}
+.park input[type=range]::-webkit-slider-thumb{border-radius:50%;width:13px;height:13px;background:var(--thumb,#c5d7fa)}
+.park #utility{width:min(360px,100vw);z-index:11;box-shadow:8px 0 30px #11182520}
+.park .panelTop{height:var(--views);padding:0 12px 0 17px}
+.park .panelTop h2{display:flex;align-items:center;gap:8px;font-size:13px}
+.park .panelTop h2 svg{color:var(--b)}
+.park #utility #imports{margin:0 0 14px;gap:8px}
+.park #utility #imports button{height:37px}
+.park #imports small,.park .shelfNote{font-size:11px;color:var(--muted);line-height:1.5}
+.park #utility #modelLibrary{border-top:1px solid var(--edge);padding-top:14px}
+.park .shelfHead{margin-bottom:10px}
+.assetSearch{display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:7px;background:var(--well);border:1px solid var(--edge);margin-bottom:12px;color:var(--muted)}
+.assetSearch:focus-within{border-color:var(--b)}
+.park .assetSearch input{background:none;border:none;height:32px;width:100%;outline:0;font:inherit;color:var(--ink)}
+.park .modelArt{border-radius:8px;background:var(--field)}
+.park .modelType:only-child{color:var(--b)}
+.park #utility .sceneFiles{padding:14px 0;border-top:1px solid var(--edge);margin-top:14px}
+.park .sceneActions button{font-size:12px;min-height:32px}
+.park .assetMeta{border-top:1px solid var(--edge);padding-top:12px;overflow-wrap:anywhere}
+.assetMeta summary{color:var(--muted);cursor:pointer;margin-bottom:8px}
+.park #utility #name{font-size:13px}
+.park .shortcutRow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;color:var(--ink)}
+.park .shortcutRow kbd{white-space:nowrap}
+.park #shortcutGuide h2:not(:first-child){margin-top:13px;padding-top:15px;border-top:1px solid var(--edge)}
+.park #actorMenu,.park #holdMenu,.park #meter,.park #msg{border-radius:11px;box-shadow:0 10px 36px #10172526}
+.park #actorMenu{width:min(320px,calc(100vw - 16px));padding:13px}
+.park #actorMenu .contextHead{padding-bottom:8px;border-bottom:1px solid var(--edge)}
+.park #actorMenu .contextHead button{padding:0}
+.park #actorMenu .contextGrid{gap:6px}
+.park #actorMenu .contextTabs{padding:3px;border-radius:8px}
+.park #actorMenu .contextTabs button{border-radius:6px}
+.park #actorMenu .contextPages{height:auto;max-height:min(250px,40dvh)}
+.park #holdMenu .row:last-child button{padding:12px}
+.park #holdMenu small{font-size:11px}
+@media(max-width:1050px){.park #workspaceMenu kbd{display:none}.park header{gap:8px}}
+@media(max-width:680px){.park #workspaceMenu button{padding:0 8px}.park #viewbar #viewModes button{width:43px}.park #viewbar{padding:0 6px;gap:1px}.park header{padding:0 6px}.park #workspaceMenu{gap:2px}.park .tools{gap:0}}
+@media(max-width:440px){.park #workspaceMenu button{padding:0 6px}.park .actions .simClock{display:none}.park #viewbar>button{min-width:27px;width:27px}.park #viewbar #home{margin-right:3px}.park #viewbar #home:after{display:none}.park #viewbar #full{display:none}.park #viewbar #viewModes button{width:39px}.park #workspaceMenu span{font-size:11px}}
+@media(max-height:520px){.park{--strip:36px;--views:36px;--transport:38px}.park #inspector .sceneTree{min-height:52px;padding:6px}.park #inspector nav{padding:4px 8px}}

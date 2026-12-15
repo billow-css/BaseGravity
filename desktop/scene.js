@@ -149,9 +149,17 @@ function makeScene(){
    const a=sim.top,ball={r:sim,samples:[{a,b:a,t:0,radius:a.radius}],peers:[]};
    sim.environment=props.length?()=>planes(ball):null
   }
+  for(const a of actors){
+   const tail=a.r.tailMesh;
+   if(!tail)continue;
+   if(tail.refresh()||a.tailSource!==tail){
+    a.bodySamples??=a.samples;
+    a.samples=a.bodySamples.concat(tail.samples);a.tailSource=tail
+   }
+  }
   if(actors.length<2&&!platform&&!props.length){if(actors.length)actors[0].r.environment=null;return}
   for(const a of actors){
-   const p=a.r.body;
+   const p=a.r.chainMesh?a.r.body.concat(a.r.chainMesh.nodes):a.r.body;
    a.lo=[0,1,2].map(i=>Math.min(...p.map(q=>q.p[i]))-.42);
    a.hi=[0,1,2].map(i=>Math.max(...p.map(q=>q.p[i]))+.42)
   }

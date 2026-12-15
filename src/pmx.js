@@ -136,6 +136,35 @@ function parsePMX(buffer,readJaw=false){
    }else if(corner)(result.corners??={})[corner]=rows;
    else if(rank>=0&&rank<best){result.jaw=rows;best=rank}
   }
+  // The original solver uses its own rig. Keep source metadata in PMX units.
+  if(p<d.byteLength){
+   const bodies=[],joints=[];
+   try{
+    for(let n=count(65536);n--;){
+     str();str();u();
+     for(let k=count(1000000);k--;){
+      const type=u();if(type>1)throw Error('显示框类型无效');next(type?morphIndex:bi)
+     }
+    }
+    const triple=()=>[f(),f(),f()];
+    for(let n=count(65536);n--;){
+     const label=str()||'',english=str(),bone=idx(bi),group=u(),mask=d.getUint16(next(2),true),shape=u();
+     const size=triple(),position=triple(),rotation=triple();
+     const mass=f(),linearDamping=f(),angularDamping=f(),restitution=f(),friction=f(),mode=u();
+     if(bone< -1||bone>=bones.length||shape>2||mode>2)throw Error('刚体数据无效');
+     bodies.push({label:label||english,bone,group,mask,shape,size,position,rotation,mass,linearDamping,angularDamping,restitution,friction,mode})
+    }
+    for(let n=count(65536);n--;){
+     const label=str(),english=str(),type=u(),a=idx(bodyIndex),b=idx(bodyIndex);
+     if(a< -1||b< -1||a>=bodies.length||b>=bodies.length||type>5)throw Error('关节数据无效');
+     joints.push({label:label||english,type,a,b,position:triple(),rotation:triple(),moveMin:triple(),moveMax:triple(),turnMin:triple(),turnMax:triple(),moveSpring:triple(),turnSpring:triple()})
+    }
+    result.pmxPhysics={bodies,joints}
+   }catch(error){
+    // Older imports accepted incomplete tails. Keep those models viewable.
+    result.pmxPhysics={bodies,joints,error:error.message}
+   }
+  }
  }
  return result;
 }
