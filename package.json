@@ -4,9 +4,10 @@
   "version": "1.2.0",
   "license": "Apache-2.0",
   "scripts": {
-    "build": "esbuild tools/import.js --bundle --minify --legal-comments=inline --outfile=desktop/loaders.js",
+    "build": "esbuild tools/import.js --bundle --minify --supported:template-literal=false --legal-comments=linked --outfile=desktop/loaders.js",
     "pack:physics": "node tools/pack-physics.cjs",
-    "test": "node --test tests/*.test.cjs",
+    "test": "node tools/check-source.cjs && node --test tests/*.test.cjs",
+    "check:source": "node tools/check-source.cjs",
     "build:kernel": "node tools/build-kernel.cjs"
   },
   "dependencies": {

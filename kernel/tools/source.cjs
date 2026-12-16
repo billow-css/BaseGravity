@@ -1,5 +1,5 @@
-const fs=require('fs');
-const read=f=>fs.readFileSync(__dirname+'/../js/'+f+'.js','utf8');
+const {readSource}=require('../../tools/source-files.cjs');
+const read=f=>readSource(__dirname+'/../js/'+f+'.js');
 const between=(s,a,b)=>s.slice(s.indexOf(a),b?s.indexOf(b):undefined);
 const rig=read('rig'),surface=read('surface'),scene=read('scene'),player=read('player');
 const code=[between(rig,'function swing','const jointPresets'),between(rig,'function articulateHands'),between(surface,'function hybridSurface','function meshPicker'),read('ball'),between(player,'function supportMesh','function carryBlend'),between(player,'function carryArc'),between(scene,'function collisionMesh','function makePlinth'),between(scene,'function contactPlanes','function makeScene')].join('\n');

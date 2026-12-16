@@ -1,6 +1,8 @@
 # 主动驱动 · 下一轮待办
 
-[现有路线图](<TODO.md>) · [单臂控制设计](<doc/hybrid-ragdoll.md>)
+[项目首页](../README.md) · [现有路线图](TODO.md) · [单臂控制设计](hybrid-ragdoll.md#9-从被动约束到主动控制)
+
+更新于 2026-12-16。本文跟踪近期主动驱动工作；勾选项表示已有实现，真实模型验收仍以未勾选任务为准。
 
 ## P0 · 外力响应与平衡迈步
 
@@ -21,3 +23,13 @@
 - [ ] 验证倒地后稳定、重新受力中断、空间受限时暂停起身和安全恢复。保留现有被动模拟及自动起身开关。
 
 视觉注意力暂缓，自然待机沿用现有实现。体力机制暂缓。
+
+## 当前代码入口与验证
+
+- 输入目标过渡与抬腕演示：[`hybrid/active-grip.js`](../hybrid/active-grip.js)。
+- 主世界牵手与抓取：[`app/hands.js`](../hybrid/app/hands.js)、[`app/navigation.js`](../hybrid/app/navigation.js)、[`app/grab.js`](../hybrid/app/grab.js)。
+- 平衡、支撑与起身：[`rig/balance.js`](../kernel/js/rig/balance.js)、[`rig/support.js`](../kernel/js/rig/support.js)、[`rig/recovery.js`](../kernel/js/rig/recovery.js)。
+- Liver 预览与演示：[`desktop/liver.js`](../desktop/liver.js)；属性入口为 [`liver/inspector.js`](../desktop/liver/inspector.js)。
+- 回归：`node --test tests/active-grip.test.cjs tests/active.test.cjs tests/modules.test.cjs`。修改内核后先运行 `npm run build:kernel`。
+
+单个代码文件保持在 500 行以内；增加求解函数时沿用[源码组合约定](source-layout.md)。

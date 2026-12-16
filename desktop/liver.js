@@ -62,6 +62,106 @@ function liverFrame(points,w,h,height){
  return {target,d:Math.max(.25,height*.15,radius*3.15*Math.max(1,h/w))}
 }
 function liverPreview(win,panel){
+ const {startPart,finishPart,partEditor,draftChanged,startAccessory,exitDraft,finishDraft,syncAccessoryVisibility,deleteAccessoryButton,accessoryEditor,accessoryListPanel,navigate}=createLiverParts({
+  get button(){return button},
+  get choose(){return choose},
+  get draft(){return draft},
+  get inspect(){return inspect},
+  get list(){return list},
+  get meshSelection(){return meshSelection},
+  get meshTab(){return meshTab},
+  get partData(){return partData},
+  get playing(){return playing},
+  get record(){return record},
+  get redraw(){return redraw},
+  get renderParts(){return renderParts},
+  get reveal(){return reveal},
+  get run(){return run},
+  get scope(){return scope},
+  get search(){return search},
+  get selected(){return selected},
+  get session(){return session},
+  get settings(){return settings},
+  get showHint(){return showHint},
+  get tab(){return tab},
+  get updateCaption(){return updateCaption},
+  set draft(value){draft=value},
+  set redraw(value){redraw=value},
+  set tab(value){tab=value},
+  set scope(value){scope=value}
+ });
+ const {button,choose,select,reveal,renderParts,reflect,related,inspectMesh}=createLiverTree({
+  get accessoryListPanel(){return accessoryListPanel},
+  get activePart(){return activePart},
+  get collapsed(){return collapsed},
+  get deleteAccessoryButton(){return deleteAccessoryButton},
+  get draft(){return draft},
+  get inspect(){return inspect},
+  get list(){return list},
+  get meshSelection(){return meshSelection},
+  get meshTab(){return meshTab},
+  get navigate(){return navigate},
+  get panel(){return panel},
+  get partData(){return partData},
+  get redraw(){return redraw},
+  get rows(){return rows},
+  get scope(){return scope},
+  get search(){return search},
+  get selected(){return selected},
+  get session(){return session},
+  get settings(){return settings},
+  get startAccessory(){return startAccessory},
+  get tab(){return tab},
+  get tabButtons(){return tabButtons},
+  get updateCaption(){return updateCaption},
+  set activePart(value){activePart=value},
+  set scope(value){scope=value},
+  set redraw(value){redraw=value},
+  set partData(value){partData=value},
+  set rows(value){rows=value}
+ });
+ const {inspect}=createLiverInspector({
+  get accessoryEditor(){return accessoryEditor},
+  get accessoryListPanel(){return accessoryListPanel},
+  get activePart(){return activePart},
+  get button(){return button},
+  get choose(){return choose},
+  get createBar(){return createBar},
+  get demoBox(){return demoBox},
+  get draft(){return draft},
+  get historyUI(){return historyUI},
+  get inspectMesh(){return inspectMesh},
+  get meshTab(){return meshTab},
+  get navigate(){return navigate},
+  get panel(){return panel},
+  get params(){return params},
+  get partData(){return partData},
+  get partEditor(){return partEditor},
+  get play(){return play},
+  get playing(){return playing},
+  get rebind(){return rebind},
+  get record(){return record},
+  get redraw(){return redraw},
+  get reflect(){return reflect},
+  get related(){return related},
+  get renderParts(){return renderParts},
+  get scope(){return scope},
+  get search(){return search},
+  get select(){return select},
+  get selected(){return selected},
+  get session(){return session},
+  get settings(){return settings},
+  get startPart(){return startPart},
+  get step(){return step},
+  get tab(){return tab},
+  get tabs(){return tabs},
+  get win(){return win},
+  set redraw(value){redraw=value},
+  set activePart(value){activePart=value},
+  set selected(value){selected=value},
+  set scope(value){scope=value},
+  set tab(value){tab=value}
+ });
  const layout=win.querySelector('.lvBody'),tree=document.createElement('div'),viewport=document.createElement('div');
  tree.className='lvTree';viewport.className='lvViewport';
  tree.innerHTML='<strong>骨骼层级</strong><input type="search" placeholder="搜索骨骼" aria-label="搜索骨骼"><div class="lvList"></div>';
@@ -161,110 +261,14 @@ function liverPreview(win,panel){
  const meshSelection=new Set(),collapsed=new Set();
  let draft=null,activePart=null;
  const addPart=button('＋ 添加部件',()=>startPart());addPart.id='lvAddPart';
- function startPart(original=null){
-  if(playing)run(false);
-  draft={part:true,original,name:original?.name||''};
-  navigate(tab===1?1:0,original?.ids||[...selected]);updateCaption()
- }
- function finishPart(){
-  const name=draft.name.trim(),tip=$('lvPartHint');
-  if(!selected.size||!name){tip.textContent=selected.size?'请给部件起个名字。':'请先点选部位。';$('lvPartName').focus();return false}
-  if(session.namedParts.some(p=>p!==draft.original&&p.name===name)){tip.textContent='已有同名部件，请换个名字。';return false}
-  const part={name,ids:[...selected]};
-  if(draft.original)session.namedParts[session.namedParts.indexOf(draft.original)]=part;
-  else session.namedParts.push(part);
-  draft=null;record();navigate(0,part.ids,part);return true
- }
- function partEditor(){
-  const title=document.createElement('strong'),tip=document.createElement('small'),name=document.createElement('input');
-  title.id='lvSelected';title.textContent=draft.original?'编辑部件':'添加部件';
-  tip.id='lvPartHint';tip.textContent='选择部位，再次点击可取消。';
-  name.id='lvPartName';name.placeholder='部件名称，如双耳';name.maxLength=40;name.value=draft.name;name.setAttribute('aria-label','部件名称');
-  name.oninput=()=>{draft.name=name.value;updateCaption()};
-  name.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();finishPart()}};
-  const chips=document.createElement('div');chips.className='lvAccessories';chips.append(`已选 ${selected.size} 根骨骼`);
-  const groups=new Map();
-  for(const id of selected){const g=partData.byBone[id];if(!groups.has(g))groups.set(g,[]);groups.get(g).push(id)}
-  for(const [g,ids] of groups)chips.append(button(`${g.title} · ${ids.length} ×`,()=>choose(ids,true)));
-  const done=button(draft.original?'完成修改':'确认添加',finishPart);done.id='lvPartDone';done.disabled=!selected.size;
-  settings.append(title,tip,name,chips,done,button('取消本次编辑',exitDraft),button(tab===1?'按部位选取':'按单根骨骼选取',()=>navigate(tab===1?0:1,[...selected])))
- }
+
  const addAccessory=button('＋ 添加配件',()=>startAccessory());
  addAccessory.id='lvAddAccessory';
  const createBar=document.createElement('div');createBar.className='lvCreate';
  lvTool(addPart,'plus','添加部件','部件');lvTool(addAccessory,'plus','添加配件','配件');
  createBar.append(addPart,addAccessory);tree.prepend(createBar);
  const searchBar=document.createElement('div');searchBar.className='lvSearch';search.before(searchBar);searchBar.append(lvIcon('search'),search);
- function draftChanged(){
-  if(!draft)return false;
-  const initial=draft.original,target=draft.part?selected:meshSelection;
-  return draft.name!==(initial?.name||'')||target.size!==(initial?.ids.length||0)||!!initial?.ids.some(id=>!target.has(id))
- }
- function startAccessory(original=null,ids=[]){
-  if(playing)run(false);
-  draft={original,name:original?.name||''};
-  navigate(meshTab,original?.ids||ids);updateCaption()
- }
- function exitDraft(){draft=null;navigate(0);updateCaption()}
- function finishDraft(){
-  if(!draft)return true;
-  if(!draftChanged()){exitDraft();return true}
-  if(draft.part)return finishPart();
-  if(!meshSelection.size){$('lvAccessoryHint').textContent='请先点选配件所在的位置。';return false}
-  const name=draft.name.trim()||session.surfaces.regions.get([...meshSelection][0]).title;
-  const others=session.accessories.filter(item=>item!==draft.original);
-  const conflicts=others.filter(item=>item.ids.some(id=>meshSelection.has(id)));
-  if(conflicts.length&&!window.confirm('这些区域已属于「'+conflicts.map(item=>item.name).join('、')+'」。移入「'+name+'」并移除空配件？'))return false;
-  const item={name,ids:[...meshSelection]};
-  session.accessories=session.accessories.map(old=>old===draft.original?item:{name:old.name,ids:old.ids.filter(id=>!meshSelection.has(id))}).filter(entry=>entry.ids.length);
-  if(!draft.original)session.accessories.push(item);
-  draft=null;syncAccessoryVisibility();record();exitDraft();return true
- }
- function syncAccessoryVisibility(){
-  const registered=new Set(session.accessories.flatMap(item=>item.ids));
-  for(const id of session.hiddenAccessories)session.model.mats[id].hidden=registered.has(id);
-  redraw=true
- }
- function deleteAccessoryButton(item,compact=false){
-  const remove=button('',()=>{
-   session.accessories=session.accessories.filter(entry=>entry!==item);
-   draft=null;syncAccessoryVisibility();record();
-   if(tab===meshTab){renderParts();inspect()}else inspect();
-   updateCaption()
-  });
-  remove.className='lvDeleteAccessory';
-  return lvTool(remove,'trash',`删除配件「${item.name}」，保留模型网格`,compact?'删除':'删除配件')
- }
- function accessoryEditor(){
-  const title=document.createElement('strong'),hint=document.createElement('small'),name=document.createElement('input');
-  title.id='lvSelected';title.textContent=draft.original?'编辑配件':'添加配件';
-  hint.id='lvAccessoryHint';hint.textContent='选择区域，再次点击可取消。所选区域共用一个开关。';
-  name.id='lvAccessoryName';name.maxLength=48;name.value=draft.name;name.setAttribute('aria-label','配件名称');
-  name.placeholder=meshSelection.size?session.surfaces.regions.get([...meshSelection][0]).title:'配件名称，如眼镜';
-  name.oninput=()=>{draft.name=name.value;updateCaption()};
-  name.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();finishDraft()}};
-  const chips=document.createElement('div');chips.className='lvAccessories';
-  chips.append('已选 '+meshSelection.size+' 个区域');
-  for(const id of meshSelection){const region=session.surfaces.regions.get(id);chips.append(button(region.title+' ×',()=>choose([id],true)))}
-  const done=button(draft.original?'完成修改':'确认添加',finishDraft);done.id='lvAccessoryDone';done.disabled=!meshSelection.size;
-  settings.append(title,hint,name,chips,done,button('取消本次编辑',exitDraft));
-  if(draft.original)settings.append(deleteAccessoryButton(draft.original))
- }
- function accessoryListPanel(){
-  const box=document.createElement('section'),label=document.createElement('strong');box.className='lvAccessoryList';
-  if(!session.accessories.length)return;
-  label.textContent='配件 · '+session.accessories.length;label.prepend(lvIcon('accessory'));box.append(label);
-  for(const item of session.accessories){
-   const row=document.createElement('div'),edit=button(item.name,()=>startAccessory(item));edit.title='编辑 '+item.name;
-    row.append(edit,deleteAccessoryButton(item,true));box.append(row)
-  }
-  settings.append(box)
- }
- function navigate(next,ids=[],part=null){
-  showHint(null);tab=next;search.value='';scope=null;selected.clear();meshSelection.clear();
-  renderParts();choose(ids,null,null,part);
-  reveal(list.querySelector('[aria-selected=true]'))
- }
+
  let tab=0,partData,scope=null;
  const tabButtons=labels.map((label,i)=>{
   const b=lvTool(document.createElement('button'),['part','bone','physics','mesh'][i],label,label);tabs.append(b);
@@ -272,294 +276,7 @@ function liverPreview(win,panel){
  });
  const settings=document.createElement('div');settings.id='lvParts';
  inspector.replaceWith(settings);
- function button(label,fn){
-  const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b
- }
- function choose(ids,multi=false,parent=null,part=null){
-  activePart=part;
-  const target=tab===meshTab?meshSelection:selected;
-  if(draft&&ids.length&&multi!==null)multi=true;
-  if(!multi)target.clear();
-  const remove=multi&&ids.every(i=>target.has(i));
-  for(const i of ids)if(remove)target.delete(i);else target.add(i);
-  scope=multi?null:parent;
-  inspect();panel.scrollTop=0;redraw=true;if(draft)updateCaption()
- }
- function select(i,multi=false){
-  choose(tab===1||tab===meshTab?[i]:partData.byBone[i].ids,multi);
-  if(search.value&&!rows.some(row=>row.ids.includes(i))){search.value='';renderParts()}
-  reveal(rows.findLast(({ids})=>ids.includes(i))?.row)
- }
- function reveal(row){
-  const section=row?.closest('details');if(section)section.open=true;
-  row?.scrollIntoView({block:'nearest'})
- }
- function renderParts(){
-  partData=physicalGroups(session.model,session.r,session.custom);
-  const {groups}=partData,bones=session.model.bones;
-  search.placeholder=['搜索部件或骨骼','搜索骨骼','搜索物理类型','搜索材质区域'][tab];
-  search.setAttribute('aria-label',search.placeholder);
-  const query=search.value.trim().toLowerCase();
-  redraw=true;tabButtons.forEach((b,i)=>b.setAttribute('aria-pressed',i===tab));
-  list.replaceChildren();rows=[];
-  function addRow(title,ids,type='',parent=null,child=false){
-   const row=button(title,e=>choose(ids,e.shiftKey,parent));
-   const glyph=tab===meshTab?'mesh':!ids.length?'character':tab===1?'bone':({'链条':'chain','软体':'soft','刚体关联':'bone','待绑定':'info','跟随':'link','我的部件':'part','刚性跟随':'lock'}[type]||'part');
-   const text=document.createElement('span');text.className='lvRowName';text.textContent=title;
-   row.replaceChildren(lvIcon(glyph==='link'?'chain':glyph),text);
-   row.className=child?'lvChild':'lvPart';
-   if(type){const tag=document.createElement('span');tag.textContent=type;tag.dataset.kind=type;row.append(tag)}
-   row.title=[title,type,tab===meshTab?'':ids.length+' 根骨骼'].filter(Boolean).join(' · ');rows.push({row,ids});list.append(row)
-  }
-  if(tab===meshTab){
-   addRow('清空选择',[]);
-   for(const {id,title,material:m} of session.surfaces.regions.values()){
-    if(!`${title} ${m.english||''} #${id+1}`.toLowerCase().includes(query))continue;
-    addRow(title,[id],m.hidden?'已隐藏':'#'+(id+1))
-   }
-   reflect();return
-  }
-  addRow(draft?'清空选择':'整个角色',[]);
-  if(tab===0&&!draft)for(const part of session.namedParts){
-   if(!part.name.toLowerCase().includes(query))continue;
-   addRow(part.name,part.ids,'我的部件');
-   const entry=rows.at(-1);entry.part=part;
-   entry.row.onclick=()=>choose(part.ids,false,null,part)
-  }
-  const matches=i=>(bones[i].label+' '+bones[i].english).toLowerCase().includes(query);
-  if(tab===1){
-   const children=new Map(),seen=new Set();
-   bones.forEach((b,i)=>{if(!children.has(b.parent))children.set(b.parent,[]);children.get(b.parent).push(i)});
-   const stack=bones.map((b,i)=>[i,0]).reverse();
-   bones.forEach((b,i)=>{if(!bones[b.parent])stack.push([i,0])});
-   while(stack.length){
-    const [i,d]=stack.pop();if(seen.has(i))continue;seen.add(i);
-    if(matches(i)){addRow(bones[i].label||'#'+i,[i]);list.lastChild.style.paddingLeft=(8+Math.min(d,10)*9)+'px'}
-    for(const j of [...(children.get(i)||[])].reverse())stack.push([j,d+1])
-   }
-  }else{
-   const sections=new Map();
-   for(const g of groups){
-    if(query&&!(g.family+g.title+g.type).toLowerCase().includes(query)&&!g.ids.some(matches))continue;
-    const heading=tab===2?g.type:g.family;
-    if(!sections.has(heading))sections.set(heading,[]);
-    sections.get(heading).push(g)
-   }
-   for(const [label,parts] of sections){
-    const nested=parts.length>1||tab===2;
-    if(!nested){addRow(parts[0].title,parts[0].ids,parts[0].type);continue}
-    const section=document.createElement('details'),head=document.createElement('summary'),key=tab+':'+label;
-    section.className='lvSection';section.open=!!query||!collapsed.has(key);
-    head.textContent=label+' · '+parts.length;
-    section.ontoggle=()=>{
-     if(!section.isConnected||query)return;
-     if(section.open)collapsed.delete(key);else collapsed.add(key)
-    };
-    section.append(head);list.append(section);
-    addRow(query?'调节匹配项':'整组调节',parts.flatMap(p=>p.ids),'',tab===0&&!query&&label!=='自定义'?label:null,true);
-    section.append(list.lastElementChild);
-    for(const g of parts){addRow(g.title,g.ids,tab===2?'':g.type,null,true);section.append(list.lastElementChild)}
-   }
-  }
-  reflect()
- }
- function reflect(){
-  list.classList.toggle('lvEmpty',rows.length===1&&!!search.value.trim());
-  const target=tab===meshTab?meshSelection:selected;
-  for(const {row,ids,part} of rows)row.setAttribute('aria-selected',part||activePart?part===activePart:ids.length?(ids.length===1||ids.length===target.size)&&ids.every(i=>target.has(i)):!target.size)
- }
- function related(label,ids,mode,getLabel){
-  if(!ids.size)return;
-  const box=document.createElement('details'),summary=document.createElement('summary');
-  summary.textContent=label+' · '+ids.size;box.append(summary);
-  for(const id of ids)box.append(button(getLabel(id),()=>navigate(mode,[id])));
-  settings.append(box)
- }
- function inspectMesh(){
-  const items=[...meshSelection].map(id=>session.surfaces.regions.get(id));
-  const title=document.createElement('strong'),info=document.createElement('small');
-  title.id='lvSelected';title.textContent=items.length===1?items[0].title:items.length?`已选 ${items.length} 个区域`:'网格区域';
-  settings.append(title,info);
-  if(!items.length){
-   info.textContent='点击模型表面或左侧材质区域。按住 Shift 可多选，选区不会改变骨骼绑定。';
-   accessoryListPanel();settings.append(button('返回角色参数',()=>navigate(0)));return
-  }
-  const bones=new Set(items.flatMap(item=>item.ids));
-  info.textContent=items.reduce((n,item)=>n+item.material.size/3,0).toLocaleString()+' 个三角面 · '+bones.size+' 根关联骨骼';
-  const current=session.accessories.find(item=>items.every(region=>item.ids.includes(region.id)));
-  if(current){
-   settings.append(button('编辑配件 · '+current.name,()=>startAccessory(current)),deleteAccessoryButton(current));
-   if(current.ids.length!==items.length){
-    const note=document.createElement('small');note.textContent=`删除将解除整个配件的注册（共 ${current.ids.length} 个区域），保留网格。`;
-    settings.append(note,button('将选区另设为配件',()=>startAccessory(null,[...meshSelection])))
-   }
-  }else settings.append(button('＋ 将选区设为配件',()=>startAccessory(null,[...meshSelection])));
-  related('影响此区域的骨骼',bones,1,i=>session.model.bones[i].label||'#'+i);
-  settings.append(button('返回角色参数',()=>navigate(0)))
- }
- function inspect(){
-  reflect();settings.replaceChildren();params.hidden=tab===meshTab||selected.size>0;
-  for(const el of panel.querySelectorAll(':scope > label,:scope > details'))el.hidden=params.hidden;
-  createBar.hidden=!!draft;tabs.hidden=!!draft;play.disabled=!!draft;step.disabled=!!draft||playing;historyUI();
-  if(draft){win.classList.remove('lvNoPanel');win.querySelector('.lvSides')?.lastElementChild.setAttribute('aria-pressed',true);return draft.part?partEditor():accessoryEditor()}
-  if(tab===meshTab)return inspectMesh();
-  const groups=[...new Set([...selected].map(i=>partData.byBone[i]))];
-  const chains=[...new Set([...selected].map(i=>session.r.chains.find(c=>c.ids.includes(i))).filter(Boolean))];
-  const title=document.createElement('strong');title.id='lvSelected';
-  title.textContent=!selected.size?'角色默认值':activePart?.name||scope||(tab===1&&selected.size===1?session.model.bones[[...selected][0]].label:groups.map(g=>g.title).join('、'));
-  settings.append(title);
-  if(!selected.size){
-   title.prepend(lvIcon('character'));
-   if(session.r.limits.some(l=>!l.isLeg))settings.append(demoBox);
-   accessoryListPanel();
-   return
-  }
-  if(activePart){
-   settings.append(button('编辑部件',()=>startPart(activePart)),button('移除部件',()=>{
-    session.namedParts=session.namedParts.filter(p=>p!==activePart);record();navigate(0)
-   }))
-  }
-  const info=document.createElement('small');info.className='lvMeta';
-  info.textContent=[...new Set(groups.map(g=>g.type))].join(' / ')+' · '+selected.size+' 根骨骼';settings.append(info);
-  const joints=[...new Set([...selected].map(i=>partData.jointOf[i]).filter(Boolean))];
-  if(joints.length){
-   const config=session.chainConfig.joints??={};
-   const note=document.createElement('small');
-   note.textContent=joints.join('、');note.title='未修改的属性继承角色默认值';settings.append(note);
-   for(const [key,label,min] of [['stiffness','关节刚度',0],['friction','关节阻尼',0],['range','活动范围',10]]){
-    const row=document.createElement('label'),slider=document.createElement('input'),out=document.createElement('output');
-    slider.type='range';slider.min=min;slider.max=100;slider.id='part-'+key;
-    const vals=joints.map(name=>config[name]?.[key]??session.values[key]);
-    slider.value=vals[0];
-    const inherited=joints.every(name=>config[name]?.[key]==null);
-    out.textContent=vals.every(v=>v===vals[0])?(inherited?'继承 · ':'')+vals[0]+'%':'混合';
-    slider.oninput=()=>{
-     for(const name of joints){config[name]??={};config[name][key]=+slider.value}
-     out.textContent=slider.value+'%';session.r.configureParts(config);redraw=true
-    };
-    slider.onchange=record;row.append(label,out,slider);settings.append(row)
-   }
-   settings.append(button('恢复关节继承',()=>{
-    for(const name of joints)delete config[name];
-    session.r.configureParts(config);record();inspect()
-   }))
-  }
-  if(chains.length){
-   const config=session.chainConfig;
-   const family=!!scope&&chains.every(c=>c.kind===scope);
-   const keys=family?['family:'+scope]:chains.map(c=>'chain:'+c.ids[0]);
-   const help=document.createElement('small');help.textContent=family?'组默认值':`${chains.length} 条物理链`;help.title='单链设置优先，未修改的参数沿用分组设置';settings.append(help);
-   for(const [key,label,min,max] of [['softness','柔软度',0,100],['damping','阻尼倍率',20,200]]){
-    const row=document.createElement('label'),slider=document.createElement('input'),out=document.createElement('output');
-    slider.type='range';slider.min=min;slider.max=max;slider.id='part-'+key;
-    const values=chains.map(c=>chainParameter(config,c,key,session.values,family)),first=values[0];
-    const origin=values.every(v=>v.source===first.source)?first.source:'多来源';
-    slider.value=first.value;out.textContent=values.every(v=>v.value===first.value)?origin+' · '+Math.round(first.value)+'%':'混合';
-    const inherit=button('恢复'+label+'继承',()=>{
-     for(const id of keys)if(config[id]){
-      delete config[id][key];if(!Object.keys(config[id]).length)delete config[id]
-     }
-     applyChainSettings(session.r,config);record();inspect();redraw=true
-    });
-    lvTool(inherit,'reset','恢复'+label+'继承');inherit.className='lvRevert';
-    inherit.hidden=!keys.some(id=>config[id]?.[key]!=null);
-    slider.oninput=()=>{
-     for(const id of keys){config[id]??={};config[id][key]=+slider.value}
-     inherit.hidden=false;out.textContent=(family?'分组':'单链')+' · '+slider.value+'%';applyChainSettings(session.r,config);redraw=true
-    };
-    slider.onchange=record;row.append(label,out,slider);const field=document.createElement('div');field.className='lvParameter';field.append(row,inherit);settings.append(field)
-   }
 
-  }else if(!joints.length){
-   const note=document.createElement('small');note.textContent=groups.some(g=>g.type==='待绑定')?'仅识别到部位，未找到物理链。':'未找到可独立调节的关节，请选择已绑定部件。';settings.append(note)
-  }
-  const binding=document.createElement('div');binding.className='lvBinding';
-  const name=document.createElement('input'),kind=document.createElement('select'),anchor=document.createElement('select');
-  const members=new Set(selected);
-  const protection=bindingProtection(session.model,selected,partData.jointOf);
-  if(protection.bodies.size){
-   const box=document.createElement('details'),caption=document.createElement('summary');
-   caption.textContent=`PMX 原始数据 · ${protection.bodies.size} 刚体 / ${protection.joints.length} 关节`;box.append(caption);
-   for(const index of protection.bodies){
-    const body=session.model.pmxPhysics.bodies[index],line=document.createElement('small');
-    line.textContent=[body.label||'#'+index,['球体','盒体','胶囊体'][body.shape],['骨骼跟随','物理模拟','物理与骨骼'][body.mode]].join(' · ');box.append(line)
-   }
-   const note=document.createElement('small');note.textContent='仅用于检查绑定，预览使用游戏求解器。';box.append(note);settings.append(box)
-  }
-  if(selected.size>1){
-   const picker=document.createElement('details'),caption=document.createElement('summary'),items=document.createElement('div');
-   const count=()=>caption.textContent='组成员 · '+members.size+' / '+selected.size;
-   items.className='lvMembers';count();
-   for(const id of selected){
-    const label=document.createElement('label'),check=document.createElement('input');
-    check.type='checkbox';check.checked=true;
-    check.onchange=()=>{if(check.checked)members.add(id);else members.delete(id);count()};
-    label.append(check,session.model.bones[id].label||'#'+id);items.append(label)
-   }
-   function markAll(value){
-    members.clear();if(value)for(const id of selected)members.add(id);
-    for(const box of items.querySelectorAll('input'))box.checked=value;
-    count()
-   }
-   picker.append(caption,button('全选',()=>markAll(true)),button('清空',()=>markAll(false)),items);
-   binding.append(picker)
-  }
-  const assigned=session.manualParts.filter(p=>p.ids.some(id=>selected.has(id)));
-  const current=assigned[0];
-  name.id='lvGroupName';name.maxLength=32;name.placeholder='组名，例如左耳';
-  name.value=groups.length===1&&groups[0].family==='自定义'?groups[0].title:'';
-  for(const value of (protection.reason?['仅分组']:['软体','链条','刚性跟随','仅分组']))kind.add(new Option(value,value));
-  for(const value of ['自动','头部','胸部','骨盆'])anchor.add(new Option(value,value));
-  kind.id='lvGroupType';anchor.id='lvGroupAnchor';
-  kind.value=protection.reason?'仅分组':current?.kind||(chains.length||joints.length?'仅分组':'软体');
-  anchor.value=current?.anchor||'自动';
-  const description=document.createElement('small'),error=document.createElement('small');
-  error.setAttribute('role','alert');
-  const field=(label,input)=>{const row=document.createElement('label');row.append(label,input);binding.append(row)};
-  function explain(){
-   anchor.parentElement.hidden=kind.value==='仅分组';
-   description.textContent=playing?'暂停后可修改分组和绑定。':protection.reason||({'软体':'弹性归位，适合耳朵等短附属结构。','链条':'随重力摆动，适合发束、衣带。','刚性跟随':'固定在挂接位置，随对应身体部位运动。','仅分组':'仅整理骨骼，保留当前物理行为。'})[kind.value]
-  }
-  function change(clear){
-   if(playing)return;
-   try{
-    const label=name.value.trim();
-    if(!clear&&!label)throw Error('请填写组名');
-    if(!members.size)throw Error('请至少勾选一根骨骼');
-    const affected=assigned.filter(p=>p.ids.some(id=>members.has(id)));
-    const custom={...session.custom};
-    for(const id of members)if(clear)delete custom[id];else custom[id]=label;
-    const update=clear||kind.value!=='仅分组';
-    if(update){
-     if(!clear&&protection.reason)throw Error(protection.reason);
-     if(affected.some(p=>p.ids.some(id=>!members.has(id))))throw Error('请选中整条已绑定的链，再修改或解除绑定');
-     const entries=session.manualParts.filter(p=>!affected.includes(p));
-     if(!clear)entries.push(...manualRuns(session.model.bones,members,kind.value,anchor.value));
-     if(JSON.stringify(entries)!==JSON.stringify(session.manualParts))rebind(entries)
-    }
-    activePart=null;selected=new Set(members);session.custom=custom;scope=null;tab=0;search.value='';record();renderParts();inspect();redraw=true;
-    settings.scrollIntoView({block:'nearest'})
-   }catch(e){error.textContent=e.message||'无法建立绑定，请检查骨骼选择'}
-  }
-  const summary=document.createElement('summary'),box=document.createElement('details');
-  summary.textContent='物理绑定';summary.prepend(lvIcon('sliders'));
-  box.append(summary,binding);
-  field('名称',name);field('物理行为',kind);field('挂接位置',anchor);
-  kind.onchange=explain;explain();
-  const create=button(current?'应用修改':'应用绑定',()=>change(false));create.id='lvCreateGroup';
-  binding.append(description,create);
-  if(current||[...selected].some(i=>session.custom[i]))binding.append(button('恢复自动识别',()=>change(true)));
-  binding.append(error);
-  binding.querySelectorAll('input,select,button').forEach(el=>el.disabled=playing);
-  settings.append(box);
-  const details=document.createElement('details'),heading=document.createElement('summary');
-  heading.textContent='组内骨骼 · '+selected.size;details.append(heading);
-  for(const i of selected)details.append(button(session.model.bones[i].label||'#'+i,()=>{tab=1;search.value='';renderParts();select(i)}));
-  settings.append(details);
-  const surfaces=new Set([...selected].flatMap(i=>[...session.surfaces.byBone[i]]));
-  related('关联的网格区域',surfaces,meshTab,id=>session.surfaces.regions.get(id).title+' #'+(id+1));
-  settings.append(lvTool(button('',()=>choose([])),'character','返回角色参数','角色'))
- }
  search.oninput=renderParts;
  const actions=document.createElement('div');actions.className='lvViewActions';
  const focus=button('聚焦',()=>frameView(false)),home=button('全身',()=>frameView(true));

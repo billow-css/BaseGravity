@@ -1,6 +1,8 @@
 # 混合布娃娃物理体系
 
-[返回项目首页](../README.md) · [主动布娃娃开发计划](../TODO.md)
+[返回项目首页](../README.md) · [文档目录](README.md) · [主动布娃娃开发计划](TODO.md) · [源码结构](source-layout.md)
+
+更新于 2026-12-16。公式描述当前求解器的近似与调校方式；末节有限力矩控制为后续设计。源码已按函数职责拆分，内核在编译时组合片段，运行机制沿用原有实现。
 
 按住衣袖时，指针落在一块三角面上，手臂的重量却由整条骨架承担。要让衣袖先凹陷、再带动手臂，松手后还能逐渐抚平，得分别回答三个问题。
 
@@ -63,7 +65,7 @@ flowchart TD
     J --> B
 ```
 
-**代码入口**　[PMX 解析](../src/pmx.js) 与 [VRM、GLB、FBX 转换](../tools/import.js) 整理几何和骨架。人形路径在 [骨架求解器](kernel.md) 中按头骨与一侧脚骨的高度差缩放到 1.34 个场景单位，减少高帽或长饰物对尺度的影响。顶点布局是位置 3、法线 3、UV 2、骨骼索引 4、权重 4。`skin` 产生骨骼矩阵，[surface.js](kernel.md) 的 `sync` 和 `pt` 维护 CPU 端的参考点和最终位置。
+**代码入口**　[PMX 解析](../src/pmx.js) 与 [VRM、GLB、FBX 转换](../tools/import.js) 整理几何和骨架。人形路径在 [骨架求解器](kernel.md) 中按头骨与一侧脚骨的高度差缩放到 1.34 个场景单位，减少高帽或长饰物对尺度的影响。顶点布局是位置 3、法线 3、UV 2、骨骼索引 4、权重 4。`skin` 产生骨骼矩阵，[表面接触模块](../kernel/js/surface/contacts.js) 的 `sync` 与[表面入口](../kernel/js/surface.js)的 `pt` 维护 CPU 端的参考点和最终位置。
 
 ## 2. 从弹性球理解单个接触
 
@@ -159,7 +161,7 @@ $$
 
 ### 3.2 从力到节点位移
 
-[`drive`](kernel.md) 把法向与切向合力按支撑权重 $a_i$ 分配。节点使用当前位置 $q_i$ 和历史位置 $q_i^{old}$ 表示速度。对逆质量 $w_i$ 的可动节点，施力通过修改历史位置进入下一次预测。
+[`drive`](../kernel/js/surface/forces.js) 把法向与切向合力按支撑权重 $a_i$ 分配。节点使用当前位置 $q_i$ 和历史位置 $q_i^{old}$ 表示速度。对逆质量 $w_i$ 的可动节点，施力通过修改历史位置进入下一次预测。
 
 $$
 q_i^{old}\leftarrow q_i^{old}-h^2 w_i a_i F,\qquad
@@ -178,7 +180,7 @@ $$
 
 ## 4. 人形骨架、限位和交互
 
-[骨架求解器](kernel.md) 用带逆质量的节点和约束近似骨段。普通人形的 `step` 先更新滑条目标与阻尼，再从 $q-q^{old}$ 预测位移，叠加重力 $-gh^2$，最后做 12 轮位置修正。为防止突然的大位移，惯性项有速度上限，近地时另行衰减水平滑动。
+[骨架步进](../kernel/js/rig/step.js)用带逆质量的节点和约束近似骨段。普通人形的 `step` 先更新滑条目标与阻尼，再从 $q-q^{old}$ 预测位移，叠加重力 $-gh^2$，最后做 12 轮位置修正。为防止突然的大位移，惯性项有速度上限，近地时另行衰减水平滑动。
 
 ### 4.1 从骨长到关节弯曲方向
 
@@ -219,9 +221,9 @@ $$
 ### 4.3 各种交互如何共存
 
 - **冻结与悬挂**　`poseControls` 记录选中部位关联的一组节点。冻结节点的求解逆质量为零，每轮回写锚点。解冻时同步历史位置，避免把约束修正当作抛出速度。单端悬挂还需衰减绕锚点的横向速度，满足条件时再校正偏航，抑制单手或单脚悬空时的持续自转。
-- **旋转与雕像**　抓取旋转围绕相机的上轴、右轴施加。雕像模式走 `rigidStep`，保留节点之间的相对姿势，整体仍受重力、抓取和环境约束影响。
-- **表情与头部**　[app.js](../hybrid/app.js) 的 `tension` 将屏幕拖动距离除以当前控制柄的尺度。低于 $1.45-0.6P$ 时只调形态键，超过阈值后平滑增大额外拉力。`driveFace` 从表情锚点向头颈施力，力臂随锚点改变。
-- **抱持与牵手**　[抱持模块](kernel.md) 的 `makeCarry`、`armContact` 建立随视角移动的支撑和边界。抱持时颈部增加前后方向的稳定作用。牵手使用单独的抓取目标与掌心朝向，手指还能响应局部按压。
+- **旋转与保姿刚体**　抓取旋转围绕相机的上轴、右轴施加。内核保留 [`rigidStep`](../kernel/js/rig/statue.js)，可保留节点相对姿势并处理整体重力、抓取与环境约束；当前桌面菜单已移除雕像化入口，该路径不作为默认界面功能。
+- **表情与头部**　[表情交互模块](../hybrid/app/face.js)的 `tension` 将屏幕拖动距离除以当前控制柄的尺度。低于 $1.45-0.6P$ 时只调形态键，超过阈值后平滑增大额外拉力。`driveFace` 从表情锚点向头颈施力，力臂随锚点改变。
+- **抱持与牵手**　[抱持模块](../kernel/js/player.js) 的 `makeCarry`、`armContact` 建立随视角移动的支撑和边界。抱持时颈部增加前后方向的稳定作用。牵手使用单独的抓取目标与掌心朝向，手指还能响应局部按压。
 - **附属结构**　耳、尾等可识别的柔性部位由附着在主骨架上的链和次级运动更新。链端可以相对根部摆动，`secondary` 在主体约束之后推进。实际效果取决于骨骼命名、链长和蒙皮权重。
 
 ## 5. 多层衣物怎样共同让位
@@ -230,7 +232,7 @@ $$
 
 ### 5.1 衣物节点图
 
-[`clothStep` 与 `clothDraw`](kernel.md) 按材质和绑定空间 54 mm 网格聚合布料顶点。每个节点保存相对蒙皮的偏移、速度和拖动目标。附着弹簧把节点拉回参考面，重力与参考面移动产生下垂和惯性。每步做两轮邻边修正，抑制过度拉伸和局部尖峰。
+[`clothStep` 与 `clothDraw`](../kernel/js/surface/cloth.js) 按材质和绑定空间 54 mm 网格聚合布料顶点。每个节点保存相对蒙皮的偏移、速度和拖动目标。附着弹簧把节点拉回参考面，重力与参考面移动产生下垂和惯性。每步做两轮邻边修正，抑制过度拉伸和局部尖峰。
 
 松弛度控制附着强度和允许位移，节点的偏移限幅为 $0.04$ 乘松弛度，另有向体内滑移和地面修正。松弛度为零时清除布料节点的动态状态。层间分离仍可独立工作。
 
@@ -297,7 +299,7 @@ $$
 
 ## 7. 一帧内的执行顺序
 
-桌面版的入口是 [app.js 的 `tick`](../hybrid/app.js)。浏览器负责安排显示帧，物理子步固定为 $h=1/120$ 秒。每帧计入的实际时间最多为 0.1 秒，运行时再乘播放速度。固定步长不要求显示器达到 120 Hz。
+桌面版的入口是 [`frame.js` 的 `tick`](../hybrid/app/frame.js)。浏览器负责安排显示帧，物理子步固定为 $h=1/120$ 秒。每帧计入的实际时间最多为 0.1 秒，运行时再乘播放速度。固定步长不要求显示器达到 120 Hz。
 
 | 阶段 | 主要工作 | 更新频率 |
 | --- | --- | --- |
@@ -339,11 +341,12 @@ $$
 
 ## 8. 复现实验与排查
 
-无需自备模型即可运行以下检查。命令在仓库根目录执行。
+无需自备模型即可运行以下检查。命令在仓库根目录执行，使用 Node.js 26。修改内核源码后先运行 `npm run build:kernel`，避免测试到旧二进制。测试球可通过内核最小示例构造，桌面默认空场景不显示它。
 
 ```sh
 node --test tests/layers.test.cjs
 node --test tests/import.test.cjs
+node --test tests/modules.test.cjs
 npm test
 ```
 
@@ -361,7 +364,9 @@ npm test
 
 ## 9. 从被动约束到主动控制
 
-当前的弹性回正、抓取和抱持各有固定用途。计划中的主动布娃娃需要持续给出目标姿势，测量局部姿势误差，再按可用驱动力和接触状态决定恢复幅度。
+当前已有主动站立、平衡迈步、倒地恢复、头部反应和 VMD 打断恢复，入口分别位于 [`balance.js`](../kernel/js/rig/balance.js)、[`recovery.js`](../kernel/js/rig/recovery.js)、[`attention.js`](../kernel/js/rig/attention.js)和 [`animation.js`](../kernel/js/rig/animation.js)。牵引目标缓冲与抬腕演示由 [`active-grip.js`](../hybrid/active-grip.js)提供。
+
+这些功能仍主要通过节点、目标与约束近似驱动；下一步需要明确逐关节可用力矩、姿势误差与接触反馈。下式是有限力矩控制的后续设计，不表示当前所有主动关节已按此公式实现。
 
 可先取单个铰链验证有限力矩的比例微分控制。设目标角为 $\theta_d$，当前角为 $\theta$，相对角速度为 $\omega$，驱动权重 $a\in[0,1]$。下面是**待验证的设计**。
 
@@ -369,4 +374,18 @@ $$
 \tau_{\rm cmd}=a\,\operatorname{clamp}\big(K_p(\theta_d-\theta)+K_d(\omega_d-\omega),-\tau_{\max},\tau_{\max}\big)
 $$
 
-现有骨架以节点位置为主，接入控制器时需要把力矩映射到相邻骨段，并验证反作用、固定步长和限位之间的关系。直接覆盖骨骼矩阵会让目标姿势绕过碰撞和冻结约束。第一阶段只验证可让位、可恢复的关节，后续再评估全身平衡。具体任务和验收条件见 [TODO.md](../TODO.md)。
+现有骨架以节点位置为主，接入控制器时需要把力矩映射到相邻骨段，并验证反作用、固定步长和限位之间的关系。直接覆盖骨骼矩阵会让目标姿势绕过碰撞和冻结约束。后续控制原型先量化单关节的让位与恢复，再与已有全身平衡逻辑对接。具体任务和验收条件见 [开发路线图](TODO.md)与[近期主动驱动任务](TODO_NEXT.md)。
+
+## 10. 拆分后的源码索引
+
+| 机制 | 主要源码 |
+| --- | --- |
+| 角色导入与主循环 | [`app/import.js`](../hybrid/app/import.js)、[`app/frame.js`](../hybrid/app/frame.js) |
+| 头颈、腰部、蒙皮 | [`rig/neck.js`](../kernel/js/rig/neck.js)、[`rig/spine.js`](../kernel/js/rig/spine.js)、[`rig/skin.js`](../kernel/js/rig/skin.js) |
+| 手指、柔性链、抓取与相机接触 | [`rig/hands.js`](../kernel/js/rig/hands.js)、[`rig/chains.js`](../kernel/js/rig/chains.js)、[`rig/grip.js`](../kernel/js/rig/grip.js) |
+| 自碰撞、关节和积分步进 | [`rig/collision.js`](../kernel/js/rig/collision.js)、[`rig/joints.js`](../kernel/js/rig/joints.js)、[`rig/step.js`](../kernel/js/rig/step.js) |
+| 接触积分、衣物分层和形变显示 | [`surface/contacts.js`](../kernel/js/surface/contacts.js)、[`surface/layers.js`](../kernel/js/surface/layers.js)、[`surface/display.js`](../kernel/js/surface/display.js) |
+| 表情与衣料节点 | [`surface/morphs.js`](../kernel/js/surface/morphs.js)、[`surface/cloth.js`](../kernel/js/surface/cloth.js) |
+| 配置与调试 | [`liver/inspector.js`](../desktop/liver/inspector.js)、[`groups.js`](../desktop/groups.js) |
+
+浏览器主循环、Liver 会话和内核分别保留自己的状态边界。函数拆分没有增加新的物理阶段，也没有改变串行与 Worker 的状态交换协议。编译入口和组合规则见[源码结构](source-layout.md)。

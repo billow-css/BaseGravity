@@ -1,0 +1,168 @@
+"use strict";
+// Dependencies stay live through accessors owned by this preview session.
+function createLiverInspector(state){
+function inspect(){
+  state.reflect();state.settings.replaceChildren();state.params.hidden=state.tab===state.meshTab||state.selected.size>0;
+  for(const el of state.panel.querySelectorAll(':scope > label,:scope > details'))el.hidden=state.params.hidden;
+  state.createBar.hidden=!!state.draft;state.tabs.hidden=!!state.draft;state.play.disabled=!!state.draft;state.step.disabled=!!state.draft||state.playing;state.historyUI();
+  if(state.draft){state.win.classList.remove('lvNoPanel');state.win.querySelector('.lvSides')?.lastElementChild.setAttribute('aria-pressed',true);return state.draft.part?state.partEditor():state.accessoryEditor()}
+  if(state.tab===state.meshTab)return state.inspectMesh();
+  const groups=[...new Set([...state.selected].map(i=>state.partData.byBone[i]))];
+  const chains=[...new Set([...state.selected].map(i=>state.session.r.chains.find(c=>c.ids.includes(i))).filter(Boolean))];
+  const title=document.createElement('strong');title.id='lvSelected';
+  title.textContent=!state.selected.size?'角色默认值':state.activePart?.name||state.scope||(state.tab===1&&state.selected.size===1?state.session.model.bones[[...state.selected][0]].label:groups.map(g=>g.title).join('、'));
+  state.settings.append(title);
+  if(!state.selected.size){
+   title.prepend(lvIcon('character'));
+   if(state.session.r.limits.some(l=>!l.isLeg))state.settings.append(state.demoBox);
+   state.accessoryListPanel();
+   return
+  }
+  if(state.activePart){
+   state.settings.append(state.button('编辑部件',()=>state.startPart(state.activePart)),state.button('移除部件',()=>{
+    state.session.namedParts=state.session.namedParts.filter(p=>p!==state.activePart);state.record();state.navigate(0)
+   }))
+  }
+  const info=document.createElement('small');info.className='lvMeta';
+  info.textContent=[...new Set(groups.map(g=>g.type))].join(' / ')+' · '+state.selected.size+' 根骨骼';state.settings.append(info);
+  const joints=[...new Set([...state.selected].map(i=>state.partData.jointOf[i]).filter(Boolean))];
+  if(joints.length){
+   const config=state.session.chainConfig.joints??={};
+   const note=document.createElement('small');
+   note.textContent=joints.join('、');note.title='未修改的属性继承角色默认值';state.settings.append(note);
+   for(const [key,label,min] of [['stiffness','关节刚度',0],['friction','关节阻尼',0],['range','活动范围',10]]){
+    const row=document.createElement('label'),slider=document.createElement('input'),out=document.createElement('output');
+    slider.type='range';slider.min=min;slider.max=100;slider.id='part-'+key;
+    const vals=joints.map(name=>config[name]?.[key]??state.session.values[key]);
+    slider.value=vals[0];
+    const inherited=joints.every(name=>config[name]?.[key]==null);
+    out.textContent=vals.every(v=>v===vals[0])?(inherited?'继承 · ':'')+vals[0]+'%':'混合';
+    slider.oninput=()=>{
+     for(const name of joints){config[name]??={};config[name][key]=+slider.value}
+     out.textContent=slider.value+'%';state.session.r.configureParts(config);state.redraw=true
+    };
+    slider.onchange=state.record;row.append(label,out,slider);state.settings.append(row)
+   }
+   state.settings.append(state.button('恢复关节继承',()=>{
+    for(const name of joints)delete config[name];
+    state.session.r.configureParts(config);state.record();inspect()
+   }))
+  }
+  if(chains.length){
+   const config=state.session.chainConfig;
+   const family=!!state.scope&&chains.every(c=>c.kind===state.scope);
+   const keys=family?['family:'+state.scope]:chains.map(c=>'chain:'+c.ids[0]);
+   const help=document.createElement('small');help.textContent=family?'组默认值':`${chains.length} 条物理链`;help.title='单链设置优先，未修改的参数沿用分组设置';state.settings.append(help);
+   for(const [key,label,min,max] of [['softness','柔软度',0,100],['damping','阻尼倍率',20,200]]){
+    const row=document.createElement('label'),slider=document.createElement('input'),out=document.createElement('output');
+    slider.type='range';slider.min=min;slider.max=max;slider.id='part-'+key;
+    const values=chains.map(c=>chainParameter(config,c,key,state.session.values,family)),first=values[0];
+    const origin=values.every(v=>v.source===first.source)?first.source:'多来源';
+    slider.value=first.value;out.textContent=values.every(v=>v.value===first.value)?origin+' · '+Math.round(first.value)+'%':'混合';
+    const inherit=state.button('恢复'+label+'继承',()=>{
+     for(const id of keys)if(config[id]){
+      delete config[id][key];if(!Object.keys(config[id]).length)delete config[id]
+     }
+     applyChainSettings(state.session.r,config);state.record();inspect();state.redraw=true
+    });
+    lvTool(inherit,'reset','恢复'+label+'继承');inherit.className='lvRevert';
+    inherit.hidden=!keys.some(id=>config[id]?.[key]!=null);
+    slider.oninput=()=>{
+     for(const id of keys){config[id]??={};config[id][key]=+slider.value}
+     inherit.hidden=false;out.textContent=(family?'分组':'单链')+' · '+slider.value+'%';applyChainSettings(state.session.r,config);state.redraw=true
+    };
+    slider.onchange=state.record;row.append(label,out,slider);const field=document.createElement('div');field.className='lvParameter';field.append(row,inherit);state.settings.append(field)
+   }
+
+  }else if(!joints.length){
+   const note=document.createElement('small');note.textContent=groups.some(g=>g.type==='待绑定')?'仅识别到部位，未找到物理链。':'未找到可独立调节的关节，请选择已绑定部件。';state.settings.append(note)
+  }
+  const binding=document.createElement('div');binding.className='lvBinding';
+  const name=document.createElement('input'),kind=document.createElement('select'),anchor=document.createElement('select');
+  const members=new Set(state.selected);
+  const protection=bindingProtection(state.session.model,state.selected,state.partData.jointOf);
+  if(protection.bodies.size){
+   const box=document.createElement('details'),caption=document.createElement('summary');
+   caption.textContent=`PMX 原始数据 · ${protection.bodies.size} 刚体 / ${protection.joints.length} 关节`;box.append(caption);
+   for(const index of protection.bodies){
+    const body=state.session.model.pmxPhysics.bodies[index],line=document.createElement('small');
+    line.textContent=[body.label||'#'+index,['球体','盒体','胶囊体'][body.shape],['骨骼跟随','物理模拟','物理与骨骼'][body.mode]].join(' · ');box.append(line)
+   }
+   const note=document.createElement('small');note.textContent='仅用于检查绑定，预览使用游戏求解器。';box.append(note);state.settings.append(box)
+  }
+  if(state.selected.size>1){
+   const picker=document.createElement('details'),caption=document.createElement('summary'),items=document.createElement('div');
+   const count=()=>caption.textContent='组成员 · '+members.size+' / '+state.selected.size;
+   items.className='lvMembers';count();
+   for(const id of state.selected){
+    const label=document.createElement('label'),check=document.createElement('input');
+    check.type='checkbox';check.checked=true;
+    check.onchange=()=>{if(check.checked)members.add(id);else members.delete(id);count()};
+    label.append(check,state.session.model.bones[id].label||'#'+id);items.append(label)
+   }
+   function markAll(value){
+    members.clear();if(value)for(const id of state.selected)members.add(id);
+    for(const box of items.querySelectorAll('input'))box.checked=value;
+    count()
+   }
+   picker.append(caption,state.button('全选',()=>markAll(true)),state.button('清空',()=>markAll(false)),items);
+   binding.append(picker)
+  }
+  const assigned=state.session.manualParts.filter(p=>p.ids.some(id=>state.selected.has(id)));
+  const current=assigned[0];
+  name.id='lvGroupName';name.maxLength=32;name.placeholder='组名，例如左耳';
+  name.value=groups.length===1&&groups[0].family==='自定义'?groups[0].title:'';
+  for(const value of (protection.reason?['仅分组']:['软体','链条','刚性跟随','仅分组']))kind.add(new Option(value,value));
+  for(const value of ['自动','头部','胸部','骨盆'])anchor.add(new Option(value,value));
+  kind.id='lvGroupType';anchor.id='lvGroupAnchor';
+  kind.value=protection.reason?'仅分组':current?.kind||(chains.length||joints.length?'仅分组':'软体');
+  anchor.value=current?.anchor||'自动';
+  const description=document.createElement('small'),error=document.createElement('small');
+  error.setAttribute('role','alert');
+  const field=(label,input)=>{const row=document.createElement('label');row.append(label,input);binding.append(row)};
+  function explain(){
+   anchor.parentElement.hidden=kind.value==='仅分组';
+   description.textContent=state.playing?'暂停后可修改分组和绑定。':protection.reason||({'软体':'弹性归位，适合耳朵等短附属结构。','链条':'随重力摆动，适合发束、衣带。','刚性跟随':'固定在挂接位置，随对应身体部位运动。','仅分组':'仅整理骨骼，保留当前物理行为。'})[kind.value]
+  }
+  function change(clear){
+   if(state.playing)return;
+   try{
+    const label=name.value.trim();
+    if(!clear&&!label)throw Error('请填写组名');
+    if(!members.size)throw Error('请至少勾选一根骨骼');
+    const affected=assigned.filter(p=>p.ids.some(id=>members.has(id)));
+    const custom={...state.session.custom};
+    for(const id of members)if(clear)delete custom[id];else custom[id]=label;
+    const update=clear||kind.value!=='仅分组';
+    if(update){
+     if(!clear&&protection.reason)throw Error(protection.reason);
+     if(affected.some(p=>p.ids.some(id=>!members.has(id))))throw Error('请选中整条已绑定的链，再修改或解除绑定');
+     const entries=state.session.manualParts.filter(p=>!affected.includes(p));
+     if(!clear)entries.push(...manualRuns(state.session.model.bones,members,kind.value,anchor.value));
+     if(JSON.stringify(entries)!==JSON.stringify(state.session.manualParts))state.rebind(entries)
+    }
+    state.activePart=null;state.selected=new Set(members);state.session.custom=custom;state.scope=null;state.tab=0;state.search.value='';state.record();state.renderParts();inspect();state.redraw=true;
+    state.settings.scrollIntoView({block:'nearest'})
+   }catch(e){error.textContent=e.message||'无法建立绑定，请检查骨骼选择'}
+  }
+  const summary=document.createElement('summary'),box=document.createElement('details');
+  summary.textContent='物理绑定';summary.prepend(lvIcon('sliders'));
+  box.append(summary,binding);
+  field('名称',name);field('物理行为',kind);field('挂接位置',anchor);
+  kind.onchange=explain;explain();
+  const create=state.button(current?'应用修改':'应用绑定',()=>change(false));create.id='lvCreateGroup';
+  binding.append(description,create);
+  if(current||[...state.selected].some(i=>state.session.custom[i]))binding.append(state.button('恢复自动识别',()=>change(true)));
+  binding.append(error);
+  binding.querySelectorAll('input,select,button').forEach(el=>el.disabled=state.playing);
+  state.settings.append(box);
+  const details=document.createElement('details'),heading=document.createElement('summary');
+  heading.textContent='组内骨骼 · '+state.selected.size;details.append(heading);
+  for(const i of state.selected)details.append(state.button(state.session.model.bones[i].label||'#'+i,()=>{state.tab=1;state.search.value='';state.renderParts();state.select(i)}));
+  state.settings.append(details);
+  const surfaces=new Set([...state.selected].flatMap(i=>[...state.session.surfaces.byBone[i]]));
+  state.related('关联的网格区域',surfaces,state.meshTab,id=>state.session.surfaces.regions.get(id).title+' #'+(id+1));
+  state.settings.append(lvTool(state.button('',()=>state.choose([])),'character','返回角色参数','角色'))
+ }
+ return {inspect};
+}
