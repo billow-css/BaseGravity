@@ -187,7 +187,7 @@ function describe(model, r, images, missing, file) {
       " 个支撑体 · " +
       r.surface.clothCount +
       " 个布料节点";
-  $("ball").textContent = r.ball
+  if ($("ball")) $("ball").textContent = r.ball
     ? storedModel
       ? "返回角色"
       : "载入角色"

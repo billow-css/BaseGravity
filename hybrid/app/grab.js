@@ -83,7 +83,7 @@ function mode(on) {
   debt = 0;
   updateState();
   $("dot").style.background = on ? "#18b289" : "#385df1";
-  $("play").textContent = on ? "Ⅱ　暂停" : now ? "▶　继续" : "▶　播放";
+  if ($("play")) $("play").textContent = on ? "Ⅱ　暂停" : now ? "▶　继续" : "▶　播放";
 }
 
 function center() {

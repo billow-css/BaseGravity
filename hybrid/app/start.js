@@ -9,7 +9,7 @@ for (let [button, input] of [
   ["single", "files"],
   ["folder", "dir"],
 ]) {
-  $(button).onclick = () => $(input).click();
+  bindAppButton(button);
   $(input).onchange = () => {
     if ($(input).files.length) choose($(input).files);
     $(input).value = "";

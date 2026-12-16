@@ -43,12 +43,8 @@ let player = false,
   cursor = null,
   seeking = false;
 const palmPins = new Map();
-$("playerToggle").onclick = togglePlayer;
-$("cradle").onclick = () => lift("cradle");
-$("upright").onclick = () => lift("upright");
-$("lying").onclick = () => lift("lying");
-$("prone").onclick = () => lift("prone");
-$("closeHold").onclick = closeHolds;
+for (const id of ["playerToggle", "cradle", "upright", "lying", "prone", "closeHold"])
+  bindAppButton(id);
 closeHolds();
 const experimentalPlay = $("experimentalPlay");
 if (experimentalPlay) {
@@ -102,10 +98,7 @@ if (driveToggle) {
     driveUI();
   };
 }
-$("reset").onclick = reset;
-$("play").onclick = play;
-$("home").onclick = () => sim && resetCamera();
-$("push").onclick = () => (player && !sim.ball ? chooseHold() : push());
+for (const id of ["reset", "play", "home", "push"]) bindAppButton(id);
 for (let [id, suffix] of [
   ["grav", " m/s²"],
   ["speed", " ×"],

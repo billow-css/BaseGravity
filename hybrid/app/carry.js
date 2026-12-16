@@ -64,11 +64,15 @@ function playerUI() {
   $("playerMove").textContent = carry?.lying
     ? "A / D 侧身 · 再按回正"
     : "WASD 移动";
-  $("playerToggle").textContent = player ? "退出视角 V" : "第一人称 V";
-  $("playerToggle").setAttribute("aria-pressed", String(player));
-  $("push").hidden = player && !sim.ball && !experimentsOn();
-  $("push").textContent =
-    player && !sim.ball && experimentsOn()
+  const viewButton = $("playerToggle"), pushButton = $("push");
+  if (viewButton) {
+    viewButton.textContent = player ? "退出视角 V" : "第一人称 V";
+    viewButton.setAttribute("aria-pressed", String(player));
+  }
+  if (pushButton) {
+    pushButton.hidden = player && !sim.ball && !experimentsOn();
+    pushButton.textContent =
+      player && !sim.ball && experimentsOn()
       ? carry
         ? !carry.attached
           ? "取消 H"
@@ -77,6 +81,7 @@ function playerUI() {
             : "放下 H"
         : "角色托举 H"
       : "↗　施加推力";
+  }
   updateState();
   dirty = true;
 }
@@ -177,7 +182,7 @@ function chooseHold() {
   }
   release();
   $("holdMenu").hidden = false;
-  $("cradle").focus({ preventScroll: true });
+  $("holdMenu").querySelector(".row:last-child button:not([disabled])")?.focus({ preventScroll: true });
 }
 
 function lift(style) {

@@ -1,15 +1,7 @@
 "use strict";
 // Initialization order is significant; see index.html.
 setupParameters();
-$("ball").onclick = () => {
-  if (loading || !sim?.ball) {
-    showBall();
-    return;
-  }
-  if (storedModel) {
-    install(...storedModel);
-  } else $("files").click();
-};
+bindAppButton("ball");
 const rightTouch = makeRightTouch();
 stage.onpointerdown = (e) => {
   if (e.button === 0) rightTouch.stop();

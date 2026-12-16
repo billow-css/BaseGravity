@@ -59,9 +59,9 @@ function readVMDBones(buffer){
 function mountMotionPanel(){
  const by=id=>document.getElementById(id);
  const file=by('vmdFile'),load=by('vmdLoad'),play=by('vmdPlay'),clear=by('vmdClear');
- if(!file||!load)return ()=>{};
+ if(!file)return ()=>{};
  let pending=null;
- load.onclick=()=>{pending=sim;file.value='';file.click()};
+ if(load)load.onclick=()=>{pending=sim;file.value='';file.click()};
  file.onchange=async()=>{
   const f=file.files[0],r=pending;
   if(!f||!r?.action)return;
@@ -74,21 +74,21 @@ function mountMotionPanel(){
    mode(true);driveUI();msg('动作已载入 · '+clip.channels+' 条骨骼轨道',2000)
   }catch(e){msg(e.message,3800)}
  };
- play.onclick=()=>{
+ if(play)play.onclick=()=>{
   const a=sim.action,c=a.clip;if(!c)return;
   if(c.time>=c.duration)c.time=0;
   c.playing=!c.playing;
   if(c.playing){sim.drive.enabled=true;mode(true)}
  };
- clear.onclick=()=>{sim.action.clip=null;sim.action.fade=0;dirty=true};
+ if(clear)clear.onclick=()=>{sim.action.clip=null;sim.action.fade=0;dirty=true};
  by('vmdTime').oninput=e=>{const c=sim.action.clip;c.time=Number(e.target.value);c.playing=false;if(!running)mode(true)};
  by('vmdWeight').oninput=e=>sim.action.clip.weight=+e.target.value/100;
  by('vmdLoop').onchange=e=>sim.action.clip.loop=e.target.checked;
  for(const key of ['gaze','response'])by(key).onchange=e=>{if(sim?.action)sim.action[key]=e.target.checked};
- const label=(el,v)=>{if(el.textContent!==v)el.textContent=v};
+ const label=(el,v)=>{if(el&&el.textContent!==v)el.textContent=v};
  return ()=>{
   const a=sim?.action,c=a?.clip;
-  load.disabled=!a||sim.statue;
+  if(load)load.disabled=!a||sim.statue;
   for(const key of ['gaze','response']){
    const el=by(key);el.disabled=!a;el.checked=!!a?.[key]
   }

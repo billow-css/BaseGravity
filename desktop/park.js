@@ -1,4 +1,4 @@
-// Desktop HUD. Keep the original inputs and click handlers as the source of truth.
+// Desktop HUD. Inputs hold settings; optional buttons invoke application actions.
 (()=>{
  if(!sim||!gpu)return;
  const $id=id=>document.getElementById(id), find=q=>document.querySelector(q);
@@ -73,8 +73,9 @@
  }
  const photo=button('capture','camera','截图 · F8',capture,true);
  const hide=button('hideUI','eye','隐藏界面 · Tab',toggleHUD,true);
- const quick=button('quick','ball','返回空场景',()=>{$id('ball').click();close()});
- const resetView=$id('home');resetView.innerHTML=svg('home');resetView.title='视角复位 · Home';resetView.setAttribute('aria-label','视角复位');
+ const quick=$id('ball')?button('quick','ball','返回空场景',()=>{runAppAction('ball');close()}):null;
+ const resetView=$id('home');
+ if(resetView){resetView.innerHTML=svg('home');resetView.title='视角复位 · Home';resetView.setAttribute('aria-label','视角复位')};
  const panelTitle=document.createElement('h2'),cap=document.createElement('div');
  cap.className='panelTop';cap.append(panelTitle,button('dismiss','close','关闭',close,true));
  const appearance=document.createElement('section');
@@ -101,7 +102,7 @@
  sidebar.prepend(cap);
  const imports=document.createElement('div');imports.id='imports';
  for(const [id,label,icon] of [['folder','导入文件夹','folder'],['single','选择文件','file']]){
-  const b=$id(id);b.innerHTML=svg(icon)+label;imports.append(b)
+  const b=$id(id);if(!b)continue;b.innerHTML=svg(icon)+label;imports.append(b)
  }
  $id('files').accept='.pmx,.vrm,.glb,.fbx,image/*';
  const formats=document.createElement('small');formats.textContent='PMX · VRM · GLB 人形　/　GLB · FBX 物件';
@@ -129,8 +130,8 @@
   const title=document.createElement('h3');title.textContent='场景物件 · '+scene.props.length;
   scenery.replaceChildren(title,...scene.props.map(propControls))
  }
- const back=$id('ball');cast.append(back);back.addEventListener('click',close);
- tools.replaceChildren(quick,help,settings,photo,hide,full,resetView);
+ const back=$id('ball');if(back){cast.append(back);back.addEventListener('click',close)}
+ tools.replaceChildren(...[quick,help,settings,photo,hide,full,resetView].filter(Boolean));
  const scene=window.castScene;
  if(scene){
   const options=document.createElement('div');options.id='sceneTools';
@@ -159,18 +160,18 @@
   window.modelLibrary=mountLibrary(cast,imports);window.closeLibrary=close;
   options.after(scenery)
  }
- const proxy=(id,ico,label)=>button('do-'+id,ico,label,()=>{$id(id).click();stage.focus({preventScroll:true})});
- const start=proxy('play','play','播放'),pushBtn=proxy('push','push','施加推力');
- const resetBtn=proxy('reset','reset','重置模拟');
- const activeRag=proxy('activeRag','pulse','主动驱动');
+ const actionButton=(id,ico,label)=>!$id(id)?null:button('do-'+id,ico,label,()=>{runAppAction(id);stage.focus({preventScroll:true})});
+ const start=actionButton('play','play','播放'),pushBtn=actionButton('push','push','施加推力');
+ const resetBtn=actionButton('reset','reset','重置模拟');
+ const activeRag=actionButton('activeRag','pulse','主动驱动');
  $id('activeRag').hidden=true;
- bar.append(picker,start,activeRag,pushBtn,resetBtn);
+ bar.append(...[picker,start,activeRag,pushBtn,resetBtn].filter(Boolean));
  driveUI();
  const modes=document.createElement('div');modes.id='viewModes';
  modes.setAttribute('role','group');modes.setAttribute('aria-label','视角 · V');
  function setView(pov){
   close();
-  if(pov!==player)$id('playerToggle').click();
+  if(pov!==player)runAppAction('playerToggle');
   else if(pov)window.povMouse.enter();
   stage.focus({preventScroll:true})
  }
@@ -208,15 +209,18 @@
   updateInspector();
   const ball=sim.ball;
   name.textContent=ball?'空场景':$id('name').textContent;
-  quick.hidden=!loading;quick.innerHTML=svg(loading?'close':'ball');
-  quick.title=loading?'取消加载':'返回空场景';quick.setAttribute('aria-label',quick.title);
-  back.classList.toggle('omit',true);
-  start.innerHTML=svg(running?'pause':'play');
-  start.title=(running?'暂停':now?'继续':'播放')+' · K';
-  pushBtn.hidden=ball||player&&!experimentsOn();
-  pushBtn.innerHTML=svg(player&&!ball?'motion':'push');
-  pushBtn.title=$id('push').textContent.replace(/^↗　/,'').replace(/ H$/,' · H');
-  for(const b of [start,pushBtn])b.setAttribute('aria-label',b.title)
+  if(quick){
+   quick.hidden=!loading;quick.innerHTML=svg(loading?'close':'ball');
+   quick.title=loading?'取消加载':'返回空场景';quick.setAttribute('aria-label',quick.title)
+  }
+  back?.classList.toggle('omit',true);
+  if(start){start.innerHTML=svg(running?'pause':'play');start.title=(running?'暂停':now?'继续':'播放')+' · K'}
+  if(pushBtn){
+   pushBtn.hidden=ball||player&&!experimentsOn();
+   pushBtn.innerHTML=svg(player&&!ball?'motion':'push');
+   pushBtn.title=($id('push')?.textContent||'施加推力').replace(/^↗　/,'').replace(/ H$/,' · H')
+  }
+  for(const b of [start,pushBtn].filter(Boolean))b.setAttribute('aria-label',b.title)
   flight.setAttribute('aria-pressed',!player);pov.setAttribute('aria-pressed',player);
   window.povMouse.sync();
   const tips=drag?.arms?'滚轮调整双手间距   ·   松开 G 解除连接':drag?'滚轮调距离   ·   按住 E 或中键旋转   ·   右键或 F 锁定   ·   R 解锁':carry?.lying?'A / D 侧身   ·   空白处右键转头   ·   H 起身':player&&!ball?'WASD 移动   ·   按住 G 并选择手部'+(experimentsOn()?'   ·   H 角色托举':''):'左键拖拽   ·   滚轮缩放   ·   K 播放或暂停';
@@ -246,7 +250,9 @@
  window.povMouse=installPovMouse(reticle,()=>!panel,sync);
  if(scene)window.actorMenu=installActorMenu(scene,close);
  const observe=new MutationObserver(sync);
- for(const id of ['name','state','play','ball','holdMenu','push'])observe.observe($id(id),{childList:true,attributes:true,attributeFilter:['hidden']});
+ for(const id of ['name','state','play','ball','holdMenu','push']){
+  const source=$id(id);if(source)observe.observe(source,{childList:true,attributes:true,attributeFilter:['hidden']})
+ }
  document.addEventListener('pointerdown',e=>{if(panel&&!sidebar.contains(e.target)&&!e.target.closest('button'))close();if(compact.matches&&!dock.hidden&&stage.contains(e.target))showInspector(false)},true);
  window.addEventListener('keydown',keydown,true);
  $id('heat').checked=false;$id('heat').onchange?.();dirty=true;
@@ -337,7 +343,7 @@
  }
  const viewbar=document.createElement('div');
  viewbar.id='viewbar';viewbar.setAttribute('role','toolbar');viewbar.setAttribute('aria-label','视口工具');
- viewbar.append(modes,resetView);
+ viewbar.append(...[modes,resetView].filter(Boolean));
  for(const id of ['grid','skeleton','colliders']){
   const source=$id(id);
   const toggle=button('view-'+id,id,({grid:'网格',skeleton:'骨架',colliders:'碰撞体'})[id],()=>source.click(),true);
@@ -354,12 +360,12 @@
  tools.append(inspectorButton,hide);
  sidebar.id='utility';
  const clock=$id('time');clock.setAttribute('aria-label','模拟时间');
- lvTool(resetBtn,'reset','重置模拟');
+ if(resetBtn)lvTool(resetBtn,'reset','重置模拟');
  const timer=document.createElement('div');timer.className='simClock';timer.append(lvIcon('clock'),clock);
- bar.append(resetBtn,start,timer,activeRag,pushBtn);document.body.append(bar);
+ bar.append(...[resetBtn,start,timer,activeRag,pushBtn].filter(Boolean));document.body.append(bar);
  const empty=button('addFirstActor','folder','导入角色',()=>open('cast'));tree.append(empty);
  lvTool(dock.querySelector('.treeTitle button'),'plus','打开资产库 · Q');
- lvTool($id('closeHold'),'close','关闭姿态选择');
+ if($id('closeHold'))lvTool($id('closeHold'),'close','关闭姿态选择');
  const editCurrent=button('editCurrent','joint','在 Liver 编辑',()=>{const current=scene?.actors.find(a=>a.r===sim);if(current){close();window.studio.edit(current)}},true);
  const subjectBar=document.createElement('div');subjectBar.className='subjectBar';subject.before(subjectBar);subjectBar.append(subject,editCurrent);
  bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','模拟控制');

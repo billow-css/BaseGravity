@@ -9,7 +9,7 @@ async function loadModel(file, files = [], options = {}) {
   const wasPOV = player;
   let ticket = ++serial;
   loading = true;
-  $("ball").textContent = "取消加载";
+  if ($("ball")) $("ball").textContent = "取消加载";
   msg("正在载入模型和贴图…");
   try {
     const saved = typeof file === "string",
@@ -154,7 +154,7 @@ async function loadModel(file, files = [], options = {}) {
   } finally {
     if (ticket === serial) {
       loading = false;
-      $("ball").textContent = sim?.ball
+      if ($("ball")) $("ball").textContent = sim?.ball
         ? storedModel
           ? "返回角色"
           : "载入角色"

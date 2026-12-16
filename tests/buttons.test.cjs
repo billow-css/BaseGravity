@@ -1,0 +1,111 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const html = read('index.html');
+const buttonIds = [...html.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].map(m => m[1]);
+
+function appWithout(removed) {
+  const nodes = new Map(), listeners = new Map();
+  for (const match of html.matchAll(/<([\w-]+)\b([^>]*\bid="([^"]+)"[^>]*)>/g)) {
+    const [, tag, attrs, id] = match;
+    if (removed.has(id)) continue;
+    const attributes = new Map();
+    const node = {
+      tagName: tag.toUpperCase(), children: [], options: [], files: [],
+      value: attrs.match(/\bvalue="([^"]*)"/)?.[1] ?? '50',
+      checked: /\bchecked\b/.test(attrs), hidden: /\bhidden\b/.test(attrs),
+      style: {}, dataset: {}, textContent: '',
+      setAttribute(key, value) { attributes.set(key, value); },
+      getAttribute(key) { return attributes.get(key); },
+      addEventListener() {}, getContext() { return {}; },
+      querySelector() { return null; }, replaceChildren() {}, focus() {},
+      click() { this.clicks = (this.clicks || 0) + 1; this.onclick?.(); },
+    };
+    nodes.set(id, node);
+  }
+  const rig = {
+    ball: true, statue: false, pose: { locks: new Set() },
+    surface: { settings: {}, reset() {} },
+    wake() { this.wakes = (this.wakes || 0) + 1; },
+    tune() {}, reset() {}, push() {},
+  };
+  const env = {
+    document: {
+      getElementById: id => nodes.get(id) || null,
+      querySelector: () => ({ textContent: '' }), addEventListener() {},
+    },
+    window: {
+      pmxPlay: true,
+      addEventListener(type, callback) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(callback);
+      },
+    },
+    localStorage: { getItem: () => null }, setTimeout: () => 0, clearTimeout() {},
+    ResizeObserver: class { observe() {} },
+    requestAnimationFrame() {}, renderer: () => ({}), tick() {},
+    activeGripResponse: () => ({}), viewportFPS: () => ({}),
+    makeRightTouch: () => ({ stop() {} }), fixtureRig: rig,
+    console: { error() {} },
+  };
+  vm.createContext(env);
+  for (const file of ['hybrid/math.js', 'hybrid/motion.js',
+    'hybrid/app/actions.js', 'hybrid/app/carry.js', 'hybrid/app/controls.js',
+    'hybrid/app/parameters.js', 'hybrid/app/grab.js', 'hybrid/app/inspection.js',
+    'hybrid/app/import.js', 'hybrid/app.js', 'hybrid/app/input.js']) {
+    vm.runInContext(read(file), env, { filename: file });
+  }
+  // Replace rendering/model construction only; use real initialization and UI updates.
+  vm.runInContext(`showBall = () => {
+    sim = fixtureRig; mode(false); playerUI();
+    describe({name: 'fixture', nv: 0}, sim, [], 0, null); driveUI();
+  };`, env);
+  vm.runInContext(read('hybrid/app/start.js'), env, { filename: 'hybrid/app/start.js' });
+  return { env, nodes, rig, listeners, run: code => vm.runInContext(code, env) };
+}
+
+test('each index action button can be removed without breaking initialization', () => {
+  for (const id of buttonIds) {
+    const { nodes } = appWithout(new Set([id]));
+    assert.match(nodes.get('state').textContent, /就绪/, id);
+  }
+});
+
+test('all index buttons may be absent while keyboard playback and file input still work', async () => {
+  const { nodes, rig, listeners, run } = appWithout(new Set(buttonIds));
+  assert.equal(nodes.get('state').textContent.includes('就绪'), true);
+  const key = { code: 'KeyK', target: { tagName: 'DIV' }, preventDefault() {} };
+  for (const callback of listeners.get('keydown')) callback(key);
+  assert.equal(run('running'), true);
+  assert.equal(rig.wakes, 1);
+  for (const callback of listeners.get('keydown')) callback(key);
+  assert.equal(run('running'), false);
+  run('runAppAction("single"); runAppAction("folder")');
+  assert.equal(nodes.get('files').clicks, 1);
+  assert.equal(nodes.get('dir').clicks, 1);
+  // Failed imports must also clear loading without requiring the deleted status button.
+  await run('loadModel({name:"invalid.pmx", arrayBuffer:async()=>{throw Error("invalid fixture")}})');
+  assert.equal(run('loading'), false);
+  assert.match(nodes.get('msg').textContent, /载入失败/);
+});
+
+test('buttons still dispatch and VMD synchronization tolerates missing action buttons', () => {
+  const { nodes, rig, run } = appWithout(new Set());
+  nodes.get('play').click();
+  assert.equal(run('running'), true);
+  nodes.get('play').click();
+  assert.equal(run('running'), false);
+  for (const id of ['vmdLoad', 'vmdPlay', 'vmdClear']) nodes.delete(id);
+  rig.action = { gaze: true, response: true, clip: {
+    duration: 2, time: .5, loop: true, weight: .8, name: 'fixture.vmd', playing: true,
+  } };
+  run('const refreshMotion = mountMotionPanel(); refreshMotion()');
+  assert.equal(nodes.get('vmdOptions').hidden, false);
+  assert.equal(nodes.get('vmdTitle').textContent, 'fixture.vmd');
+  nodes.get('gaze').onchange({ target: { checked: false } });
+  assert.equal(rig.action.gaze, false);
+});
