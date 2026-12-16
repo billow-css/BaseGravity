@@ -41,9 +41,9 @@
   const b=document.createElement('button');b.id=id;b.type='button';b.title=label;b.setAttribute('aria-label',label);
   b.innerHTML=(icon?svg(icon):'')+(compact?'':'<span>'+label+'</span>');b.onclick=action;return b
  }
- document.title='PMX Studio';
+ document.title='BaseGravity';
  stage.setAttribute('aria-label','场景，V 切换飞行和 POV，Q 打开资产库，Z 撤销添加，E 或中键旋转，右键或 F 锁定抓取部位，R 全部解锁，Home 视角复位');
- find('.brand').innerHTML='<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#aac6ff" d="M6 1h4v1h2v1h2v1h1v8h-2v1h-2v1H9v1H7v-1H5v-1H3v-1H1V4h1V3h2V2h2Z"/><path fill="#6b93dc" d="M1 5h2v1h2v1h2v1h1v7H7v-1H5v-1H3v-1H1Z"/><path fill="#425f9c" d="M15 5h-2v1h-2v1H9v1H8v7h1v-1h2v-1h2v-1h2Z"/><path fill="white" d="M4 4h2v1H4zm2-1h2v1H6Z"/></svg><div>PMX <b>Studio</b></div>';
+ find('.brand').innerHTML='<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#aac6ff" d="M6 1h4v1h2v1h2v1h1v8h-2v1h-2v1H9v1H7v-1H5v-1H3v-1H1V4h1V3h2V2h2Z"/><path fill="#6b93dc" d="M1 5h2v1h2v1h2v1h1v7H7v-1H5v-1H3v-1H1Z"/><path fill="#425f9c" d="M15 5h-2v1h-2v1H9v1H8v7h1v-1h2v-1h2v-1h2Z"/><path fill="white" d="M4 4h2v1H4zm2-1h2v1H6Z"/></svg><div>BaseGravity</div>';
  const name=document.createElement('span');name.id='who';$id('readout').prepend(name);
  header.insertBefore($id('readout'),tools);
  const picker=button('roster','people','资产库 · Q',()=>open('cast'));
@@ -63,7 +63,7 @@
    const link=document.createElement('a'),date=new Date();
    const stamp=[date.getFullYear(),date.getMonth()+1,date.getDate(),date.getHours(),date.getMinutes(),date.getSeconds(),date.getMilliseconds()]
     .map((v,i)=>String(v).padStart(i===6?3:2,'0')).join('-');
-   link.download='PMX-Studio-'+stamp+'.png';
+   link.download='BaseGravity-'+stamp+'.png';
    link.href=world.toDataURL('image/png');
    if(!link.href.startsWith('data:image/png'))throw Error('PNG');
    document.body.append(link);link.click();link.remove();

@@ -1,4 +1,4 @@
-# PMX Studio
+# BaseGravity
 
 在桌面浏览器里搭一个布娃娃场景。你可以按一下面料看它回弹，抓住手腕把角色提起来，或把几个角色和场景物件放到一起，观察它们怎样碰撞、滑动和落地。
 
@@ -91,7 +91,7 @@ npm test
 - [solver.wasm](desktop/solver.wasm) 负责腰颈限位、手指与附属骨骼、软体接触、抱姿、场景接触和通用求解路径。
 - [physics.wasm](desktop/physics.wasm) 批量计算骨架约束、衣物、层间配对、表情、尾巴碰撞、表面法线、CPU 蒙皮和 BVH 查询。
 
-本版本只分发求解器的二进制文件。网页保留输入、渲染、数据交换、拾取和线程调度。批量计算不可用时，通用求解路径仍需 WebAssembly。
+内核源码与编译工具位于 [kernel/](kernel/README.md)，运行 `npm run build:kernel` 可重新生成求解器。网页保留输入、渲染、数据交换、拾取和线程调度。批量计算不可用时，通用求解路径仍需 WebAssembly。
 
 [内核接入说明](doc/kernel.md) 列出了加载顺序和测试方法。为支持双击打开 HTML，`desktop/physics-data.js` 内嵌两份 WASM 的字节。更换配套模块后执行 `npm run pack:physics` 更新离线副本，再运行 `npm test` 核对。
 

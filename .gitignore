@@ -39,7 +39,7 @@ assets/
 # Transparent hand animation from the PetPet GIF generator
 !desktop/petpet/pet[0-9].gif
 
-# Local native sources and build products stay outside the distribution.
+# Local build products. Kernel source is tracked under kernel/.
 /native/
 /tools/build-physics.cjs
 *.o
@@ -54,3 +54,11 @@ assets/
 /hybrid/surface.js
 /hybrid/ball.js
 /hybrid/player.js
+
+# Kernel source and build outputs
+!/kernel/native/
+!/kernel/native/*.cpp
+!/kernel/native/*.h
+/kernel/physics.wasm
+/kernel/solver.wasm
+/kernel/symbols.json

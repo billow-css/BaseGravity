@@ -1,4 +1,4 @@
-# PMX Studio 内核 1.2.0
+# BaseGravity 内核
 
 此包供桌面网页集成。直接使用布娃娃应用时，请下载 [PMX Studio 完整项目](https://github.com/billow-css/pmx-studio/archive/refs/tags/v1.2.0.zip) 并打开 `index.html`。
 
@@ -50,4 +50,4 @@ console.log(sim.top.p);
 
 在独立包根目录运行 `shasum -a 256 -c SHA256SUMS` 检查文件。更换配套二进制后运行 `node tools/pack-physics.cjs` 重建离线副本。完整项目中可执行 `npm test`，测试包括 Worker 交接、通用与批量求解的一致性以及嵌入字节校验。
 
-求解器以二进制形式分发。打包脚本仅生成离线副本。项目许可见包内 LICENSE。
+完整项目提供 [内核源码和构建工具](../kernel/README.md)。运行 `npm run build:kernel` 重新编译，运行 `npm run pack:physics` 仅更新二进制的离线副本。项目许可见包内 LICENSE。
