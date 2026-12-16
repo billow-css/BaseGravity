@@ -5,7 +5,11 @@ const vm = require('node:vm');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
-const html = read('index.html');
+const index = read('index.html');
+let html = '';
+vm.runInNewContext(read('desktop/shell.js'), {
+  document: { body: { insertAdjacentHTML(_position, markup) { html = markup; } } },
+});
 const buttonIds = [...html.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)].map(m => m[1]);
 
 function appWithout(removed) {
@@ -68,14 +72,14 @@ function appWithout(removed) {
   return { env, nodes, rig, listeners, run: code => vm.runInContext(code, env) };
 }
 
-test('each index action button can be removed without breaking initialization', () => {
+test('each runtime shell action button can be removed without breaking initialization', () => {
   for (const id of buttonIds) {
     const { nodes } = appWithout(new Set([id]));
     assert.match(nodes.get('state').textContent, /就绪/, id);
   }
 });
 
-test('all index buttons may be absent while keyboard playback and file input still work', async () => {
+test('all shell buttons may be absent while keyboard playback and file input still work', async () => {
   const { nodes, rig, listeners, run } = appWithout(new Set(buttonIds));
   assert.equal(nodes.get('state').textContent.includes('就绪'), true);
   const key = { code: 'KeyK', target: { tagName: 'DIV' }, preventDefault() {} };
@@ -95,9 +99,10 @@ test('all index buttons may be absent while keyboard playback and file input sti
 
 test('buttons still dispatch and VMD synchronization tolerates missing action buttons', () => {
   const { nodes, rig, run } = appWithout(new Set());
-  nodes.get('play').click();
+  assert.equal(nodes.has('play'), false);
+  run('runAppAction("play")');
   assert.equal(run('running'), true);
-  nodes.get('play').click();
+  run('runAppAction("play")');
   assert.equal(run('running'), false);
   for (const id of ['vmdLoad', 'vmdPlay', 'vmdClear']) nodes.delete(id);
   rig.action = { gaze: true, response: true, clip: {
@@ -108,4 +113,13 @@ test('buttons still dispatch and VMD synchronization tolerates missing action bu
   assert.equal(nodes.get('vmdTitle').textContent, 'fixture.vmd');
   nodes.get('gaze').onchange({ target: { checked: false } });
   assert.equal(rig.action.gaze, false);
+});
+
+test('index contains no legacy layout and mounts the shell before application initialization', () => {
+  assert.doesNotMatch(index, /<(?:button|main|aside|canvas|style)\b/);
+  assert.ok(index.indexOf('desktop/shell.js') < index.indexOf('hybrid/app.js'));
+  for (const id of ['stage', 'world', 'overlay', 'files', 'dir', 'grav'])
+    assert.match(html, new RegExp('id="' + id + '"'));
+  for (const id of ['ball', 'single', 'folder', 'play', 'push', 'reset', 'playerToggle', 'home'])
+    assert.doesNotMatch(html, new RegExp('<button[^>]*id="' + id + '"'));
 });

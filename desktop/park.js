@@ -73,9 +73,8 @@
  }
  const photo=button('capture','camera','截图 · F8',capture,true);
  const hide=button('hideUI','eye','隐藏界面 · Tab',toggleHUD,true);
- const quick=$id('ball')?button('quick','ball','返回空场景',()=>{runAppAction('ball');close()}):null;
- const resetView=$id('home');
- if(resetView){resetView.innerHTML=svg('home');resetView.title='视角复位 · Home';resetView.setAttribute('aria-label','视角复位')};
+ const quick=button('quick','ball','取消加载',()=>{runAppAction('ball');close()});
+ const resetView=button('home','home','视角复位 · Home',()=>runAppAction('home'),true);
  const panelTitle=document.createElement('h2'),cap=document.createElement('div');
  cap.className='panelTop';cap.append(panelTitle,button('dismiss','close','关闭',close,true));
  const appearance=document.createElement('section');
@@ -102,7 +101,7 @@
  sidebar.prepend(cap);
  const imports=document.createElement('div');imports.id='imports';
  for(const [id,label,icon] of [['folder','导入文件夹','folder'],['single','选择文件','file']]){
-  const b=$id(id);if(!b)continue;b.innerHTML=svg(icon)+label;imports.append(b)
+  imports.append(button(id,icon,label,()=>runAppAction(id)))
  }
  $id('files').accept='.pmx,.vrm,.glb,.fbx,image/*';
  const formats=document.createElement('small');formats.textContent='PMX · VRM · GLB 人形　/　GLB · FBX 物件';
@@ -130,7 +129,6 @@
   const title=document.createElement('h3');title.textContent='场景物件 · '+scene.props.length;
   scenery.replaceChildren(title,...scene.props.map(propControls))
  }
- const back=$id('ball');if(back){cast.append(back);back.addEventListener('click',close)}
  tools.replaceChildren(...[quick,help,settings,photo,hide,full,resetView].filter(Boolean));
  const scene=window.castScene;
  if(scene){
@@ -160,7 +158,7 @@
   window.modelLibrary=mountLibrary(cast,imports);window.closeLibrary=close;
   options.after(scenery)
  }
- const actionButton=(id,ico,label)=>!$id(id)?null:button('do-'+id,ico,label,()=>{runAppAction(id);stage.focus({preventScroll:true})});
+ const actionButton=(id,ico,label)=>button('do-'+id,ico,label,()=>{runAppAction(id);stage.focus({preventScroll:true})});
  const start=actionButton('play','play','播放'),pushBtn=actionButton('push','push','施加推力');
  const resetBtn=actionButton('reset','reset','重置模拟');
  const activeRag=actionButton('activeRag','pulse','主动驱动');
@@ -213,12 +211,11 @@
    quick.hidden=!loading;quick.innerHTML=svg(loading?'close':'ball');
    quick.title=loading?'取消加载':'返回空场景';quick.setAttribute('aria-label',quick.title)
   }
-  back?.classList.toggle('omit',true);
   if(start){start.innerHTML=svg(running?'pause':'play');start.title=(running?'暂停':now?'继续':'播放')+' · K'}
   if(pushBtn){
    pushBtn.hidden=ball||player&&!experimentsOn();
    pushBtn.innerHTML=svg(player&&!ball?'motion':'push');
-   pushBtn.title=($id('push')?.textContent||'施加推力').replace(/^↗　/,'').replace(/ H$/,' · H')
+   pushBtn.title=pushLabel().replace(/^↗　/,'').replace(/ H$/,' · H')
   }
   for(const b of [start,pushBtn].filter(Boolean))b.setAttribute('aria-label',b.title)
   flight.setAttribute('aria-pressed',!player);pov.setAttribute('aria-pressed',player);

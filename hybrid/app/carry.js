@@ -71,16 +71,7 @@ function playerUI() {
   }
   if (pushButton) {
     pushButton.hidden = player && !sim.ball && !experimentsOn();
-    pushButton.textContent =
-      player && !sim.ball && experimentsOn()
-      ? carry
-        ? !carry.attached
-          ? "取消 H"
-          : carry.lowering
-            ? "放下中"
-            : "放下 H"
-        : "角色托举 H"
-      : "↗　施加推力";
+    pushButton.textContent = pushLabel();
   }
   updateState();
   dirty = true;

@@ -100,3 +100,10 @@ function updateState() {
     (count ? " · 已锁定 " + count : "");
 }
 
+
+function pushLabel() {
+  if (!player || sim.ball || !experimentsOn()) return "↗　施加推力";
+  if (!carry) return "角色托举 H";
+  if (!carry.attached) return "取消 H";
+  return carry.lowering ? "放下中" : "放下 H";
+}
