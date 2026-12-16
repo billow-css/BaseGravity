@@ -74,6 +74,11 @@ function meter() {
             ? "按住 E 或中键旋转 · 右键或 F 锁定"
             : "按住 Z 旋转 · X 锁定";
   }
+  if (drag?.cloth) {
+    const { taut, extension } = drag.cloth;
+    $("contactArea").textContent = taut ? "布料绷紧 · " + drag.a.label : "布料形变";
+    $("depthInfo").textContent = "牵引行程 " + Math.round(extension * 1000) + " mm";
+  }
   if (drag?.arms && !pointer && !fingerDrag) {
     $("contactArea").textContent = drag.pair
       ? "双手联动 · 间距 " + Math.round(drag.spacing * 100) + " cm"

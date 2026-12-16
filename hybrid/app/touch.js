@@ -64,7 +64,7 @@ function makeRightTouch() {
     const { hit, owner, dir } = trace(x, y);
     if (!hit || (carry && owner && owner.r !== sim)) return false;
     if (owner && !carry) window.castScene.activate(owner);
-    if (sim.statue) return false;
+    if (sim.statue || sim.surface.clothRole?.(hit) === "collision") return false;
     stop();
     handAt = null;
     mouthHover = null;
@@ -131,7 +131,7 @@ function makeRightTouch() {
     p.last = dir;
     const { hit, owner } = trace(p.x, p.y),
       s = p.surface;
-    const same = hit && (!owner || owner.r === sim);
+    const same = hit && (!owner || owner.r === sim) && s.clothRole?.(hit) !== "collision";
     const connected =
       same && p.depth !== null && Math.abs(hit.d - p.depth) < 0.18;
     if (!connected) {

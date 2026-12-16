@@ -1,4 +1,4 @@
- function advance(dt,live){
+ function advance(dt,live,drag){
   for(const shape of morphs)shape.step(dt);
   if(hook)solveContact(hook,true,dt,live);
   if(second)solveContact(second,true,dt,live);
@@ -8,7 +8,10 @@
    solveContact(c,pressing,dt,false)
   }
   trail=trail.filter(c=>c.x>.00002||len(c.tangent)>.0002);
-  clothStep(dt,live);tick++
+  clothStep(dt,live);
+  if(panel)advancePanel(dt,live,drag?.cloth?.panel?drag:null);
+  if(drag?.cloth&&!drag.cloth.panel)pullCloth(drag,dt,live);
+  tick++
  }
  let outputVersion=0,lastCloth,lastStiffness,lastLive;
  function needsDisplay(live){
@@ -17,6 +20,7 @@
  function display(live){
   outputVersion++;lastCloth=settings.cloth;lastStiffness=settings.stiffness;lastLive=live;
   out.fill(0);clothDraw();
+  if(panel&&settings.cloth&&panel.ready)drawPanel();
   let headTotal=hook?.s.head?hook.x:0,layerTotal=hook?.s.layer?hook.x:0;
   if(second?.s.head)headTotal+=second.x;
   if(second?.s.layer)layerTotal+=second.x;
@@ -86,6 +90,7 @@
    kernel.cloth.fill(0);kernel.targets.fill(0);
    for(let i=0;i<nodes.length;i++)kernel.cloth[9*i]=NaN
   }else for(const n of nodes){n.p=null;n.v=[0,0,0];n.d=[0,0,0];n.target=[0,0,0]}
+  if(panel)panel.ready=false;
   hook=second=null;trail=[];sync();display(false)
  }
  reset();
@@ -98,7 +103,7 @@
    if(n.p)cloth.set(n.p,j);else cloth[j]=NaN;
    cloth.set(n.v,j+3);cloth.set(n.d,j+6)
   });
-  return {cloth,tick,shapes:morphs.map(m=>[m.x,m.v,m.target]),
+  return {cloth,panel:panel?.ready?panel.state.slice():null,tick,shapes:morphs.map(m=>[m.x,m.v,m.target]),
    trail:trail.map(({hit,s,x,v,n,tangent,patch,creep,frame})=>({
     hit:{ids:hit.ids,dir:hit.dir,m:mats.indexOf(hit.m)},s:{layer:s.layer,head:s.head,joint:s.joint},
     x,v,n,tangent,patch,creep,frame
@@ -107,6 +112,7 @@
  function applyDynamics(state){
   const {cloth,shapes}=state;
   tick=state.tick;
+  if(panel){panel.ready=!!state.panel;if(panel.ready)panel.state.set(state.panel)}
   if(kernel)kernel.cloth.set(cloth);else nodes.forEach((n,i)=>{
    const j=i*9;
    if(Number.isNaN(cloth[j]))n.p=null;

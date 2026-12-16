@@ -59,6 +59,7 @@
   return {stored,pushed:false}
  }
  function nudge(hit,dir,strength=1){
+  if(clothRole(hit)==='collision')return false;
   const patch=support(hit);
   // A tap presses the surface briefly even if down and up straddle no
   // physics frame. Keep it independent of the current left-hand grab.

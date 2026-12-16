@@ -57,6 +57,7 @@ function rigWorkerMain(){
    s.sync();s.floorContacts(dt);s.display(true);
    const dynamics=s.captureDynamics(),base=s.base.slice(),out=s.out.slice();
    transfer.push(base.buffer,out.buffer,dynamics.cloth.buffer);
+   if(dynamics.panel)transfer.push(dynamics.panel.buffer);
    results.push({backend:s.backend,state:r.snapshot(),contacts:actor.contacts||0,dynamics,base,out,residual:s.residual})
   }
   self.postMessage(results,transfer)
@@ -134,7 +135,7 @@ function createRigPool(){
    try{
     const jobs=group.map(a=>{
      const key=id(a),{bones,data,nv,faces,mats,jaw,corners,upper,presets}=a.model,r=a.r,s=r.surface;
-     const model=lane.rigs.has(key)?null:{bones,data,nv,faces,mats,jaw,corners,upper,presets,manualParts:a.model.manualParts};
+     const model=lane.rigs.has(key)?null:{bones,data,nv,faces,mats,jaw,corners,upper,presets,manualParts:a.model.manualParts,clothRegions:a.model.clothRegions,clothMerges:a.model.clothMerges};
      const dynamics=lane.rigs.get(key)===s.outputVersion?null:s.captureDynamics();
      return {id:key,model,scale:r.scale,previous:dynamics?s.out:null,mask:model?s.alphaMasks:null,dynamics,
       noGravity:r.noGravity,blend:a.shapes?.length>1?a.shapes:null,settings:s.settings,preset:s.presetName,hidden:mats.map(m=>m.hidden),state:r.snapshot(),peers:a.peers.map(b=>geometry(lane,b)),

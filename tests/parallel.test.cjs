@@ -53,7 +53,7 @@ test('parallel rig matches serial substeps with changing mesh snapshots and plat
  assert.equal(pool.start([a,peer],peer.r,[],null,1,9.8),null)
 });
 const portableSurface=portable.hybridSurface;
-async function dressed(n=6,surface=hybridSurface,factory=surface===portableSurface?portable.rig:rig){
+async function dressed(n=6,surface=hybridSurface,factory=surface===portableSurface?portable.rig:rig,marked=false){
  const {model}=await window.readAsset(new File([glb(1)],'shirt.vrm'));
  const data=Array.from(model.data),faces=Array.from(model.faces);
  const bone=model.bones.findIndex(b=>b.label==='chest');
@@ -67,6 +67,7 @@ async function dressed(n=6,surface=hybridSurface,factory=surface===portableSurfa
   model.mats.push({label,start,size:faces.length-start,color:[1,1,1,1],tex:-1})
  }
  Object.assign(model,{data:new Float32Array(data),faces:new Uint32Array(faces),nv:data.length/16});
+ if(marked)model.clothRegions={3:{role:'grab',points:{[model.faces[model.mats[3].start]]:'fixed'}}};
  const r=factory(model);r.reset(1.3);
  const s=r.surface=surface(model,r);
  assert.ok(s.clothCount>0);
@@ -91,7 +92,7 @@ test('skinned tail matches serial simulation after worker handoff',async t=>{
 });
 test('worker cloth, released pressure, morphs, skinning and picking survive handoff',async t=>{
  const pool=createRigPool();t.after(()=>pool.clear());
- const [a,b]=await Promise.all([dressed(),dressed(6,portableSurface)]);
+ const [a,b]=await Promise.all([dressed(6,hybridSurface,rig,true),dressed(6,portableSurface,portable.rig,true)]);
  const x=a.r.surface,y=b.r.surface;
  assert.equal(x.backend,"wasm");assert.equal(y.backend,"portable");
  for(let i=0;i<24;i++){

@@ -77,7 +77,7 @@ async function tick(t) {
       const batch =
         running && window.castScene?.dispatch?.(steps, +$("grav").value, dt);
       for (let step = 0; step < steps; step++) {
-        surf.advance(1 / 120, running);
+        surf.advance(1 / 120, running, drag);
         const fingers = fingerDrag || (surf.hook?.palm ? surf.hook : null);
         if (running) {
           const support = stepCarry(1 / 120);

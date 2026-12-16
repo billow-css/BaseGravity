@@ -8,7 +8,7 @@ function physicsInstance(pages,phase=()=>{}){
   return {memory,api}
 }
 function createSurfaceKernel(model,pairs,material,size,layout){
- const {heads,links,to,headMask,layerMask,nodes,edges,smooth,clothIds,fur,points,capsules}=layout;
+ const {heads,links,to,headMask,layerMask,panel,nodes,edges,smooth,clothIds,fur,points,capsules}=layout;
  if(typeof WebAssembly==='undefined'||typeof physicsBytes==='undefined'||!size)return null;
  const {nv,data,mats}=model,count=pairs.length;
  const pairStart=64,vertices=pairStart+count*96,matrices=vertices+data.byteLength;
@@ -18,7 +18,11 @@ function createSurfaceKernel(model,pairs,material,size,layout){
  const target=state+72*nodes.length,info=target+24*nodes.length,edge=info+16*nodes.length;
  const patches=edge+8*edges.length,tail=patches+64*clothIds.length;
  const pts=tail+32*fur.length,caps=pts+24*points.length;
- const rows=caps+56*capsules.length,batch=4096;
+ const pn=panel?.count||0,pc=panel?.edges.length||0;
+ const radii=caps+56*capsules.length,ps=radii+8*pn*capsules.length;
+ const pi=ps+72*pn,pe=pi+40*pn,hash=pe+40*pc;
+ const buckets=pn?2**Math.ceil(Math.log2(Math.max(64,pn*2))):0,next=hash+4*buckets;
+ const rows=Math.ceil((next+4*pn)/8)*8,batch=4096;
  const pages=Math.ceil((rows+32*batch)/65536);
  if(pages>2048)return null;
  try{
@@ -32,9 +36,23 @@ function createSurfaceKernel(model,pairs,material,size,layout){
   for(let i=0;i<nv;i++)soft[i]=headMask[i]|layerMask[i];
   const cloth=new Float64Array(mem,state,nodes.length*9);
   const targets=new Float64Array(mem,target,nodes.length*3);
+  function writeCapsules(bind){
+   capsules.forEach(({a,b,r},i)=>{
+    const j=caps/8+i*7;
+    doubles.set(bind&&a.r||a.p,j);doubles.set(bind&&b.r||b.p,j+3);doubles[j+6]=r
+   })
+  }
+  if(panel){
+   panel.state=new Float64Array(mem,ps,pn*9);
+   doubles.set(panel.info,pi/8);
+   panel.edges.forEach((e,i)=>doubles.set(e,pe/8+5*i));
+   writeCapsules(true);
+   api.panelBind(radii,pi,pn,vertices,caps,capsules.length)
+  }
   const nodeIndex=new Map(nodes.map((node,i)=>[node,i]));
   nodes.forEach((node,i)=>{
    ints[info/4+4*i]=node.i;doubles[info/8+2*i+1]=node.w;
+   node.v=cloth.subarray(i*9+3,i*9+6);
    node.d=cloth.subarray(i*9+6,i*9+9);node.target=targets.subarray(i*3,i*3+3)
   });
   edges.forEach(([a,b],i)=>{ints[edge/4+2*i]=nodeIndex.get(a);ints[edge/4+2*i+1]=nodeIndex.get(b)});
@@ -71,6 +89,15 @@ function createSurfaceKernel(model,pairs,material,size,layout){
   }
   return {
    cloth,targets,
+   stepPanel(dt,g,live,src,grip,goal){
+    base.set(src);
+    writeCapsules(false);
+    api.panelStep(ps,pi,pn,pe,pc,positions,vertices,caps,capsules.length,radii,hash,next,buckets-1,
+     dt,g,+live,+panel.ready,grip,...goal)
+   },
+   drawPanel(src,dst){
+    base.set(src);out.set(dst);api.panelDraw(ps,pi,pn,positions,offsets);dst.set(out)
+   },
    morph(list,m,dst,scale,x){
     pose.set(m);out.set(dst);
     batches(list,4,count=>api.morph(rows,count,vertices,matrices,size,offsets,nv,scale,x));
@@ -92,10 +119,7 @@ function createSurfaceKernel(model,pairs,material,size,layout){
    },
    compress(src,dst){
     points.forEach(({p},i)=>doubles.set(p,pts/8+i*3));
-    capsules.forEach(({a,b,r},i)=>{
-     const ptr=caps/8+i*7;
-     doubles.set(a.p,ptr);doubles.set(b.p,ptr+3);doubles[ptr+6]=r
-    });
+    writeCapsules(false);
     base.set(src);out.set(dst);api.compress(tail,fur.length,pts,caps,capsules.length,positions,offsets);dst.set(out)
    },
    floor(src,dst,cover){

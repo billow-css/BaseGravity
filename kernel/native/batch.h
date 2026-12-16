@@ -52,6 +52,7 @@ EXPORT(fabric) void fabric(Cloth* state,int n,const Patch* info,V* target,const 
  for(int i=0;i<n;i++){
   auto& a=state[i];
   if(!loose){a.p.x=__builtin_nan("");a.v={};a.d={};target[i]={};continue;}
+  if(info[i].w<0){a.p=xyz(base+3*info[i].id);target[i]={};continue;}
   const double k=loose*info[i].w,spring=180+1050*(1-k),drag=2*__builtin_sqrt(spring),h=dt*dt;
   const double follow=1/(1+dt*drag+h*spring);
   const V pos=xyz(base+3*info[i].id);
@@ -73,11 +74,13 @@ EXPORT(fabric) void fabric(Cloth* state,int n,const Patch* info,V* target,const 
   const V x=b.p-a.p,d=b.d-a.d,y=x+d;
   const double k=.29*(1-x.length()/maxi(.00001,y.length()));
   const V v=y*k+d*.038;
-  a.d=a.d+v;b.d=b.d-v;
+  if(info[edge[2*i]].w>=0)a.d=a.d+v;
+  if(info[edge[2*i+1]].w>=0)b.d=b.d-v;
  }
  for(int i=0;i<n;i++){
+  if(info[i].w<0)continue;
   auto& a=state[i];double mag=a.d.length();
-  if(mag>.04*loose){a.d=a.d*(.04*loose/mag);a.v=a.v*.65;}
+  if(mag>.04*loose)a.d=a.d*(mini(.092,.04*loose+.86*(mag-.04*loose))/mag);
   const float* v=data+info[i].id*16;
   if(v[8]>=0&&v[8]<size/16){
    const float* m=pose+int(v[8])*16;

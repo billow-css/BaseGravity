@@ -174,14 +174,16 @@ window.studio=(()=>{
   if(!a.detached&&!scene.actors.includes(a))return report(Error('角色已移除'));
   if(!preview.finishDraft())return;
   const {parts,accessoryGroups}=accessoryProfile(editing.preview.accessories);
-  const {namedParts,roles,values:physics,manualParts,chainConfig,custom:customGroups}=editing.preview;
-  const profile={...describeAsset(a),parts,accessoryGroups,namedParts,roles,physics,manualParts,chainConfig,customGroups,active:$('autoDrive').checked};
+  const {namedParts,roles,values:physics,manualParts,clothRegions,clothMerges,chainConfig,custom:customGroups}=editing.preview;
+  const profile={...describeAsset(a),parts,accessoryGroups,namedParts,roles,physics,manualParts,clothRegions,clothMerges,chainConfig,customGroups,active:$('autoDrive').checked};
    const restored=editing.preview.hiddenAccessories;
    profile.hidden=profile.hidden.filter(id=>!restored.has(id)||Object.hasOwn(parts,id));
    $('saveEdit').disabled=$('cancelEdit').disabled=true;
   try{
-   const changed=JSON.stringify(manualParts)!==JSON.stringify(a.model.manualParts||[]);
-   const replacement=changed&&(!a.detached||a.draft)?rebuildBinding(a.model,a.r,manualParts,a.args[2]):null;
+   const changed=JSON.stringify(manualParts)!==JSON.stringify(a.model.manualParts||[])||
+    JSON.stringify(clothRegions)!==JSON.stringify(a.model.clothRegions||{})||
+    JSON.stringify(clothMerges)!==JSON.stringify(a.model.clothMerges||[]);
+   const replacement=changed&&(!a.detached||a.draft)?rebuildBinding({...a.model,clothRegions,clothMerges},a.r,manualParts,a.args[2]):null;
    const portrait=a.draft?preview.portrait():null;
    const card=await lib.saveProfile(a.r.assetId,{...portrait,title:$('assetTitle').value.trim()||a.title,profile},copy);
    const first=a.draft;

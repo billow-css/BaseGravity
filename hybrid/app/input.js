@@ -69,6 +69,13 @@ stage.onpointerdown = (e) => {
       stage.style.cursor = "grabbing";
       return;
     }
+    const fabric = s.clothGrip(hit);
+    if (fabric) {
+      if (fabric.blocked || drag?.arms) return;
+      startGrab({ ...fabric, x, y, cam, z: cam.project(fabric.start)[2] }, x, y);
+      stage.style.cursor = "grabbing";
+      return;
+    }
     const c = s.start(hit);
     const digit = c.palm ? null : sim.hands?.pick(hit);
     const handle = drag?.arms && heldSide(c.s, digit, c.palm);

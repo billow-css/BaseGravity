@@ -37,7 +37,7 @@ function grabContact(p, x, y) {
 
 function startGrab(d, x, y) {
   if (sim.statue) sim.pose.thaw();
-  else if (sim.pose.fixed.has(d.a)) sim.pose.thaw(d.a);
+  else if (!d.cloth && sim.pose.fixed.has(d.a)) sim.pose.thaw(d.a);
   drag = d;
   d.px = x;
   d.py = y;
@@ -55,7 +55,7 @@ function startGrab(d, x, y) {
 }
 
 function rotateGrab() {
-  if (!drag || drag.arms || drag.turning) return;
+  if (!drag || drag.arms || drag.cloth || drag.turning) return;
   sim.pose.begin(drag, cam);
   drag.turning = true;
   drag.turnX = drag.px;

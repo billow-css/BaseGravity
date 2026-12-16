@@ -90,7 +90,12 @@ function liverPreview(win,panel){
   set tab(value){tab=value},
   set scope(value){scope=value}
  });
- const {button,choose,select,reveal,renderParts,reflect,related,inspectMesh}=createLiverTree({
+ const cloth=liverClothEditor({
+  get session(){return session},get settings(){return settings},get playing(){return playing},
+  get meshSelection(){return meshSelection},get button(){return button},get inspect(){return inspect},
+  get renderParts(){return renderParts},record,set redraw(value){redraw=value}
+ });
+ const {button,choose,select,reveal,renderParts,reflect,related,inspectMesh}=createLiverTree({cloth,
   get accessoryListPanel(){return accessoryListPanel},
   get activePart(){return activePart},
   get collapsed(){return collapsed},
@@ -218,7 +223,7 @@ function liverPreview(win,panel){
  function snapshot(){
   const chainConfig={...session.chainConfig};
   if(!Object.keys(chainConfig.joints||{}).length)delete chainConfig.joints;
-  return JSON.stringify({title:$('assetTitle').value,accessories:session.accessories,namedParts:session.namedParts,manualParts:session.manualParts,chainConfig,custom:session.custom,values:session.values,active:$('autoDrive').checked})
+  return JSON.stringify({title:$('assetTitle').value,accessories:session.accessories,namedParts:session.namedParts,manualParts:session.manualParts,clothRegions:session.clothRegions,clothMerges:session.clothMerges,chainConfig,custom:session.custom,values:session.values,active:$('autoDrive').checked})
  }
  function modified(){return !!session&&(snapshot()!==baseline||draftChanged())}
  function updateCaption(){
@@ -240,6 +245,12 @@ function liverPreview(win,panel){
   $('assetTitle').value=item.title;
   session.accessories=item.accessories;syncAccessoryVisibility();session.namedParts=item.namedParts;activePart=null;
   if(JSON.stringify(item.manualParts)!==JSON.stringify(session.manualParts))rebind(item.manualParts);
+  if(JSON.stringify(item.clothRegions)!==JSON.stringify(session.clothRegions)){
+   run(false);session.clothRegions=item.clothRegions;session.clothDirty=true
+  }
+  if(JSON.stringify(item.clothMerges)!==JSON.stringify(session.clothMerges)){
+   run(false);session.clothMerges=item.clothMerges||[];session.clothDirty=true
+  }
   session.chainConfig=item.chainConfig;session.custom=item.custom;
   applyChainSettings(session.r,session.chainConfig);renderParts();
   if(scope&&![...selected].every(i=>partData.byBone[i]?.family===scope))scope=null;
@@ -302,21 +313,12 @@ function liverPreview(win,panel){
   const fit=liverFrame(framePoints(all),viewport.clientWidth,viewport.clientHeight,session.r.height);
   if(fit){Object.assign(view,fit);showHint(null);redraw=true;overlay.focus()}
  }
- function cameraFor(w,h){
-  const {az,el,d,target}=view;
-  const forwardV=[-Math.sin(az)*Math.cos(el),-Math.sin(el),-Math.cos(az)*Math.cos(el)];
-  const rightV=[Math.cos(az),0,-Math.sin(az)],upV=cross(rightV,forwardV),eye=sub(target,mul(forwardV,d));
-  return {forwardV,rightV,upV,eye,scaleV:[2.5*h/w,2.5],project(p){
-   const v=sub(p,eye),z=dot(v,forwardV),f=h*1.25/Math.max(.01,z);
-   return [w/2+dot(v,rightV)*f,h/2-dot(v,upV)*f,z,f]
-  }}
- }
  let painted=false;
  function paint(){
   const w=viewport.clientWidth,h=viewport.clientHeight,dpr=Math.min(devicePixelRatio,2);
   if(!w||!h)return;
   for(const c of [canvas,overlay])if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
-  const c=view.cam=cameraFor(w,h),{model,r}=session;
+  const c=view.cam=liverCamera(view,w,h),{model,r}=session;
   canvas.liverHighlight=tab===meshTab?{selected:new Set([...meshSelection].map(id=>model.mats[id])),hover:hover?.material}:null;
   gpu.draw(c,true);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.lineCap='round';
   function line(a,b,color,width){
@@ -338,7 +340,8 @@ function liverPreview(win,panel){
    line(parent,p,'#132a4166',highlight?6:3);line(parent,p,color,highlight?3:1);
    ctx.fillStyle=color;ctx.beginPath();ctx.arc(p[0],p[1],highlight?5:2,0,Math.PI*2);ctx.fill()
   });
-  status.textContent=(steps/120).toFixed(2)+' s';status.title=model.bones.length+' 根骨骼';
+  if(tab===meshTab&&!playing&&!draft)cloth.draw(ctx,c);
+  status.textContent=grab?.cloth?(grab.cloth.taut?'已绷紧':'形变中'):(steps/120).toFixed(2)+' s';status.title=model.bones.length+' 根骨骼';
   painted=true;redraw=false
  }
  const previewGrip=activeGripResponse();
@@ -355,11 +358,12 @@ function liverPreview(win,panel){
  trial.id='lvWristDemo';trial.title='重置预览后站稳、抬腕、释放。仅在演示中临时启用主动驱动。';
  demoBox.append(assistLabel,trial);
  function advance(n){
+  cloth.prepare();
   const {r}=session,s=r.surface;
   for(let i=0;i<n;i++){
    const grip=demo?demo():grab;
    if(grip===false){run(false);break}
-   s.advance(1/120,true);previewGrip.step(r,1/120,s.settings.g,grip,assist.checked);steps++
+   s.advance(1/120,true,grip);previewGrip.step(r,1/120,s.settings.g,grip,assist.checked);steps++
   }
   s.sync();s.floorContacts(n/120);s.display(true);redraw=true
  }
@@ -377,6 +381,7 @@ function liverPreview(win,panel){
   raf=requestAnimationFrame(frame)
  }
  function run(on){
+  if(on)cloth.prepare();
   previewGrip.reset();
   if(!on&&demo){demo=null;session.r.drive.enabled=$('autoDrive').checked}
   trial.textContent=demo?'停止演示':'抬腕演示';
@@ -392,11 +397,14 @@ function liverPreview(win,panel){
  $('autoDrive').onchange=()=>{session.r.drive.enabled=$('autoDrive').checked;redraw=true};
  const hint=document.createElement('span');hint.className='lvHint';hint.hidden=true;viewport.append(hint);
  let hover=null,pendingHover=null;
+ function hitAt(x,y){
+  const c=view.cam,w=viewport.clientWidth,h=viewport.clientHeight;
+  const dir=unit(add(c.forwardV,add(mul(c.rightV,(x-w/2)/(h*1.25)),mul(c.upV,(h/2-y)/(h*1.25)))));
+  return session.r.surface.pick(c.eye,dir)
+ }
  function pickPart(x,y){
   if(tab!==1){
-   const c=view.cam,w=viewport.clientWidth,h=viewport.clientHeight;
-   const dir=unit(add(c.forwardV,add(mul(c.rightV,(x-w/2)/(h*1.25)),mul(c.upV,(h/2-y)/(h*1.25)))));
-   const hit=session.r.surface.pick(c.eye,dir);
+   const hit=hitAt(x,y);
    if(tab===meshTab)return session.surfaces.byMaterial.get(hit?.m)?.id??-1;
    if(hit)return liverSurfaceBone(hit,session.model.data,partData.byBone)
   }
@@ -428,6 +436,11 @@ function liverPreview(win,panel){
   const x=e.offsetX,y=e.offsetY,c=view.cam;
   showHint(null);overlay.setPointerCapture(e.pointerId);pointer={x,y,pan:e.button===1};
   if(e.button||demo)return;
+  if(!playing&&tab===meshTab&&!draft&&e.altKey){pointer.brush=true;pointer.changed=cloth.stroke(hitAt(x,y));return}
+  if(playing){
+   const hit=hitAt(x,y),fabric=hit&&session.r.surface.clothGrip(hit);
+   if(fabric){if(!fabric.blocked){grab=fabric;pointer.f=c.project(grab.start)[3]}else pointer=null;return}
+  }
   const index=pickPart(x,y);
   if(index>=0){select(index,e.shiftKey);if(!playing){pointer=null;return}}
   else if(!draft&&!playing&&!e.shiftKey)choose([]);
@@ -445,13 +458,14 @@ function liverPreview(win,panel){
    return
   }
   const x=e.offsetX,y=e.offsetY,dx=x-pointer.x,dy=y-pointer.y;pointer.x=x;pointer.y=y;
+  if(pointer.brush){if(cloth.stroke(hitAt(x,y)))pointer.changed=true;return}
   if(grab||pointer.pan){
    const c=view.cam,delta=mul(sub(mul(c.rightV,dx),mul(c.upV,dy)),1/(pointer.f||viewport.clientHeight*1.25/view.d));
    if(grab)grab.target=add(grab.target,delta);else view.target=sub(view.target,delta)
   }else{view.az-=dx*.008;view.el=clamp(view.el+dy*.008,-1.5,1.5)}
   redraw=true
  };
- overlay.onlostpointercapture=overlay.onpointercancel=()=>{grab=pointer=null};
+ overlay.onlostpointercapture=overlay.onpointercancel=()=>{if(pointer?.changed)cloth.change();grab=pointer=null};
  overlay.onwheel=e=>{e.preventDefault();view.d=clamp(view.d*Math.exp(e.deltaY*.001),.25,30);redraw=true};
  new ResizeObserver(()=>redraw=true).observe(viewport);
  win.addEventListener('keydown',e=>{
@@ -467,11 +481,11 @@ function liverPreview(win,panel){
  return {canvas,flags,modified,finishDraft,portrait(){try{return gpu.portrait(session.r)}catch{return null}},refresh(){redraw=true},open(a,roles,parts){
   fps.reset();painted=false;demo=null;assist.checked=false;
   gpu??=renderer(canvas);
-  const model={...a.model,bones:a.model.bones.map(b=>({...b})),data:a.model.data.slice(),mats:a.model.mats.map(m=>({...m,color:m.color.slice()}))};
+  const model={...a.model,clothRegions:structuredClone(a.profile.clothRegions||{}),clothMerges:structuredClone(a.profile.clothMerges||[]),bones:a.model.bones.map(b=>({...b})),data:a.model.data.slice(),mats:a.model.mats.map(m=>({...m,color:m.color.slice()}))};
   const r=rig(model,true);r.scale=a.r.scale;r.surface=hybridSurface(model,r,a.args[2]);
   r.surface.settings.g=a.r.noGravity?0:+$('grav').value;
   gpu.upload(model,r,a.args[2]);selected=new Set();meshSelection.clear();
-  draft=null;activePart=null;session={r,model,namedParts:liverNamedParts(a.profile.namedParts,model.bones),accessories:accessoryList(model.mats,parts,a.profile.accessoryGroups),surfaces:liverRegions(model),roles,images:a.args[2],manualParts:model.manualParts||[],values:liverSettings(a.profile),custom:structuredClone(a.profile.customGroups||{}),chainConfig:structuredClone(a.profile.chainConfig||{})};
+  draft=null;activePart=null;session={r,model,clothRegions:structuredClone(model.clothRegions),clothMerges:structuredClone(model.clothMerges),namedParts:liverNamedParts(a.profile.namedParts,model.bones),accessories:accessoryList(model.mats,parts,a.profile.accessoryGroups),surfaces:liverRegions(model),roles,images:a.args[2],manualParts:model.manualParts||[],values:liverSettings(a.profile),custom:structuredClone(a.profile.customGroups||{}),chainConfig:structuredClone(a.profile.chainConfig||{})};
   session.hiddenAccessories=new Set(session.accessories.flatMap(item=>item.ids).filter(id=>model.mats[id].hidden));
   applyChainSettings(r,session.chainConfig);
   for(const [key,input] of Object.entries(controls)){

@@ -20,21 +20,30 @@ function hybridSurface(model,rig,images=[],alphaMasks=null){
   if(rig.ball||m.color[3]<.12||m.expressionLayer)return 0;
   const name=(m.label+' '+(m.english||'')).normalize('NFKC');
   if(/inner|underwear|undershirt|衬衫|襯衫|内衣|下着|インナー/i.test(name))return 2;
-  if(/jacket|pant|hood|vest|topzip|scarf|cloth|dress|skirt|coat|shorts|trouser|sleeve|sweater|uniform|outfit|blouse|sock|stocking|tights|garment|衣|服|袖|裙|裤|褲|袜|襪|布料|スカート|マフラー|ズボン|タイツ|ジャケット|コート|セーター|ソックス|上着/i.test(name))return 3;
+  if(/jacket|pant|hood|vest|topzip|scarf|cloth|dress|skirt|coat|shorts|trouser|sleeve|cuff|sweater|uniform|outfit|blouse|sock|stocking|tights|garment|衣|服|袖|裙|裤|褲|袜|襪|布料|スカート|マフラー|ズボン|タイツ|ジャケット|コート|セーター|ソックス|上着/i.test(name))return 3;
   if(/shirt|シャツ/i.test(name))return 2;
   if(/skin|body|肌|素体|素體|身体|身體|皮肤|皮膚|ボディ/i.test(name))return 1;
   if(/hair|face|eye|lip|mouth|tooth|teeth|tongue|lash|brow|horn|wing|tail|paw|claw|shoe|boot|glove|glass|mask|emo[-_]|emotion|髪|髮|头发|顔|脸|眼|瞳|睫|眉|口|歯|舌|肉球|肉垫|肉墊|掌垫|足裏|手套|手袋|鞋|靴|尻尾|尾巴/i.test(name))return 0;
   return -1
  });
+ const regions=model.clothRegions||{};
+ const marks=new Uint8Array(nv);
+ const roles=['auto','fixed','grab','collision','transition','free'];
+ function clothMark(config,id){
+  return Math.max(0,roles.indexOf(config.points?.[id]||config.role))
+ }
  const fabrics=new Set(mats.filter((m,i)=>layers[i]>=2));
  const isCloth=m=>fabrics.has(m);
  mats.forEach((m,mi)=>{
   if(m.color[3]<.12)return;
-  const cloth=isCloth(m);
+  const cloth=isCloth(m),config=regions[mi];
+  if(config&&!m.expressionLayer&&layers[mi]<=0)layers[mi]=-1;
   for(let j=m.start;j<m.start+m.size;j+=3){
    for(let k=0;k<3;k++){
     const a=faces[j+k],b=faces[j+(k+1)%3];
-    join(a,b);join(b,a);material[a]=mi;if(cloth)fabric[a]=1
+    join(a,b);join(b,a);material[a]=mi;
+    if(config&&!m.expressionLayer)marks[a]=clothMark(config,a);
+    if(cloth||marks[a])fabric[a]=1
    }
   }
  });
@@ -98,7 +107,9 @@ function hybridSurface(model,rig,images=[],alphaMasks=null){
  const headLimit=radius=>Math.min(.012,radius*.30);
 // #include "surface/morphs.js"
 // #include "surface/forces.js"
+// #include "surface/panels.js"
 // #include "surface/cloth.js"
+// #include "surface/traction.js"
 // #include "surface/layers.js"
  // A broad tail can brush a limb even when its centreline is clear.
  // Compress the fur on the side facing the capsule. Keep the seam at
@@ -123,7 +134,7 @@ function hybridSurface(model,rig,images=[],alphaMasks=null){
  }
  const kernel=typeof createSurfaceKernel==='function'
   ?createSurfaceKernel(model,covered,material,rig.skin().length,
-    {heads,links,to,headMask,layerMask,nodes,edges,smooth,clothIds,fur,points:rig.P||[],capsules:rig.capsules}):null;
+    {heads,links,to,headMask,layerMask,panel,nodes,edges,smooth,clothIds,fur,points:rig.P||[],capsules:rig.capsules}):null;
  if(kernel){covered.length=0;smooth.length=0}
  function compressFur(){
   if(kernel)return kernel.compress(base,out);
@@ -157,7 +168,7 @@ function hybridSurface(model,rig,images=[],alphaMasks=null){
   for(const a of rig.body)floorGroups.set(a,[]);
   const seen=new Set();
   for(let i=0;i<nv;i++){
-   if(material[i]<0||tailMask[i])continue;
+   if(material[i]<0||tailMask[i]||marks[i]>=4)continue;
    const j=i*16,tex=mask[mats[material[i]].tex];
    if(tex&&tex[4*((Math.floor(data[j+6]*512)&511)+512*(Math.floor(data[j+7]*512)&511))+3]<31)continue;
    let k=0;
@@ -198,8 +209,8 @@ function hybridSurface(model,rig,images=[],alphaMasks=null){
  let pose,hook=null,second=null,trail=[],tick=0,residual=0;
 // #include "surface/contacts.js"
 // #include "surface/display.js"
- return {backend:kernel?"wasm":"portable",captureDynamics,applyDynamics,acceptFrame,alphaMasks:mask,contactBends,setPreset,get presetName(){return presetName},needsDisplay,get outputVersion(){return outputVersion},get matrices(){return pose},get poseVersion(){return poseVersion},settings,out,base,jaw,corners,upper,handles,onHead,petTarget,get posing(){return morphs.some(shape=>shape.moving)},floorContacts,pick,pt,patch,support,nudge,stroke,start,slide,bindGrab,bindSecond,dropOne,end,advance,sync,display,reset,
-  get residual(){return residual},get compression(){return hook?.x||Math.max(0,...trail.map(c=>c.x))},get hook(){return hook},get active(){return !!hook||trail.length>0},get clothCount(){return nodes.length},get tick(){return tick}}
+ return {clothGrip,clothRole,backend:kernel?"wasm":"portable",captureDynamics,applyDynamics,acceptFrame,alphaMasks:mask,contactBends,setPreset,get presetName(){return presetName},needsDisplay,get outputVersion(){return outputVersion},get matrices(){return pose},get poseVersion(){return poseVersion},settings,out,base,jaw,corners,upper,handles,onHead,petTarget,get posing(){return morphs.some(shape=>shape.moving)},floorContacts,pick,pt,patch,support,nudge,stroke,start,slide,bindGrab,bindSecond,dropOne,end,advance,sync,display,reset,
+  get residual(){return residual},get compression(){return hook?.x||Math.max(0,...trail.map(c=>c.x))},get hook(){return hook},get active(){return !!hook||trail.length>0},get clothCount(){return nodes.length+(panel?.count||0)},get tick(){return tick}}
 }
 
 // #include "surface/picker.js"

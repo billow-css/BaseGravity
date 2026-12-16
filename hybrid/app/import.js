@@ -39,6 +39,8 @@ async function loadModel(file, files = [], options = {}) {
         if (ticket !== serial) return;
         const profile =
           (options.restore ? options.profile : card.profile) || {};
+        model.clothRegions = profile.clothRegions || {};
+        model.clothMerges = profile.clothMerges || [];
         if (profile.manualParts?.length) {
           ({ model, r } = rebuildBinding(
             model,

@@ -144,7 +144,12 @@ function overlay() {
     }
   }
   if (drag) {
-    if (!drag.arms) {
+    if (drag.cloth) {
+      const { hit, taut } = drag.cloth;
+      const p = hit.ids.reduce((sum, id, k) =>
+        add(sum, mul(sim.surface.pt(id), hit.w[k])), [0, 0, 0]);
+      spot({ p }, 5, taut ? "#ed9233" : "#289e93", "white");
+    } else if (!drag.arms) {
       spot(drag.a, 7, "#4267ff88", "white");
       if (drag.pair) spot(drag.pair.a, 8, "#0eaf91cc", "white");
     }

@@ -61,6 +61,7 @@
 - `desktop/park/context.js`：静态资产属性及角色上下文菜单。
 - `desktop/liver.js`：Liver 会话、历史记录、预览相机和模拟循环。
 - `desktop/liver/parts.js`：部件与配件的创建、修改及草稿提交。
+- `desktop/liver/cloth.js`：材质分区、局部笔刷、标记显示及预览布料图重建。
 - `desktop/liver/tree.js`：骨骼、部件与网格树和选择操作。
 - `desktop/liver/inspector.js`：选择项的物理属性与绑定编辑。
 
@@ -71,7 +72,7 @@ Liver 模块通过会话的访问器读取和更新当前状态，支持撤销�
 `kernel/js/rig.js` 和 `kernel/js/surface.js` 保留初始化顺序与公开接口，完整辅助函数按职责移入各自同名目录。
 
 - `rig/`：姿态锁定、手指、头颈、附属链、脊柱、蒙皮、雕像、注视、动画兼容、起身、支撑、平衡、碰撞、关节、抓取及积分步进。
-- `surface/`：形态键、外力、布料、层间接触、局部接触、显示输出及拾取。
+- `surface/`：形态键、外力、附着布料、独立衣片、袖口牵引、层间接触、局部接触、显示输出及拾取。独立衣片由 `panels.js`、`panel-step.js` 与 `kernel/native/panel.h` 分担拓扑、可移植及批量求解。
 
 入口使用如下构建标记：
 

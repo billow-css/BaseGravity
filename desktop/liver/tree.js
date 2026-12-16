@@ -48,7 +48,7 @@ function renderParts(){
    addRow('清空选择',[]);
    for(const {id,title,material:m} of state.session.surfaces.regions.values()){
     if(!`${title} ${m.english||''} #${id+1}`.toLowerCase().includes(query))continue;
-    addRow(title,[id],m.hidden?'已隐藏':'#'+(id+1))
+    addRow(title,[id],m.hidden?'已隐藏':clothLabel(state.session.clothRegions[id])||'#'+(id+1))
    }
    reflect();return
   }
@@ -122,6 +122,7 @@ function inspectMesh(){
   }
   const bones=new Set(items.flatMap(item=>item.ids));
   info.textContent=items.reduce((n,item)=>n+item.material.size/3,0).toLocaleString()+' 个三角面 · '+bones.size+' 根关联骨骼';
+  state.cloth.panel(items);
   const current=state.session.accessories.find(item=>items.every(region=>item.ids.includes(region.id)));
   if(current){
    state.settings.append(button('编辑配件 · '+current.name,()=>state.startAccessory(current)),state.deleteAccessoryButton(current));
@@ -135,3 +136,13 @@ function inspectMesh(){
  }
  return {button,choose,select,reveal,renderParts,reflect,related,inspectMesh};
 }
+
+function liverCamera(view,w,h){
+  const {az,el,d,target}=view;
+  const forwardV=[-Math.sin(az)*Math.cos(el),-Math.sin(el),-Math.cos(az)*Math.cos(el)];
+  const rightV=[Math.cos(az),0,-Math.sin(az)],upV=cross(rightV,forwardV),eye=sub(target,mul(forwardV,d));
+  return {forwardV,rightV,upV,eye,scaleV:[2.5*h/w,2.5],project(p){
+   const v=sub(p,eye),z=dot(v,forwardV),f=h*1.25/Math.max(.01,z);
+   return [w/2+dot(v,rightV)*f,h/2-dot(v,upV)*f,z,f]
+  }}
+ }

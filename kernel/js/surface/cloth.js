@@ -1,11 +1,12 @@
  // A coarse cloth graph follows the PMX skin. Each sample has a local
  // displacement, a compliant attachment, gravity and neighbour stretch.
  const nodes=[],cells=new Map(),owner=new Int32Array(nv).fill(-1),clothIds=[];
- for(let id=0;id<nv;id++)if(fabric[id]){
-  const p=rest(id),key=material[id]+' '+p.map(x=>Math.floor(x/.054)).join(',');
+ for(let id=0;id<nv;id++)if(fabric[id]&&marks[id]<4){
+  const p=rest(id),mark=marks[id],size=mark?.030:.054;
+  const key=material[id]+' '+mark+' '+p.map(x=>Math.floor(x/size)).join(',');
   if(!cells.has(key)){
    cells.set(key,nodes.length);
-   nodes.push({i:id,adj:new Set(),w:clamp((1.4-p[1])*1.35,.2,1),p:null,v:[0,0,0],d:[0,0,0],target:[0,0,0]})
+   nodes.push({i:id,adj:new Set(),w:mark===1?-1:mark?.94:clamp((1.4-p[1])*1.35,.2,1),p:null,v:[0,0,0],d:[0,0,0],target:[0,0,0]})
   }
   owner[id]=cells.get(key);clothIds.push(id)
  }
@@ -18,6 +19,7 @@
  const edges=[];
  for(let i=0;i<nodes.length;i++)for(const j of nodes[i].adj)if(i<j)edges.push([nodes[i],nodes[j]]);
  const smooth=clothIds.map(id=>{
+  if(marks[id]===1)return [];
   const a=owner[id],p=rest(id);
   const group=[a,...nodes[a].adj].map(j=>{
    const d=sub(rest(nodes[j].i),p);return [j,1/(.0005+dot(d,d))]
@@ -35,6 +37,7 @@
   for(const n of nodes){
    const j=n.i*3;
    const prev=n.p;n.p??=[0,0,0];
+   if(n.w<0){n.p=[base[j],base[j+1],base[j+2]];n.target.fill(0);continue}
    const k=loose*n.w;
    // Loose cloth hangs under gravity. Dampen only motion relative to
    // the attached surface, including the return after a tug.
@@ -58,21 +61,32 @@
    const q=.29*(1-rest/Math.max(.00001,l));
    for(let i=0;i<3;i++){
     const t=q*(i===0?x:i===1?y:z)+.038*(b.d[i]-a.d[i]);
-    a.d[i]+=t;b.d[i]-=t
+    if(a.w>=0)a.d[i]+=t;if(b.w>=0)b.d[i]-=t
    }
   }
   for(const n of nodes){
+   if(n.w<0)continue;
+   confineCloth(n,.04*loose,live)
+  }
+ }
+ function confineCloth(n,limit,live){
    const j=n.i*16,size=len(n.d);
-   if(size>.04*loose){n.d=mul(n.d,.04*loose/size);n.v=mul(n.v,.65)}
+   if(size>limit){
+    // A released cuff can exceed the idle envelope. Ease it back instead
+    // of cutting off the held displacement in a single substep.
+    const scale=Math.min(.092,limit+.86*(size-limit))/size;
+    for(let k=0;k<3;k++)n.d[k]*=scale
+   }
    // Keep cloth from slipping far into its attached body surface.
    const x=data[j+3],y=data[j+4],z=data[j+5],b=data[j+8]*16,M=pose;
+   if(b>=0&&b+10<M.length){
    const nx=M[b]*x+M[b+4]*y+M[b+8]*z;
    const ny=M[b+1]*x+M[b+5]*y+M[b+9]*z;
    const nz=M[b+2]*x+M[b+6]*y+M[b+10]*z;
    const depth=-(nx*n.d[0]+ny*n.d[1]+nz*n.d[2])-.006;
    if(depth>0){n.d[0]+=nx*depth;n.d[1]+=ny*depth;n.d[2]+=nz*depth}
-   if(live)n.d[1]=Math.max(n.d[1],Math.min(.032,.002-n.p[1]))
-  }
+   }
+   if(live)n.d[1]=Math.max(n.d[1],Math.min(.032,.002-base[3*n.i+1]))
  }
  function clothDraw(){
   if(!settings.cloth)return;

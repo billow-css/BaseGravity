@@ -84,6 +84,12 @@
 #liverWindow #liver details{border-top:1px solid var(--lv-line);padding:5px 0;margin-top:7px}
 #lvSelected{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:650;margin:6px 0;overflow-wrap:anywhere}
 #lvSelected svg{color:var(--lv-accent)}
+.lvCloth{margin:10px 0;padding:10px 0;border-block:1px solid var(--lv-line)}
+.lvClothTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#liverWindow #liver .lvClothTools button{margin:0;justify-content:flex-start}
+.lvClothTools button:before{content:'';flex:none;width:7px;height:7px;border-radius:50%;background:var(--swatch)}
+#liverWindow #liver .lvClothTools button[aria-pressed=true]{background:var(--lv-active);box-shadow:inset 0 0 0 1px var(--lv-accent)}
+#liverWindow #liver .lvCloth>button{width:100%;margin:5px 0}
 .lvParameter{display:flex;align-items:center;gap:6px}
 .lvParameter label{flex:1}
 .lvRevert{padding:3px!important}
