@@ -1309,6 +1309,7 @@ function overlay(){
  }
  if(fingerDrag)spot({p:fingerDrag.digit.parts.at(-1).q},4,'#11b996aa','white')
 }
+const liveGrip=activeGripResponse();
 const worldFPS=viewportFPS(stage);
 function draw(){
  let w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
@@ -1362,7 +1363,7 @@ async function tick(t){
       if(jawDrag)sim.action.touch(jawDrag.corner?.point?.()||surf.jaw?.point?.())
      }
      if(jawDrag){driveFace(jawDrag,1/120);driveFace(jawDrag.second,1/120)}
-     sim.step(1/120,surf.settings.g,drag,fingers,support,player?(support?.view?.eye||flightEye):null,palmTargets(1/120),sim.environment);
+     liveGrip.step(sim,1/120,surf.settings.g,drag,false,fingers,support,player?(support?.view?.eye||flightEye):null,palmTargets(1/120),sim.environment);
      window.castScene?.others(1/120,+$('grav').value,batch);
      now+=1/120
     }

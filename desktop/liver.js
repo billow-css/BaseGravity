@@ -409,7 +409,9 @@ function liverPreview(win,panel){
   title.textContent=!selected.size?'角色默认值':activePart?.name||scope||(tab===1&&selected.size===1?session.model.bones[[...selected][0]].label:groups.map(g=>g.title).join('、'));
   settings.append(title);
   if(!selected.size){
-   title.prepend(lvIcon('character'));accessoryListPanel();
+   title.prepend(lvIcon('character'));
+   if(session.r.limits.some(l=>!l.isLeg))settings.append(demoBox);
+   accessoryListPanel();
    return
   }
   if(activePart){
@@ -622,9 +624,26 @@ function liverPreview(win,panel){
   status.textContent=(steps/120).toFixed(2)+' s';status.title=model.bones.length+' 根骨骼';
   painted=true;redraw=false
  }
+ const previewGrip=activeGripResponse();
+ let demo=null;
+ const assist=document.createElement('input'),demoBox=document.createElement('section');
+ assist.type='checkbox';assist.id='lvAssist';demoBox.className='lvDemo';
+ const assistLabel=document.createElement('label');assistLabel.append('主动配合 · 预览',assist);
+ const trial=button('抬腕演示',()=>{
+  if(demo){run(false);return}
+  const {r}=session,arm=r.limits.find(l=>!l.isLeg);
+  if(!arm)return;
+  reset.click();r.drive.enabled=true;demo=wristDemo(arm);run(true)
+ });
+ trial.id='lvWristDemo';trial.title='重置预览后站稳、抬腕、释放。仅在演示中临时启用主动驱动。';
+ demoBox.append(assistLabel,trial);
  function advance(n){
   const {r}=session,s=r.surface;
-  for(let i=0;i<n;i++){s.advance(1/120,true);r.step(1/120,s.settings.g,grab);steps++}
+  for(let i=0;i<n;i++){
+   const grip=demo?demo():grab;
+   if(grip===false){run(false);break}
+   s.advance(1/120,true);previewGrip.step(r,1/120,s.settings.g,grip,assist.checked);steps++
+  }
   s.sync();s.floorContacts(n/120);s.display(true);redraw=true
  }
  function frame(t){
@@ -641,6 +660,10 @@ function liverPreview(win,panel){
   raf=requestAnimationFrame(frame)
  }
  function run(on){
+  previewGrip.reset();
+  if(!on&&demo){demo=null;session.r.drive.enabled=$('autoDrive').checked}
+  trial.textContent=demo?'停止演示':'抬腕演示';
+  $('autoDrive').disabled=!!demo;
   showHint(null);playing=on;lvTool(play,on?'pause':'play',on?'暂停 · 空格':'播放 · 空格');play.setAttribute('aria-pressed',on);step.disabled=on;inspect();
   previous=performance.now();accum=0;grab=pointer=null;redraw=true;if(view?.cam)paint()
  }
@@ -687,7 +710,7 @@ function liverPreview(win,panel){
   if(!view.cam)return;
   const x=e.offsetX,y=e.offsetY,c=view.cam;
   showHint(null);overlay.setPointerCapture(e.pointerId);pointer={x,y,pan:e.button===1};
-  if(e.button)return;
+  if(e.button||demo)return;
   const index=pickPart(x,y);
   if(index>=0){select(index,e.shiftKey);if(!playing){pointer=null;return}}
   else if(!draft&&!playing&&!e.shiftKey)choose([]);
@@ -725,7 +748,7 @@ function liverPreview(win,panel){
   e.stopPropagation()
  });
  return {canvas,flags,modified,finishDraft,portrait(){try{return gpu.portrait(session.r)}catch{return null}},refresh(){redraw=true},open(a,roles,parts){
-  fps.reset();painted=false;
+  fps.reset();painted=false;demo=null;assist.checked=false;
   gpu??=renderer(canvas);
   const model={...a.model,bones:a.model.bones.map(b=>({...b})),data:a.model.data.slice(),mats:a.model.mats.map(m=>({...m,color:m.color.slice()}))};
   const r=rig(model,true);r.scale=a.r.scale;r.surface=hybridSurface(model,r,a.args[2]);
