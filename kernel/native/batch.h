@@ -40,30 +40,50 @@ EXPORT(bends) void bends(const float* base,const float* out,const int* heads,con
  range[0]=first;range[1]=last;
 }
 struct Cloth {V p,v,d;};
+struct ClothInfo {int id,idx;double w,mass;};
 struct Patch {int id,idx;double w;};
+static_assert(sizeof(Cloth)==72&&sizeof(ClothInfo)==24&&sizeof(Patch)==16);
 EXPORT(scatter) void scatter(const Cloth* state,const Patch* patches,int n,float* out){
  for(int i=0;i<n;i++){
   auto& a=patches[i];float* p=out+4*a.id;const V d=state[a.idx].d*a.w;
   p[0]+=d.x;p[1]+=d.y;p[2]+=d.z;
  }
 }
-EXPORT(fabric) void fabric(Cloth* state,int n,const Patch* info,V* target,const int* edge,int count,
+EXPORT(projectCloth) void projectCloth(Cloth* state,const Patch* patches,int count,const float* delta,int nodeCount,
+                                      V* sums,double* weights,double dt){
+ for(int i=0;i<nodeCount;i++){sums[i]={};weights[i]=0;}
+ for(int i=0;i<count;i++){
+  const auto& p=patches[i];const float* d=delta+3*p.id;
+  sums[p.idx]=sums[p.idx]+xyz(d)*p.w;weights[p.idx]+=p.w;
+ }
+ for(int i=0;i<nodeCount;i++)if(weights[i]>1e-12){
+  V d=sums[i]*(1/weights[i]);const double length=d.length();
+  if(length>.02)d=d*(.02/length);
+  state[i].d=state[i].d+d;
+  V velocity=d*(1/maxi(dt,1e-6));const double speed=velocity.length();
+  if(speed>1)velocity=velocity*(1/speed);
+  state[i].v=state[i].v+velocity;
+ }
+}
+EXPORT(fabric) void fabric(Cloth* state,int n,const ClothInfo* info,V* target,const int* edge,int count,
                           const float* data,const float* pose,int size,const float* base,double dt,double loose,double gravity,int live){
  for(int i=0;i<n;i++){
   auto& a=state[i];
   if(!loose){a.p.x=__builtin_nan("");a.v={};a.d={};target[i]={};continue;}
-  const double k=loose*info[i].w,spring=180+1050*(1-k),drag=2*__builtin_sqrt(spring),h=dt*dt;
-  const double follow=1/(1+dt*drag+h*spring);
+  const double k=loose*info[i].w,rate=180+1050*(1-k),mass=info[i].mass;
+  const double spring=mass*rate,drag=2*mass*__builtin_sqrt(rate),h=dt*dt;
+  const double denom=mass+dt*drag+h*spring;
   const V pos=xyz(base+3*info[i].id);
   const V shift=live&&!__builtin_isnan(a.p.x)?a.p-pos:V{};
   a.p=pos;
-  auto axis=[&](double& d,double& v,double s,double t,double g){
-   const double inertial=mini(.06,maxi(-.06,s))*k*.36,old=d;
-   d=old+inertial+(v*dt+h*(t*800*k-spring*(old+inertial)-g))*follow;
+  auto axis=[&](double& d,double& v,double s,double t,int vertical){
+   const double inertial=live?mini(.06,maxi(-.06,s))*loose*.36:0,old=d;
+   const double force=mass*(t*800*k-(live&&vertical?gravity:0))-spring*(old+inertial);
+   d=old+inertial+(mass*v*dt+h*force)/denom;
    v=(d-old-inertial)/dt;
   };
   axis(a.d.x,a.v.x,shift.x,target[i].x,0);
-  axis(a.d.y,a.v.y,shift.y,target[i].y,live?gravity*k:0);
+  axis(a.d.y,a.v.y,shift.y,target[i].y,1);
   axis(a.d.z,a.v.z,shift.z,target[i].z,0);
   target[i]={};
  }
@@ -71,13 +91,17 @@ EXPORT(fabric) void fabric(Cloth* state,int n,const Patch* info,V* target,const 
  for(int pass=0;pass<2;pass++)for(int i=0;i<count;i++){
   auto& a=state[edge[2*i]];auto& b=state[edge[2*i+1]];
   const V x=b.p-a.p,d=b.d-a.d,y=x+d;
-  const double k=.29*(1-x.length()/maxi(.00001,y.length()));
-  const V v=y*k+d*.038;
-  a.d=a.d+v;b.d=b.d-v;
+  const double rest=x.length(),length=maxi(.00001,y.length());
+  const double q=.29*(1-rest/length);
+  const V correction={q*y.x+.038*d.x,q*y.y+.038*d.y,q*y.z+.038*d.z};
+  const double ia=1/info[edge[2*i]].mass,ib=1/info[edge[2*i+1]].mass,total=ia+ib;
+  const double tx=2*correction.x,ty=2*correction.y,tz=2*correction.z;
+  a.d.x+=tx*ia/total;a.d.y+=ty*ia/total;a.d.z+=tz*ia/total;
+  b.d.x-=tx*ib/total;b.d.y-=ty*ib/total;b.d.z-=tz*ib/total;
  }
  for(int i=0;i<n;i++){
   auto& a=state[i];double mag=a.d.length();
-  if(mag>.04*loose){a.d=a.d*(.04*loose/mag);a.v=a.v*.65;}
+  if(mag>.04){a.d=a.d*(.04/mag);a.v=a.v*.65;}
   const float* v=data+info[i].id*16;
   if(v[8]>=0&&v[8]<size/16){
    const float* m=pose+int(v[8])*16;
@@ -150,5 +174,20 @@ EXPORT(paint) void paint(const double* rows,int count,float* out,int nv,double x
   if(!(rows[0]>=0&&rows[0]<nv))continue;
   float* p=out+4*int(rows[0]);double w=rows[1];
   p[0]+=x*w*share;p[1]+=y*w*share;p[2]+=z*w*share;p[3]+=amount*w*share;
+ }
+}
+
+struct AnchorLink { int node,body; double scale; };
+EXPORT(feedback) void feedback(const Cloth* state,const ClothInfo* info,const AnchorLink* links,
+                               int count,V* history,double dt,double loose){
+ const double rate=180+1050*(1-loose),root=__builtin_sqrt(rate),h=dt*dt;
+ for(int i=0;i<count;i++){
+  const auto& link=links[i];
+  const auto& node=state[link.node];
+  const double mass=info[link.node].mass;
+  const V force=node.d*(mass*rate)+node.v*(2*mass*root);
+  if(force.dot(force)<1e-14||!link.scale)continue;
+  auto& old=history[link.body];
+  old=old-force*(h*link.scale);
  }
 }

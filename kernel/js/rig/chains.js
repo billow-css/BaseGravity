@@ -9,6 +9,19 @@
   ['兜帽',/^(hood|フード)$/i,.022]
  ];
  const used=new Set();
+ // One conserved mass budget per strand, lumped onto its dynamic samples.
+ // The kinematic root is massless; its share of the first segment is moved
+ // to the first free sample so the attachment does not discard mass.
+ function assignMass(chain){
+  const mass=chain.nodes.map(()=>0),density=150;
+  for(let i=1;i<chain.nodes.length;i++){
+   const a=chain.nodes[i-1],b=chain.nodes[i],radius=(a.radius+b.radius)*.5;
+   const segment=density*Math.PI*radius*radius*b.l;
+   mass[i-1]+=segment*.5;mass[i]+=segment*.5
+  }
+  if(mass.length>1){mass[1]+=mass[0];mass[0]=0}
+  chain.nodes.forEach((node,i)=>{node.mass=mass[i];node.inv=i===0||mass[i]<=0?0:1/mass[i]})
+ }
  // Explicit auxiliary bindings take priority over automatic name matching.
  for(const entry of model.manualParts||[]){
   const {ids,kind,anchor}=entry;
@@ -49,7 +62,7 @@
    chain.nodes.push(b);visible.push([a,b]);bind(id,a,b);
    const spec=bindings.get(id);spec.soft=true;chain.bones.push(spec)
   }
-  chains.push(chain)
+  assignMass(chain);chains.push(chain)
  }
  for(const [kind,re,radius] of kinds)for(let i=0;i<bones.length;i++){
   if(used.has(i)||(!re.test(bones[i].label)&&!re.test(bones[i].english||""))||bindings.has(i)||chains.length>=24)continue;
@@ -70,7 +83,7 @@
    const spec=bindings.get(idx);spec.soft=true;chain.bones.push(spec);
    chain.ids.push(idx);used.add(idx);idx=j
   }
-  if(chain.bones.length){chain.ids.push(idx);chains.push(chain)}
+  if(chain.bones.length){chain.ids.push(idx);assignMass(chain);chains.push(chain)}
  }
  tails.push(...(chains.find(c=>c.kind==='尾巴')?.nodes||[]));
  // The wide base of an ear is part of the head silhouette. Bound its
@@ -110,9 +123,9 @@
    nodes[i].radius=clamp(radius*.84,.022,.145)
   }
  }
- function tailContact(b,i){
+ function tailContact(b,i,floorContact=true){
   const p=b.p;
-  if(project)return project.tail(p,Math.min(b.radius*i*.35,b.floor));
+  if(project)return project.tail(p,floorContact?Math.min(b.radius*i*.35,b.floor):b.radius*i*.35);
   for(const c of capsules){
    const a=c.a.p,end=c.b.p;
    const x=end[0]-a[0],y=end[1]-a[1],z=end[2]-a[2];
@@ -120,13 +133,13 @@
    const dx=p[0]-a[0]-t*x,dy=p[1]-a[1]-t*y,dz=p[2]-a[2]-t*z;
    const d2=dx*dx+dy*dy+dz*dz;
    // The base blends into the pelvis in the authored mesh.
-   const rad=c.r+Math.min(b.radius*i*.35,b.floor);
+   const rad=c.r+(floorContact?Math.min(b.radius*i*.35,b.floor):b.radius*i*.35);
    if(d2>=rad*rad||d2<1e-12)continue;
    const d=Math.sqrt(d2),k=Math.min(.022,(rad-d)*.74)/d;
    p[0]+=dx*k;p[1]+=dy*k;p[2]+=dz*k
   }
  }
- function stepTail(nodes,specs,R,dt,g,drag,soft,damping){
+ function stepTail(nodes,specs,R,dt,g,drag,soft,damping,floorContact=true){
   const root=nodes[0],step=sub(root.p,root.old);
   root.old=root.p.slice();
   // Pick one escape side before contact. Switching sides while pinned
@@ -147,15 +160,18 @@
    b.p[1]-=g*dt*dt;
    const u=(i-1)/Math.max(1,nodes.length-2);
    const home=add(root.p,applyR(R,sub(b.r,root.r)));
-   home[1]=Math.max(home[1],b.floor);
+   if(floorContact)home[1]=Math.max(home[1],b.floor);
    const error=sub(home,b.p);
    const pull=Math.min(dt*dt*(980-640*u)*strength,dt*2.8/(len(error)||1));
    if(b.inv)b.p=add(b.p,mul(error,pull));
    const k=(.36-.24*u)*(1-.46*soft);
    const target=mix(applyR(R,b.delta),mul(outward,b.l),trapped);
-   const delta=mul(sub(target,sub(b.p,a.p)),k/(1+a.w));
-   b.p=add(b.p,delta);
-   if(a.w)a.p=sub(a.p,delta);
+   const ia=a.inv,ib=b.inv,total=ia+ib;
+   if(total){
+    const delta=mul(sub(target,sub(b.p,a.p)),k);
+    b.p=add(b.p,mul(delta,ib/total));
+    if(ia)a.p=sub(a.p,mul(delta,ia/total))
+   }
    if(trapped){
     const offset=dot(outward,sub(b.p,root.p));
     const reach=Math.min(.40,(a.reach||0)+b.l);
@@ -175,7 +191,7 @@
     }
     if(i>=2)solve({a:nodes[i-2],b,l:b.chord*(.994-.012*soft),k:.84},true);
     solve({a,b,l:b.l,k:1});
-    tailContact(b,i);ground(b);
+    tailContact(b,i,floorContact);if(floorContact)ground(b);
     if(trapped&&i<=5){
      const gap=b.reach-dot(outward,sub(b.p,root.p));
      if(gap>0)b.p=add(b.p,mul(outward,Math.min(.024,trapped*gap*.6)))
@@ -195,7 +211,7 @@
    if(index)dir=limitDirection(ref,dir,.52+.22*index/specs.length+.12*trapped);
    if(dot(prior,dir)>-.999)dir=unit(mid(prior,dir));
    dir=limitDirection(prior,dir,dt*18);
-   dir=aboveFloor(dir,clamp((b.floor-a.p[1])/b.l,-1,1));
+   if(floorContact)dir=aboveFloor(dir,clamp((b.floor-a.p[1])/b.l,-1,1));
    b.p=add(a.p,mul(dir,b.l));
    // Transport the local frame along the curve instead of twisting every
    // segment independently from the pelvis through a half turn.
@@ -210,7 +226,7 @@
    const R=base?base.rotation:rot,root=nodes[0];
    root.p=base?add(base.a.p,applyR(R,sub(root.r,base.a.r))):local(rot,root.r);
    const ear=kind==='耳朵'||kind==='软体',tail=kind==='尾巴',wing=kind==='翅膀';
-   if(tail){stepTail(nodes,specs,R,dt,g,drag,soft,damping);continue}
+   if(tail){stepTail(nodes,specs,R,dt,g,drag,soft,damping,chain.floorContact!==false);continue}
    const stretch=wing ? .095 : .00028;
    // Dissipate bending motion relative to the moving root. Damping the
    // world velocity alone makes the chain trail a freely falling body.

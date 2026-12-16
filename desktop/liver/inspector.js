@@ -52,6 +52,18 @@ function inspect(){
    const config=state.session.chainConfig;
    const family=!!state.scope&&chains.every(c=>c.kind===state.scope);
    const keys=family?['family:'+state.scope]:chains.map(c=>'chain:'+c.ids[0]);
+   const tailChains=chains.filter(c=>c.kind==='尾巴');
+   if(tailChains.length){
+    const row=document.createElement('label'),check=document.createElement('input');
+    check.type='checkbox';check.checked=tailChains.every(c=>c.floorContact!==false);
+    const title=document.createElement('span');title.textContent='尾巴地面碰撞';
+    check.onchange=()=>{
+     for(const c of tailChains)c.floorContact=check.checked;
+     for(const id of keys){config[id]??={};config[id].floorContact=check.checked}
+     applyChainSettings(state.session.r,config);state.record();state.redraw=true
+    };
+    row.title='关闭后尾巴不受地面支撑约束，仍与身体碰撞';row.append(check,title);state.settings.append(row)
+   }
    const help=document.createElement('small');help.textContent=family?'组默认值':`${chains.length} 条物理链`;help.title='单链设置优先，未修改的参数沿用分组设置';state.settings.append(help);
    for(const [key,label,min,max] of [['softness','柔软度',0,100],['damping','阻尼倍率',20,200]]){
     const row=document.createElement('label'),slider=document.createElement('input'),out=document.createElement('output');

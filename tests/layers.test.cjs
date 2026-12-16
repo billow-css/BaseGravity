@@ -3,10 +3,11 @@ const surface=new Function(require('./kernel.cjs').kernel()+';return hybridSurfa
 
 // A coarse body panel under two finer garments. The centre of the outer
 // panel is directly over a triangle edge and far from any skin vertex.
-function panels(labels,merge=false){
+function panels(labels,merge=false,scale=1,build=surface){
  const data=[],faces=[],mats=[],matrices=[],centres=[];
  const root={r:[0,1,0],radius:.065};
- for(const [layer,n] of [1,4,10].entries()){
+ for(const [layer,baseN] of [1,4,10].entries()){
+  const n=baseN*scale;
   const start=faces.length,first=data.length/16;
   matrices.push(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1);
   for(let y=0;y<=n;y++)for(let x=0;x<=n;x++){
@@ -21,10 +22,40 @@ function panels(labels,merge=false){
  if(merge){mats.length=1;mats[0].size=faces.length}
  const model={data:new Float32Array(data),faces:new Uint32Array(faces),nv:data.length/16,mats};
  const rig={skin:()=>matrices,body:[root],capsules:[{a:root,b:root,r:root.radius}],limits:[],chains:[],tails:[],active:[],top:{}};
- const s=surface(model,rig);
+ const s=build(model,rig);
  const depths=()=>[(s.pt(1)[2]+s.pt(2)[2])/2,s.pt(centres[1])[2],s.pt(centres[2])[2]];
  return {s,depths,matrices,mats,centres}
 }
+test('cloth simulation welds duplicated render vertices along garment seams',()=>{
+ const data=[],faces=[];
+ function quad(x0,x1){
+  const first=data.length/16;
+  for(const [x,y] of [[x0,.9],[x1,.9],[x0,1.1],[x1,1.1]])
+   data.push(x,y,.12,0,0,1,0,0,0,0,0,0,1,0,0,0);
+  faces.push(first,first+1,first+2,first+2,first+1,first+3)
+  return x0===0?[first,first+2]:[first+1,first+3]
+ }
+ const left=quad(-.1,0),right=quad(0,.1);
+ const model={data:new Float32Array(data),faces:new Uint32Array(faces),nv:data.length/16,
+  mats:[{label:'Jacket',start:0,size:faces.length,tex:-1,color:[1,1,1,1]}]};
+ const point={r:[0,1,0],p:[0,1,0],old:[0,1,0],w:1,radius:.04};
+ const matrices=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
+ const rig={skin:()=>matrices,body:[point],capsules:[{a:point,b:point,r:point.radius}],
+  limits:[],chains:[],tails:[],active:[{a:point,b:point}],pose:{fixed:new Set()},top:{}};
+ const s=surface(model,rig);Object.assign(s.settings,{cloth:1});
+ const hit=s.pick([-.05,1,.5],[0,0,-1]);assert.ok(hit);s.start(hit);
+ for(let i=0;i<30;i++){s.advance(1/120,false);s.sync();s.display(false)}
+ for(let i=0;i<2;i++)assert.deepEqual(s.pt(left[i]),s.pt(right[i]));
+});
+test('cloth proxy mass is stable when render tessellation is refined',()=>{
+ const coarse=panels(['Skin','Inner','Sleeve'],false,1).s.clothMass;
+ const fine=panels(['Skin','Inner','Sleeve'],false,2).s.clothMass;
+ assert.ok(Math.abs(coarse-fine)<1e-9,`${coarse} vs ${fine}`)
+});
+test('registered material layers receive ordered render priority',()=>{
+ const {s}=panels(['Skin','Inner','Jacket']);
+ assert.deepEqual(s.renderLayers,[1,2,3])
+});
 for(const [name,labels,merged] of [
  ['numbered materials',['mat01','mat02','mat03']],
  ['shared material',['Material'],true],
@@ -79,4 +110,20 @@ test('compression follows a rotating joint during a sideways grab',()=>{
   assert.ok(s.out.every(Number.isFinite))
  }
  assert.ok(depths().every(Number.isFinite))
+});
+
+for(const portable of [false,true])test('layer contact persists in cloth once per update '+(portable?'portable':'native'),()=>{
+ const build=new Function(require('./kernel.cjs').kernel(portable)+';return hybridSurface')();
+ const {s,matrices}=panels(['Skin','Inner','Sleeve'],false,1,build);
+ matrices[46]=-.028;s.sync();
+ s.advance(1/120,false);
+ const before=s.captureDynamics().cloth;
+ s.display(false);
+ const after=s.captureDynamics().cloth;
+ assert.ok(after.some((v,i)=>i%9===8&&Math.abs(v-before[i])>.0001));
+ s.display(false);
+ assert.deepEqual(s.captureDynamics().cloth,after);
+ matrices[46]=0;s.sync();
+ for(let i=0;i<120;i++){s.advance(1/120,false);s.display(false)}
+ assert.ok(s.captureDynamics().cloth.every((v,i)=>i%9!==8||Math.abs(v)<.0001))
 });

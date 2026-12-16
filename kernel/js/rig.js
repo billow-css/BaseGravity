@@ -147,7 +147,7 @@ function rig(model,normalized=false){
    if(hand)for(let h=j+8;h<j+12;h++)if(data[h]===elbow)data[h]=distal
   }
  }
- for(const chain of chains)if(chain.kind==='尾巴')sizeTail(chain);
+ for(const chain of chains)if(chain.kind==='尾巴'){sizeTail(chain);assignMass(chain)}
  const segments=[...new Set([...bindings.values(),lowerBind,upperBind])];
  const hands=articulateHands(model,sides,bindings,active);
 // #include "rig/skin.js"

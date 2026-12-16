@@ -215,7 +215,7 @@
  // and segment identities used by picking, locks and skinning.
  function snapshot(){
   return {...(drive.enabled?{drive:{...drive},attention:{bow:action.bow,petTime:action.petTime,gaze:action.gaze,response:action.response,viewer:action.viewer,focus:action.focus,attention:action.attention,yaw:action.yaw,pitch:action.pitch,flare:action.flare,touchSide:action.touchSide}}:{}),turn,turnSpeed,goal:{...goal},motion:{...motion},
-   partGoals:{...partGoals},parts:{...parts},chainSettings:chains.map(c=>[c.softness,c.damping]),
+   partGoals:{...partGoals},parts:{...parts},chainSettings:chains.map(c=>[c.softness,c.damping,c.floorContact]),
    points:P.map(q=>[...q.p,...q.old,q.floor,q.slide]),
    frames:segments.map(s=>[...s.rotation.flat(),s.twist]),
    fingers:hands.digits.map(f=>[f.curl,f.spread,f.v,f.lateral,f.relax])}
@@ -228,7 +228,8 @@
   if(state.chainSettings)chains.forEach((c,i)=>{
    const v=state.chainSettings[i];
    c.softness=Number.isFinite(v?.[0])?clamp(v[0],0,1):null;
-   c.damping=Number.isFinite(v?.[1])?clamp(v[1],.2,2):null
+   c.damping=Number.isFinite(v?.[1])?clamp(v[1],.2,2):null;
+   c.floorContact=typeof v?.[2]==='boolean'?v[2]:null
   });
   turn=state.turn;turnSpeed=state.turnSpeed;grip=null;
   Object.assign(goal,state.goal);Object.assign(motion,state.motion);

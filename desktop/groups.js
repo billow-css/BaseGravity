@@ -100,8 +100,10 @@ function applyChainSettings(r,config={}){
  for(const chain of r.chains){
   const family=config['family:'+chain.kind],local=config['chain:'+chain.ids[0]];
   const softness=local?.softness??family?.softness,damping=local?.damping??family?.damping;
+  const floorContact=local?.floorContact??family?.floorContact;
   chain.softness=Number.isFinite(softness)?clamp(softness,0,100)/100:null;
-  chain.damping=Number.isFinite(damping)?clamp(damping,20,200)/100:null
+  chain.damping=Number.isFinite(damping)?clamp(damping,20,200)/100:null;
+  chain.floorContact=typeof floorContact==='boolean'?floorContact:null
  }
 }
 

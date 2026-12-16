@@ -13,6 +13,18 @@ for(const portable of [false,true])test('curved tail returns after release and s
  const r=new Function('model',kernel(portable)+';return rig(model)')(model);
  const t=r.tails,tip=t.at(-1);
  assert.equal(t.length,10);
+ const chain=r.chains.find(c=>c.kind==='尾巴');
+ chain.floorContact=false;assert.equal(chain.floorContact,false);
+ chain.floorContact=true;
+ assert.equal(chain.nodes[0].mass,0);assert.equal(chain.nodes[0].inv,0);
+ for(const node of chain.nodes.slice(1)){
+  assert.ok(node.mass>0);assert.ok(Math.abs(node.inv*node.mass-1)<1e-12)
+ }
+ const expected=chain.nodes.slice(1).reduce((sum,node,i)=>{
+  const a=chain.nodes[i],radius=(a.radius+node.radius)*.5;
+  return sum+150*Math.PI*radius*radius*node.l
+ },0);
+ assert.ok(Math.abs(chain.nodes.reduce((sum,node)=>sum+node.mass,0)-expected)<1e-12);
  const tick=drag=>{
   r.step(1/120,9.8,drag);
   for(let i=1;i<t.length;i++){
@@ -22,7 +34,7 @@ for(const portable of [false,true])test('curved tail returns after release and s
  };
  r.drive.enabled=true;
  for(let i=0;i<155;i++)tick();
- const tail=r.chains.find(c=>c.kind==='尾巴');
+ const tail=chain;
  const error=()=>distance(tip.p,t[0].p.map((x,j)=>x+tail.base.rotation.reduce((s,v,k)=>s+v[j]*(tip.r[k]-t[0].r[k]),0)));
  const target=tip.p.map((v,j)=>v+[.53,.28,.19][j]);
  for(let i=0;i<90;i++)tick({a:tip,target});

@@ -198,8 +198,8 @@ function hybridSurface(model,rig,images=[],alphaMasks=null){
  let pose,hook=null,second=null,trail=[],tick=0,residual=0;
 // #include "surface/contacts.js"
 // #include "surface/display.js"
- return {backend:kernel?"wasm":"portable",captureDynamics,applyDynamics,acceptFrame,alphaMasks:mask,contactBends,setPreset,get presetName(){return presetName},needsDisplay,get outputVersion(){return outputVersion},get matrices(){return pose},get poseVersion(){return poseVersion},settings,out,base,jaw,corners,upper,handles,onHead,petTarget,get posing(){return morphs.some(shape=>shape.moving)},floorContacts,pick,pt,patch,support,nudge,stroke,start,slide,bindGrab,bindSecond,dropOne,end,advance,sync,display,reset,
-  get residual(){return residual},get compression(){return hook?.x||Math.max(0,...trail.map(c=>c.x))},get hook(){return hook},get active(){return !!hook||trail.length>0},get clothCount(){return nodes.length},get tick(){return tick}}
+ return {backend:kernel?"wasm":"portable",captureDynamics,applyDynamics,acceptFrame,alphaMasks:mask,renderLayers:layers,contactBends,setPreset,get presetName(){return presetName},needsDisplay,get outputVersion(){return outputVersion},get matrices(){return pose},get poseVersion(){return poseVersion},settings,out,base,jaw,corners,upper,handles,onHead,petTarget,get posing(){return morphs.some(shape=>shape.moving)},floorContacts,pick,pt,patch,support,nudge,stroke,start,slide,bindGrab,bindSecond,dropOne,end,advance,sync,display,reset,
+  get residual(){return residual},get compression(){return hook?.x||Math.max(0,...trail.map(c=>c.x))},get hook(){return hook},get active(){return !!hook||trail.length>0},get clothCount(){return nodes.length},get clothMass(){return nodes.reduce((sum,node)=>sum+node.mass,0)},get tick(){return tick}}
 }
 
 // #include "surface/picker.js"

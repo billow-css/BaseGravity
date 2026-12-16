@@ -10,7 +10,7 @@
   trail=trail.filter(c=>c.x>.00002||len(c.tangent)>.0002);
   clothStep(dt,live);tick++
  }
- let outputVersion=0,lastCloth,lastStiffness,lastLive;
+ let projectedTick=0,outputVersion=0,lastCloth,lastStiffness,lastLive;
  function needsDisplay(live){
   return lastCloth!==settings.cloth||lastStiffness!==settings.stiffness||lastLive!==live
  }
@@ -35,7 +35,11 @@
   }
   if(live&&fur.length)compressFur();
   preset?.draw();
+  const retain=settings.cloth&&projectedTick!==tick;
+  projectedTick=tick;
+  if(retain)for(const id of clothIds){const i=4*id,j=3*id;layerDelta[j]=out[i];layerDelta[j+1]=out[i+1];layerDelta[j+2]=out[i+2]}
   separateLayers();
+  if(retain)retainClothProjection();
   residual=0;
   if(live&&kernel){residual=kernel.floor(base,out,rig.ball?.115:.042);return}
   if(live)for(let i=0;i<nv;i++){
@@ -86,7 +90,7 @@
    kernel.cloth.fill(0);kernel.targets.fill(0);
    for(let i=0;i<nodes.length;i++)kernel.cloth[9*i]=NaN
   }else for(const n of nodes){n.p=null;n.v=[0,0,0];n.d=[0,0,0];n.target=[0,0,0]}
-  hook=second=null;trail=[];sync();display(false)
+  projectedTick=tick;hook=second=null;trail=[];sync();display(false)
  }
  reset();
  // Only released contacts can migrate. Their patches retain material indices,
@@ -106,7 +110,7 @@
  }
  function applyDynamics(state){
   const {cloth,shapes}=state;
-  tick=state.tick;
+  projectedTick=tick=state.tick;
   if(kernel)kernel.cloth.set(cloth);else nodes.forEach((n,i)=>{
    const j=i*9;
    if(Number.isNaN(cloth[j]))n.p=null;

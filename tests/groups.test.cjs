@@ -10,6 +10,8 @@ test('legacy root options remain inert while ordinary chain settings apply',()=>
  applyChainSettings(r,config);
  assert.deepEqual(config,original);
  assert.equal(chain.softness,.65);assert.equal(chain.damping,.8);assert.ok(!('skipRoot' in chain))
+ config['chain:4'].floorContact=false;applyChainSettings(r,config);assert.equal(chain.floorContact,false);
+ delete config['chain:4'].floorContact;applyChainSettings(r,config);assert.equal(chain.floorContact,null)
 });
 test('accessories keep legacy switches independent and round-trip explicit groups',()=>{
  const {accessoryProfile,accessoryList,toggleAccessory}=new Function(groupSource+';return {accessoryProfile,accessoryList,toggleAccessory}')();

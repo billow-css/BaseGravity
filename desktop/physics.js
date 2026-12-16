@@ -15,11 +15,15 @@ function createSurfaceKernel(model,pairs,material,size,layout){
  const positions=matrices+size*4,offsets=positions+nv*12,flags=offsets+nv*16;
  const mask=flags+mats.length,head=Math.ceil((mask+nv)/8)*8,link=head+4*nv;
  const dest=link+links.byteLength,bend=dest+to.byteLength,state=Math.ceil((bend+4*nv)/8)*8;
- const target=state+72*nodes.length,info=target+24*nodes.length,edge=info+16*nodes.length;
+ const target=state+72*nodes.length,info=target+24*nodes.length,edge=info+24*nodes.length;
  const patches=edge+8*edges.length,tail=patches+64*clothIds.length;
  const pts=tail+32*fur.length,caps=pts+24*points.length;
  const rows=caps+56*capsules.length,batch=4096;
- const pages=Math.ceil((rows+32*batch)/65536);
+ const anchors=rows+32*batch,anchorCount=nodes.reduce((sum,n)=>sum+n.anchors.length,0);
+ const history=anchors+16*anchorCount;
+  const projection=history+24*points.length,projectionAccum=projection+12*nv;
+  const projectionWeight=projectionAccum+24*nodes.length;
+  const pages=Math.ceil((projectionWeight+8*nodes.length)/65536);
  if(pages>2048)return null;
  try{
   const {memory,api}=physicsInstance(pages);
@@ -32,9 +36,12 @@ function createSurfaceKernel(model,pairs,material,size,layout){
   for(let i=0;i<nv;i++)soft[i]=headMask[i]|layerMask[i];
   const cloth=new Float64Array(mem,state,nodes.length*9);
   const targets=new Float64Array(mem,target,nodes.length*3);
+  const projectionData=new Float32Array(mem,projection,nv*3);
   const nodeIndex=new Map(nodes.map((node,i)=>[node,i]));
   nodes.forEach((node,i)=>{
-   ints[info/4+4*i]=node.i;doubles[info/8+2*i+1]=node.w;
+   ints[info/4+6*i]=node.i;ints[info/4+6*i+1]=i;
+   doubles[info/8+3*i+1]=node.w;doubles[info/8+3*i+2]=node.mass;
+   node.p=cloth.subarray(i*9,i*9+3);node.v=cloth.subarray(i*9+3,i*9+6);
    node.d=cloth.subarray(i*9+6,i*9+9);node.target=targets.subarray(i*3,i*3+3)
   });
   edges.forEach(([a,b],i)=>{ints[edge/4+2*i]=nodeIndex.get(a);ints[edge/4+2*i+1]=nodeIndex.get(b)});
@@ -46,6 +53,25 @@ function createSurfaceKernel(model,pairs,material,size,layout){
    }
   });
   const pointIndex=new Map(points.map((point,i)=>[point,i]));
+  const bodies=new Map();
+  let cursor=anchors;
+  nodes.forEach((node,i)=>{
+   for(const {point,scale} of node.anchors){
+    if(!bodies.has(point))bodies.set(point,bodies.size);
+    ints[cursor/4]=i;ints[cursor/4+1]=bodies.get(point);
+    doubles[cursor/8+1]=scale;cursor+=16
+   }
+  });
+  const attached=[...bodies.keys()],start=history/8;
+  function feedback(dt,loose,fixed){
+   for(let i=0;i<attached.length;i++)doubles.set(attached[i].old,start+i*3);
+   api.feedback(state,info,anchors,anchorCount,history,dt,loose);
+   for(let i=0;i<attached.length;i++){
+    const point=attached[i],j=start+i*3;
+    if(fixed?.has(point))continue;
+    point.old[0]=doubles[j];point.old[1]=doubles[j+1];point.old[2]=doubles[j+2]
+   }
+  }
   fur.forEach(({i,a,b,t,blend},j)=>{
    const ptr=tail+32*j;
    ints.set([i,pointIndex.get(a),pointIndex.get(b)],ptr/4);
@@ -81,14 +107,20 @@ function createSurfaceKernel(model,pairs,material,size,layout){
     batches(list,2,count=>api.paint(rows,count,offsets,nv,...delta,x,share));
     dst.set(out)
    },
-   advance(dt,live,settings,m,src){
+   advance(dt,live,settings,m,src,fixed){
     if(!nodes.length)return;
     pose.set(m);base.set(src);
-    api.fabric(state,nodes.length,info,target,edge,edges.length,vertices,matrices,size,positions,dt,settings.cloth,settings.g,+live)
+    api.fabric(state,nodes.length,info,target,edge,edges.length,vertices,matrices,size,positions,dt,settings.cloth,settings.g,+live);
+    if(anchorCount&&settings.cloth)feedback(dt,settings.cloth,fixed)
    },
    scatter(dst){
     if(!patchCount)return;
     out.set(dst);api.scatter(state,patches,patchCount,offsets);dst.set(out)
+   },
+   projectCloth(delta,dt){
+    if(!patchCount)return;
+    projectionData.set(delta);
+    api.projectCloth(state,patches,patchCount,projection,nodes.length,projectionAccum,projectionWeight,dt)
    },
    compress(src,dst){
     points.forEach(({p},i)=>doubles.set(p,pts/8+i*3));

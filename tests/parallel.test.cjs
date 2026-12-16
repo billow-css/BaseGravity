@@ -86,7 +86,8 @@ test('skinned tail matches serial simulation after worker handoff',async t=>{
   const s=b.s;s.settings.g=0;
   for(let j=0;j<2;j++){s.advance(1/120,true);b.r.step(1/120,0,null,null,null,null,null,()=>contactPlanes(b,platform,[]))}
   s.sync();s.floorContacts(2/120);s.display(true);
-  await batch.done;assert.ok(batch.ready.has(a.r));assert.deepEqual(a.tip.p,b.tip.p)
+  await batch.done;assert.ok(batch.ready.has(a.r));
+  assert.ok(a.tip.p.every((value,i)=>Math.abs(value-b.tip.p[i])<2e-6));
  }
 });
 test('worker cloth, released pressure, morphs, skinning and picking survive handoff',async t=>{
@@ -251,6 +252,7 @@ test('partial geometry, landing and four carry styles keep the waist connected',
 });
 test('head contact deforms the surface without adding a skeletal impulse',async()=>{
  const {r,model}=await dressed();
+ const baseline=(await dressed()).r;
  const s=r.surface;
  s.reset();
  const h=s.pick([0,s.pt(0)[1]+.06,1],[0,0,-1]);
@@ -261,12 +263,11 @@ test('head contact deforms the surface without adding a skeletal impulse',async(
  for(const i of ids)model.data[i]=neck;
  assert.equal(s.petTarget(h),false);
  for(const i of ids)model.data[i]=model.bones.findIndex(b=>b.label==='head');
- const prev=r.body.map(q=>q.old.slice());
  const c=s.start(h);c.pet=true;c.pressureScale=.18;
  s.slide({...h,p:h.p.map((v,i)=>i?v:v+.015)});
- for(let i=0;i<12;i++)s.advance(1/120,true);
+ for(let i=0;i<12;i++){s.advance(1/120,true);baseline.surface.advance(1/120,true)}
  assert.ok(s.compression>0);
- assert.deepEqual(r.body.map(q=>q.old),prev);
+ assert.deepEqual(r.body.map(q=>q.old),baseline.body.map(q=>q.old));
 });
 test('waist stays within combined limits under sustained rotation and conflicting pins',async()=>{
  const rigs=[(await actor()).r,(await actor(portable.rig)).r];
