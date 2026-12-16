@@ -86,6 +86,8 @@ Liver 使用独立相机、临时角色和模拟状态。主世界在编辑时�
 
 局部表面是接触形变与布料近似，不是通用体积有限元软体。大范围初始穿插、高速薄片碰撞和极端折叠仍可能穿透。公式、求解顺序与实验见[物理技术文档](doc/technical/physics.md)。
 
+统一刚体—软体代理和多层服装传力仍是未实现的架构提案，当前布料效果不代表该方案已完成；设计与验证边界见[统一柔性代理提案](doc/design/flexible-proxy.md)。
+
 ## 开发与验证
 
 使用 **Node.js 26** 作为当前验证环境。重建原生内核还需要支持 `--target=wasm32` 的 `clang++`，可通过 `CXX` 指定路径。
@@ -113,6 +115,7 @@ npm test
 - [内核接入](doc/technical/kernel.md)与[内核构建](kernel/README.md)：运行时依赖、最小示例和编译方法。
 - [开发路线图](doc/development/roadmap.md)：统一任务、待验收项与优先级；[完成记录](doc/development/completed.md)单独归档。
 - [功能提案](doc/design/animation-workflow.md)：姿势库、摄影、录制、约束和动作导出的讨论方案。
+- [统一柔性代理提案](doc/design/flexible-proxy.md)：第二代刚体—软体拓扑与多层服装传力，尚未实现或验收。
 
 后续重点是主动驱动精度、Liver 的物理配置与编辑体验，以及角色配置和场景的可靠复用。姿势库、录制时间轴、P2MX 角色包及完整动画导出尚未交付。
 

@@ -13,6 +13,7 @@
 | `development/` | [完成记录](development/completed.md) | 原有实现及历史验证记录，不代表本次重新验收或发布 |
 | `design/` | [动作创作提案](design/animation-workflow.md) | 姿势库、摄影、录制、约束和动画导出的候选方案 |
 | `design/` | [主动控制设计](design/active-control.md) | 后续有限力矩控制方案，尚待原型验证 |
+| `design/` | [统一柔性代理提案](design/flexible-proxy.md) | 第二代刚体—软体统一拓扑与多层服装传力方案，尚未实现或验收 |
 
 素材来源与替换方式见[素材说明](../desktop/petpet/README.md)。
 
