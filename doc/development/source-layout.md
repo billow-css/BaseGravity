@@ -1,6 +1,6 @@
 # 源码结构与拆分约定
 
-[项目首页](../README.md) · [文档目录](README.md) · [内核构建](../kernel/README.md)
+[项目首页](../../README.md) · [文档目录](../README.md) · [内核构建](../../kernel/README.md)
 
 更新于 2026-12-16。本文对应函数拆分后的工作区。
 

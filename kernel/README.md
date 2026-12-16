@@ -1,6 +1,6 @@
 # BaseGravity 内核源码与构建
 
-[项目首页](../README.md) · [接入说明](../doc/kernel.md) · [源码结构](../doc/source-layout.md) · [技术文档](../doc/hybrid-ragdoll.md)
+[项目首页](../README.md) · [接入说明](../doc/technical/kernel.md) · [源码结构](../doc/development/source-layout.md) · [技术文档](../doc/technical/physics.md)
 
 更新于 2026-12-16。本目录包含通用求解器的 JavaScript 源码、C++ 批量内核及编译工具，使用根目录的 Apache 2.0 许可。
 
@@ -51,7 +51,7 @@ npm test
 
 每个代码文件不得超过 **500 行**。新增函数放入所属职责片段，在入口添加标记，不需手工改动编译器的拼装顺序。新增不受支持的 JavaScript 语法或宿主函数时，需同时更新编译器和桥接接口；修改 C++ 内存布局时，还需更新 [`desktop/physics.js`](../desktop/physics.js)。
 
-完整约定见[源码结构](../doc/source-layout.md)。修改源码后重建两份模块并运行测试，避免只更新离线字节或桥接的一部分。
+完整约定见[源码结构](../doc/development/source-layout.md)。修改源码后重建两份模块并运行测试，避免只更新离线字节或桥接的一部分。
 
 ## 验证入口
 
@@ -60,4 +60,4 @@ npm test
 - `node --test tests/parallel.test.cjs`：通用 / 批量求解、线程交接、碰撞与离线字节一致性。
 - `npm test`：完整回归，覆盖导入、物理、主动动作、模型库、Liver 和附属链等。
 
-测试资产由程序生成；真实第三方模型的兼容性验收见[开发路线图](../doc/TODO.md)。
+测试资产由程序生成；真实第三方模型的兼容性验收见[开发路线图](../doc/development/roadmap.md)。
