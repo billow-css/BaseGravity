@@ -48,7 +48,7 @@ function articulateHands(model,sides,bindings,active){
     parts.push({id,a,delta,axis,size,p:a,q:end,rot:axes})
    }
    if(!parts.length)continue;
-   const digit={channel:hand.s+names[index][0],label:hand.s+labels[index],parts,wrist:bindings.get(hand.wrist),hand:hand.palm,
+   const digit={index,channel:hand.s+names[index][0],label:hand.s+labels[index],parts,wrist:bindings.get(hand.wrist),hand:hand.palm,
     palm,thumb:index===0,curl:0,spread:0,v:0,lateral:0,length:parts.reduce((s,p)=>s+p.size,0)};
    for(const part of parts){owner.set(part.id,digit);visible.push(part)}
    // Some PMX rigs leave tiny weights on the terminal helpers. Inherit
@@ -141,7 +141,8 @@ function articulateHands(model,sides,bindings,active){
    const close=grasp?.some(arm=>arm.d===f.hand);
    const response=weight?weight*drag.palm.amount:close?(f.thumb ? .27 : .45):0;
    const passive=live&&!touched&&!close?(f.bend||0):0;
-   const target=clamp(held?drag.curl:rest+(range-rest)*Math.max(passive,response),-.2*range,range);
+   const idle=live&&!touched&&!close&&!f.relax?f.idle||0:0;
+   const target=clamp(held?drag.curl:rest+(range-rest)*Math.max(passive,response,idle),-.2*range,range);
    const spread=clamp(held?drag.spread:(f.paused?.spread||0),-.22*range,.22*range);
    // Keep direct manipulation responsive, but let the hand slowly
    // uncurl after a pinch, fingertip drag or palm press.
@@ -173,8 +174,20 @@ function articulateHands(model,sides,bindings,active){
    }
   }
  }
+ // Finger motion reads the wrist; it never applies a force to the arm.
+ function idle(dt,drive,clip){
+  const active=drive.adaptive&&drive.footing&&!clip&&!drive.rise&&
+   ['stand','seat','step','follow'].includes(drive.phase);
+  const time=active?(drive.fingerTime||0)+dt:0;
+  drive.fingerTime=time;
+  for(const f of digits){
+   const speed=len(sub(f.hand.p,f.hand.old))/dt;
+   f.idle=active?clamp(time/.4,0,1)*clamp(drive.strength,0,1)*(
+    [.04,.055,.08,.105,.135][f.index]+.024*Math.sin(time*2.1+f.index*.63)+.095*clamp(speed*.24,0,1)):0
+  }
+ }
  function reset(){
   for(const f of digits){f.relax=f.curl=f.spread=f.v=f.lateral=0;f.paused=null;pose(f)}
  }
- return {digits,visible,pick,press,tap,step,reset,pose}
+ return {digits,visible,pick,press,tap,step,reset,pose,idle}
 }

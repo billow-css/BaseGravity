@@ -113,36 +113,24 @@
     drive.phase='brace';protect(dt,g,center)
    }else drive.phase='fallen';
    const near=body.some(a=>a.p[1]<=a.floor+.018);
-   if(!drag&&near)drive.clock+=dt;
+   if(!drag&&near&&!drive.recovery?.busy)drive.clock+=dt;
+   else if(drive.recovery)drive.clock=0;
    // The projecting chest point can retain a large contact correction
    // even as both rigid clusters settle. Check their paired joints too.
    const settled=drive.clock>1.1&&near&&(len(sub(chest.p,chest.old))<dt*.85||
     (chest.p[1]<=chest.floor+.018&&sides.every(side=>
      len(sub(side.h.p,side.h.old))<dt*.85&&len(sub(side.a.p,side.a.old))<dt*.85)));
-   if(drive.autoRise&&settled){
-    const across=sub(L.a.p,R.a.p);
-    const yaw=Math.atan2(across[2],across[0])-Math.atan2(L.a.r[2]-R.a.r[2],L.a.r[0]-R.a.r[0]);
-    const seated=dot(sub(center,hips),[-Math.sin(yaw),0,Math.cos(yaw)])>.27;
-    const at=mix(hips,center,seated ? .43 : .26);
-    const plants=sides.map(side=>{
-     const palm=side.palm,shoulder=side.a.p;
-     const out=side===L ? .10 : -.10;
-     return [shoulder[0]+out*Math.cos(yaw),palm.floor-.055,shoulder[2]+out*Math.sin(yaw)]
-    });
-    // Keep the lower arm as the last brace when starting on one side.
-    const lateral=Math.abs(across[1])>.38*len(across);
-    const leftLast=lateral?across[1]<0:L.palm.p[1]<=R.palm.p[1];
-    const back=seated&&chest.p[1]-hips[1]<.12;
-    drive.rise={seated,back,lateral,leftLast,plants,contact:0,wait:0,ready:false,start:body.map(a=>a.p.slice()),x:at[0],z:at[2],angle:yaw,floor:Math.max(L.f.radius,R.f.radius)};
-    drive.clock=0
-   }
+   if(drive.autoRise&&settled&&retryRise(dt))startRise(center,hips);
    return
   }
   drive.clock=0;
-  if(!supported&&feet&&drive.adaptive&&drive.plan?.pushed&&drive.plan.run>.25&&
+  if(!supported&&feet&&drive.adaptive&&(drive.plan?.pushed||drive.plan?.chase&&drive.time<.055)&&drive.plan.run>.25&&
      drive.time<drive.plan.duration+.065&&soles.some(q=>q.p[1]<q.floor+.10)){
-   // During flight advance the clock only; ground motors cannot add support.
+   // Keep the swing active in flight without ground support.
    if(feet.pace)feet.pace.last=hand&&drag.target?drag.target.slice():null;
+   // A new step may briefly lose contact on impact. Coast through
+   // that rebound without applying a second takeoff impulse.
+   if(drive.plan.pushed)flightStride(drive.plan,dt);
    drive.time+=dt;drive.phase='air';return
   }
   if(!supported&&(feet||!(drive.walk&&drive.plan?.follow&&soles.some(a=>a.p[1]<a.floor+.055)))){
@@ -150,6 +138,7 @@
   }
   drive.triedHelp=false;
   drive.phase=lean>limit*.32?'recover':'stand';
+  if(drive.phase==='stand')clearBackoff();
   // Predict horizontal drift over the reaction interval. A short impulse
   // chooses a lead foot; the trailing foot then restores the stance width.
   const velocity=mul(sub(chest.p,chest.old),1/dt);
@@ -242,18 +231,20 @@
    // drops made a partially completed foot arc run backwards.
    if(!plan.duration)plan.duration=plan.follow?(walking?clamp(.39-.10*pace,.235,.34):lateral ? .245 : clamp(.475-.56*tension,.27,.38)):.73;
    const duration=plan.duration;
+   const swingTime=duration*(plan.chase?.80:.86);
    // Stop the leading foot at its current horizontal progress on release
    // or reversal. Finish the landing arc and allow the trailing foot to close.
    if(plan.follow&&!plan.close&&plan.stop===undefined&&(!drag||pullX*plan.delta[0]+pullZ*plan.delta[2]<-.02*h)){
-    plan.stop=clamp(drive.time/(duration*.86),.24,1)
+    plan.stop=clamp(drive.time/swingTime,.24,1)
    }
+   if(cadence)trackLanding(plan,h,dt);
    if(plan.run)toeOff(plan,dt);
    drive.phase=plan.follow?'follow':'step';
    c=Math.cos(plan.angle);s=Math.sin(plan.angle);
    center[1]=plan.y;
    for(let j=0;j<4;j++){
     const a=soles[j],first=(j%2===0)===plan.left;
-    const u=plan.follow?(first?clamp(drive.time/(duration*.86),0,1):0)
+    const u=plan.follow?(first?clamp(drive.time/swingTime,0,1):0)
                        :clamp((drive.time-(first?0:.34))/.27,0,1);
     const progress=Math.min(u,plan.stop??1);
     const target=add(plan.feet[j],mul(plan.delta,progress*progress*(3-2*progress)));
@@ -270,8 +261,12 @@
     const speedup=first&&plan.fast!==undefined?plan.fast:swing?1:0;
     for(let i=0;i<3;i++){
      const v=(a.p[i]-a.old[i])/dt;
-     const force=(1050+800*speedup+(first?580*(plan.run||0):0))*(target[i]-a.p[i])-(50+14*speedup)*v+(i===1&&u>0&&u<1?g:0);
-     const cap=50+48*speedup+(first?48*(plan.run||0):0);
+     const advance=first&&plan.tracked&&i!==1&&plan.stop===undefined;
+     const raise=first&&plan.tracked&&i===1&&u>0&&u<1;
+     const desired=advance?plan.delta[i]*6*u*(1-u)/swingTime:
+      raise?Math.cos(Math.PI*u)*Math.PI*plan.lift/swingTime:0;
+     const force=(1050+800*speedup+(first?580*(plan.run||0):0))*(target[i]-a.p[i])-(50+14*speedup)*(v-desired)+(i===1&&u>0&&u<1?g:0);
+     const cap=advance?320:50+48*speedup+(first?48*(plan.run||0):0);
      if(!feet||i===1||u>0&&u<1)a.old[i]-=clamp(force,-cap,cap)*dt*dt
     }
    }
@@ -280,18 +275,21 @@
     if(feet&&plan.landing){
      const foot=plan.left?L.f:R.f;
      feet.error=Math.hypot(foot.p[0]-plan.landing[0],foot.p[2]-plan.landing[2]);
-     feet.landed=planted(plan.left?L:R)
+     feet.landed=planted(plan.left?L:R)&&(!plan.tracked||feet.error<.24*h);
+     feet.missed=!!plan.tracked&&!feet.landed
     }
     drive.plan=null;drive.cool=plan.follow?.085-.06*(plan.fast||0):.36;
-    if(plan.follow&&!plan.close&&(!feet||feet.landed)){
+    const chase=cadence&&hand&&plan.stop===undefined&&Math.hypot(cadence.vx,cadence.vz)>.65&&
+     dot(plan.delta,[cadence.vx,0,cadence.vz])>0&&planted(plan.left?L:R);
+    if(plan.follow&&!plan.close&&(!feet||feet.landed||chase)){
      const sign=plan.left?1:-1;
      const offset=[c*baseAxis[0]-s*baseAxis[2],0,s*baseAxis[0]+c*baseAxis[2]];
      const gap=mul(sub(sub(L.f.p,R.f.p),offset),sign);
      const front=plan.left?L.f:R.f;
      const room=walk?((walk.x-front.p[0])*pullX+(walk.z-front.p[2])*pullZ)/Math.max(.001,tension):0;
-     const forward=follow&&(!walk||(room>.68&&pace>.28)||room>1.05)&&Math.abs(pullX*c+pullZ*s)<.58*tension&&dot(gap,[pullX,0,pullZ])>0;
+     const forward=chase||follow&&(!walk||(room>.68&&pace>.28)||room>1.05)&&Math.abs(pullX*c+pullZ*s)<.58*tension&&dot(gap,[pullX,0,pullZ])>0;
      const stride=cadence?cadence.size:walking?clamp(.25*pace+.14*(room-.7),.34*h,.54*h):clamp(.95*tension,.32*h,.43*h);
-     const next=forward?add(gap,mul([pullX,0,pullZ],stride/tension)):gap;
+     const next=chase?mul(unit([cadence.vx,0,cadence.vz]),stride):forward?add(gap,mul([pullX,0,pullZ],stride/tension)):gap;
      const distance=len(next);
      if(distance>Math.max(.095,.12*h)){
       const delta=mul(next,Math.min(1,(walking?.99:.75)*h/distance));
@@ -326,7 +324,7 @@
   const hc=gait?Math.cos(hipAngle):c,hs=gait?Math.sin(hipAngle):s;
   for(const a of motors){
    if(a===drag?.a||a===drag?.pair?.a)continue;
-   if(walk&&drive.plan?.follow&&(a===L.toe||a===R.toe))continue;
+   if((walk||drive.plan?.tracked)&&drive.plan?.follow&&(a===L.toe||a===R.toe))continue;
    const high=upper.includes(a)||a===top;
    const hips=gait&&lower.includes(a);
    const ca=high?uc:hips?hc:c,sa=high?us:hips?hs:s;

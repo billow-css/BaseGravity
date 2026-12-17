@@ -56,7 +56,14 @@
  function followHand(handle,target,dt,eye){
   handle.age=(handle.age||0)+dt;
   const t=Math.min(1,handle.age/.24);
-  followGrip(handle,gripGoal(handle.a,target,eye),dt,.48+1.62*t*t*(3-2*t))
+  let speed=.48+1.62*t*t*(3-2*t);
+  // Preserve the initial reach. Allow a sustained single-hand lead to
+  // keep up with the viewer after the palm has been acquired.
+  if(drive.adaptive&&drive.armTrial&&drive.enabled&&handle===grip&&!handle.pair){
+   const pace=drive.footing?.pace;
+   if(pace)speed+=clamp((handle.age-.24)*4,0,1)*clamp(Math.hypot(pace.vx,pace.vz)*(waist.r[1]-stance[1])-1.7,0,2)
+  }
+  followGrip(handle,gripGoal(handle.a,target,eye),dt,speed)
  }
  // Limit the total correction per physics step, independently for each hand.
  function constrainGrip(handle,cap,rate){

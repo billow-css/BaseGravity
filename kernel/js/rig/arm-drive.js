@@ -55,7 +55,7 @@
    state.work=dot(state.impulse,v)+.5*q.inv*dot(state.impulse,state.impulse);
    q.p=add(q.p,mul(state.impulse,q.inv*dt));
    // Resolve sustained tracking error as the translational part of
-   // an external grip impulse. This leaves relative joint motion intact.
+   // an external grip impulse. Loaded soles can resist it.
    if(tracking){
     const gap=len(error),load=clamp((gap-.04)/.11,0,1);
     const axis=unit(error);
@@ -65,10 +65,15 @@
     const accel=clamp((gap-.04)*365-25*closing,0,cap)*load*clamp(state.age/.14,0,1);
     const dv=mul(axis,accel*dt);
     state.transport=dv;
+    const stance=drive.footing;
     if(accel>0)for(const point of body)if(point.inv){
+     // Grounded contacts resist horizontal assistance until they unload.
+     const i=soles.indexOf(point);
+     const hold=i>=0&&stance?.loads[i]>0&&drive.plan?.follow?stance.traction:0;
+     const applied=hold?[dv[0]*(1-hold),dv[1],dv[2]*(1-hold)]:dv;
      const u=mul(sub(point.p,point.old),1/dt);
-     state.transportWork+=(dot(dv,u)+.5*dot(dv,dv))/point.inv;
-     point.p=add(point.p,mul(dv,dt))
+     state.transportWork+=(dot(applied,u)+.5*dot(applied,applied))/point.inv;
+     point.p=add(point.p,mul(applied,dt))
     }
    }
    state.release=0

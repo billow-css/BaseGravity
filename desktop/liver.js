@@ -266,14 +266,12 @@ function liverPreview(win,panel){
  const meshSelection=new Set(),collapsed=new Set();
  let draft=null,activePart=null;
  const addPart=button('＋ 添加部件',()=>startPart());addPart.id='lvAddPart';
-
  const addAccessory=button('＋ 添加配件',()=>startAccessory());
  addAccessory.id='lvAddAccessory';
  const createBar=document.createElement('div');createBar.className='lvCreate';
  lvTool(addPart,'plus','添加部件','部件');lvTool(addAccessory,'plus','添加配件','配件');
  createBar.append(addPart,addAccessory);tree.prepend(createBar);
  const searchBar=document.createElement('div');searchBar.className='lvSearch';search.before(searchBar);searchBar.append(lvIcon('search'),search);
-
  let tab=0,partData,scope=null;
  const tabButtons=labels.map((label,i)=>{
   const b=lvTool(document.createElement('button'),['part','bone','physics','mesh'][i],label,label);tabs.append(b);
@@ -281,7 +279,6 @@ function liverPreview(win,panel){
  });
  const settings=document.createElement('div');settings.id='lvParts';
  inspector.replaceWith(settings);
-
  search.oninput=renderParts;
  const actions=document.createElement('div');actions.className='lvViewActions';
  const focus=button('聚焦',()=>frameView(false)),home=button('全身',()=>frameView(true));
@@ -345,6 +342,8 @@ function liverPreview(win,panel){
   });
   status.textContent=(steps/120).toFixed(2)+' s';status.title=model.bones.length+' 根骨骼';
   const sample=session.r.drive.armSample;
+  const recoveryName=({rising:'起身中',fallen:'已倒地'})[session.r.drive.phase];
+  if(recoveryName)status.textContent+=' · '+recoveryName;
   if(sample)status.textContent+=' · F '+Math.hypot(...sample.force).toFixed(1)+' · τ '+sample.torque.toFixed(2);
   const feet=session.r.drive.footing;
   if(feet?.pace&&session.r.drive.plan?.stage)status.textContent+=' · '+(session.r.drive.plan?.stage||feet.pace.name);

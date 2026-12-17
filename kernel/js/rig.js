@@ -210,7 +210,7 @@ function rig(model,normalized=false){
 // #include "rig/footing.js"
 // #include "rig/balance.js"
  function reset(height=0,rootX=hip[0]){
-  drive.lead=null;drive.walk=null;
+  resetRecovery();drive.lead=null;drive.walk=null;
   drive.heading=null;drive.gain=0;drive.arms=0;drive.phase="off";drive.plan=null;drive.cool=0;drive.time=0;drive.triedHelp=false;drive.idle=0;drive.rise=null;drive.clock=0;
   statue=false;drive.legs=null;drive.footing=null;for(const q of soles)q.traction=null;wake();pose.thaw();
   turn=turnSpeed=0;
@@ -221,7 +221,7 @@ function rig(model,normalized=false){
   for(let a of P){a.floor=a.radius;a.p=add(a.r,offset);a.old=a.p.slice()}
   for(const chain of chains)if(chain.kind==='尾巴')chain.nodes[0].slide=0;
   stopPreview();action.petting=false;action.bow=action.petTime=0;
-  action.yaw=action.pitch=action.headKey=action.attention=action.fade=0;
+  action.idleHead=null;action.yaw=action.pitch=action.tilt=action.headKey=action.attention=action.fade=0;
   action.flare=0;action.weights=[0,0,0,0];
   if(action.clip){action.clip.rebase=false;action.clip.time=0;action.clip.anchor=origin().slice()}
   hands.reset()

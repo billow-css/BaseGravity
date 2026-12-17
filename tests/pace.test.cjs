@@ -40,6 +40,27 @@ for(const portable of [false,true]){
   assert.equal(r.drive.phase,'stand');assert.equal(r.drive.plan,null);
   assert.equal(r.drive.footing.pace.name,'对抗')
  });
+ if(!portable)test('both wrists sustain running with alternating support at 3 m/s',async()=>{
+  for(const side of [0,2]){
+   const r=await actor(),w=r.limits[side].c,target=w.p.slice();
+   let last=0,changes=0,peak=0;
+   for(let i=0;i<600;i++){
+    target[2]+=3*Math.min(i/120,1)*dt;
+    r.step(dt,9.8,{a:w,target});
+    assert.notEqual(r.drive.phase,'fallen');
+    if(i<240)continue;
+    assert.ok(r.origin()[1]>.58);
+    peak=Math.max(peak,Math.hypot(...w.p.map((x,k)=>x-target[k])));
+    const {left,right}=r.drive.footing;
+    const support=left>0&&!right?1:right>0&&!left?-1:0;
+    if(support&&last&&support!==last)changes++;
+    if(support)last=support
+   }
+   assert.ok(changes>=8,'support changes '+changes);
+   assert.ok(peak<.6,'wrist error '+peak);
+   assert.ok(r.origin()[2]>12)
+  }
+ });
  test('pointer spike and abrupt release do not launch a run '+portable,async()=>{
   const r=await actor(),w=r.limits[2].c;
   for(let i=0;i<180;i++){

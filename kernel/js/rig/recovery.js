@@ -1,3 +1,59 @@
+ // A prior scene may contain motor targets from an experimental floor pose.
+ // Restore the actual node positions below, but never resume those targets.
+ function restoreDrive(saved){
+  if(!saved)return saved;
+  const retired=saved.rise?.route||['sit','kneel','sitUp','kneelUp','settling'].includes(saved.phase);
+  if(!retired&&saved.posture===undefined)return saved;
+  const clean={};
+  for(const key of Object.keys(saved))if(key!=='posture')clean[key]=saved[key];
+  if(retired){
+   clean.phase='free';clean.clock=0;clean.rise=null;clean.plan=null;
+   clean.gain=0;clean.arms=0;clean.recovery=null
+  }
+  return clean
+ }
+ function resetRecovery(){
+  drive.recovery=null;drive.touched=false;drive.fingerTime=0
+ }
+ function lying(){
+  return mid(L.a.p,R.a.p)[1]-origin()[1]<span*.46&&
+   [chest,L.a,R.a,L.h,R.h,pelvis].some(q=>q.p[1]<q.floor+.05)
+ }
+ // Lying recovery can be interrupted independently of locomotion.
+ function recoveryInput(dt,drag,finger){
+  if(!drive.adaptive||!drive.footing){
+   drive.recovery=null;drive.touched=false;return
+  }
+  if(!drive.recovery)drive.recovery={conflicts:0,backoff:0,retry:0,brake:0};
+  const r=drive.recovery;
+  r.busy=!!(drive.touched||drag||finger);
+  drive.touched=false;
+  if(r.busy){
+   r.retry=0;drive.clock=0;
+   if(drive.rise){
+    if(lying()){
+     r.conflicts++;
+     r.backoff=Math.random()*Math.min(8,2**(r.conflicts-1))
+    }
+    drive.rise=null;drive.phase='fallen';r.brake=.14
+   }
+  }
+  if(r.brake>0){
+   for(const q of trunk)if(q!==drag?.a)assist(q,q.p,dt,0,9*r.brake/.14,6,0);
+   r.brake-=dt
+  }
+ }
+ function clearBackoff(){
+  const r=drive.recovery;
+  if(r)r.conflicts=r.retry=r.backoff=0
+ }
+ function retryRise(dt){
+  const r=drive.recovery;
+  if(!r)return true;
+  if(r.busy)return false;
+  r.retry+=dt;
+  return r.retry>=r.backoff
+ }
  // Apply bounded acceleration before Verlet integration. Contacts and joint
  // constraints still own the final pose, including when the reach is blocked.
  function assist(a,target,dt,k,damping,cap,g){
@@ -85,7 +141,9 @@
   // tuck targets on a missed plant instead of continuing to straighten.
   plan.planted=clamp((plan.planted||0)+(grounded?dt:-2*dt),0,.14);
   const gated=t>=(seated?1.35:1.14)&&t<2.6;
-  const waiting=gated&&(plan.planted<.07||offset>(seated?.62:.55));
+  // With straight legs the pelvis must still travel toward the planted
+  // feet. Stalling the transfer itself leaves a seated actor stuck.
+  const waiting=gated&&(plan.planted<.07||offset>(plan.fromSit?.80:seated?.62:.55));
   plan.blocked=waiting?(plan.blocked||0)+dt:0;
   if(plan.blocked>1.25){drive.rise=null;drive.phase='fallen';drive.clock=0;return}
   const velocity=(hips[1]-(L.h.old[1]+R.h.old[1])*.5)/dt;
@@ -209,4 +267,21 @@
    drive.rise=null;drive.clock=0;drive.cool=.65;
    drive.phase='recover';drive.gain=.85
   }
+ }
+ function startRise(center,hips,fromSeat=false){
+  const across=sub(L.a.p,R.a.p);
+  const yaw=Math.atan2(across[2],across[0])-Math.atan2(L.a.r[2]-R.a.r[2],L.a.r[0]-R.a.r[0]);
+  const seated=fromSeat||dot(sub(center,hips),[-Math.sin(yaw),0,Math.cos(yaw)])>.27;
+  const at=mix(hips,center,seated ? .43 : .26);
+  const plants=sides.map(side=>{
+   const palm=side.palm,shoulder=side.a.p;
+   const out=side===L ? .10 : -.10;
+   return [shoulder[0]+out*Math.cos(yaw),palm.floor-.055,shoulder[2]+out*Math.sin(yaw)]
+  });
+  // Keep the lower arm as the last brace when starting on one side.
+  const lateral=Math.abs(across[1])>.38*len(across);
+  const leftLast=lateral?across[1]<0:L.palm.p[1]<=R.palm.p[1];
+  const back=seated&&chest.p[1]-hips[1]<.12;
+  drive.rise={fromSit:fromSeat,seated,back,lateral,leftLast,plants,contact:0,wait:0,ready:false,start:body.map(a=>a.p.slice()),x:at[0],z:at[2],angle:yaw,floor:Math.max(L.f.radius,R.f.radius)};
+  drive.clock=0
  }

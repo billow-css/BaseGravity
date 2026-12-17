@@ -2,7 +2,7 @@
 
 [项目首页](../../README.md) · [文档目录](../README.md) · [内核构建](../../kernel/README.md)
 
-更新于 2026-12-16。本文对应函数拆分后的工作区。
+更新于 2026-12-18。本文对应函数拆分后的工作区。
 
 项目源代码单文件上限为 500 行。`npm run check:source` 检查网页入口、JavaScript、C++、头文件和样式；`npm test` 自动执行同一检查。检查包含生成的 JavaScript；`node_modules`、模型及二进制资产不在检查范围内。
 
@@ -71,7 +71,8 @@ Liver 模块通过会话的访问器读取和更新当前状态，支持撤销�
 
 `kernel/js/rig.js` 和 `kernel/js/surface.js` 保留初始化顺序与公开接口，完整辅助函数按职责移入各自同名目录。
 
-- `rig/`：姿态锁定、手指、头颈、附属链、脊柱、蒙皮、雕像、注视、动画兼容、起身、支撑、平衡、碰撞、关节、抓取及积分步进。单臂试验在 [arm-drive.js](../../kernel/js/rig/arm-drive.js) 中实现，支撑估计、捕获点与步长限制见 [footing.js](../../kernel/js/rig/footing.js)，髋膝踝试验见 [leg-drive.js](../../kernel/js/rig/leg-drive.js)，步态协调见 [coordination.js](../../kernel/js/rig/coordination.js)，六阶段速度适配和蹬地见 [pace.js](../../kernel/js/rig/pace.js)。
+- `rig/`：姿态锁定、手指、头颈、附属链、脊柱、蒙皮、雕像、注视、动画兼容、起身、支撑、平衡、碰撞、关节、抓取及积分步进。单臂试验在 [arm-drive.js](../../kernel/js/rig/arm-drive.js) 中实现，支撑估计、捕获点与步长限制见 [footing.js](../../kernel/js/rig/footing.js)，髋膝踝试验见 [leg-drive.js](../../kernel/js/rig/leg-drive.js)，步态协调见 [coordination.js](../../kernel/js/rig/coordination.js)，六阶段速度适配和蹬地见 [pace.js](../../kernel/js/rig/pace.js)，注视和头颈待机见 [attention.js](../../kernel/js/rig/attention.js)，手指交互与待机见 [hands.js](../../kernel/js/rig/hands.js)。
+- E5 隔离实验（仅用于测试），地面姿势匹配、等待与起身退避见 [posture.js](../../kernel/js/rig/posture.js)，承压、落座、双手前放、收腿和脚部待机见 [seat.js](../../kernel/js/rig/seat.js)，分段起身见 [rise-route.js](../../kernel/js/rig/rise-route.js)。由 [posture-kernel.cjs](../../tests/posture-kernel.cjs) 单独组合；桌面内核不加载这三个片段。
 - `surface/`：形态键、外力、布料、层间接触、局部接触、显示输出及拾取。动态衣物接触分别见 [garment.js](../../kernel/js/surface/garment.js) 和 [garment.h](../../kernel/native/garment.h)。
 
 入口使用如下构建标记：

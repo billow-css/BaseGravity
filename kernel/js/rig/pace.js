@@ -43,6 +43,11 @@
  }
  function setCadence(plan,p){
   plan.duration=p.duration;
+  const v=Math.hypot(p.vx,p.vz);
+  if(!plan.close&&v>.65&&p.id!==null&&dot(plan.delta,[p.vx,0,p.vz])>0){
+   plan.chase=true;
+   plan.duration=Math.min(p.duration,clamp(.36-.072*v,.20,.32))
+  }
   plan.lift=p.lift;
   plan.run=plan.close?0:p.run;
   plan.stage=plan.close?'收步':p.name;
@@ -72,4 +77,53 @@
   const impulse=plan.run*Math.sin(Math.PI*(phase-.30)/.32)*dt*dt*235;
   side.h.old[1]-=impulse*side.h.inv;
   foot.old[1]+=impulse*foot.inv
+ }
+
+ // The same foot returns two steps later. Limit reach relative to the
+ // predicted hip at touchdown, not the ankle at the start of its swing.
+ function trackLanding(plan,h,dt){
+  const f=drive.footing,p=f.pace;
+  if(!plan.chase||!drive.adaptive||!p||plan.stop!==undefined)return;
+  const j=plan.left?0:1,foot=plan.left?L:R;
+  const u=drive.time/plan.duration;
+  if(u>.72)return;
+  const v=[.6*f.velocity[0]+.4*p.vx*h,0,.6*f.velocity[2]+.4*p.vz*h];
+  const speed=len(v);
+  if(speed<.22*h||dot(v,plan.delta)<0)return;
+  const center=add(foot.h.p,mul(v,Math.max(0,.94-u)*plan.duration));
+  const lead=mul(v,Math.min(.56*plan.duration,.36*h/speed));
+  const target=add(center,lead);
+  const start=plan.feet[j];
+  let delta=sub(target,start);delta[1]=0;
+  delta=mul(delta,Math.min(1,1.65*h/(len(delta)||1)));
+  const rate=plan.tracked?1-Math.exp(-dt*19):1;
+  plan.delta=mix(plan.delta,delta,rate);
+  plan.tracked=true;
+  plan.landing=add(start,plan.delta);
+  f.target=plan.landing.slice()
+ }
+ // Internal leg motion during flight: prepare the leading foot for
+ // contact and tuck the trailing foot without accelerating the body.
+ function flightStride(plan,dt){
+  const u=clamp(drive.time/plan.duration,0,1);
+  for(const side of sides){
+   const first=(side===L)===plan.left;
+   for(const q of [side.f,side.toe]){
+    if(first&&plan.tracked&&plan.stop===undefined){
+     const j=(plan.left?0:1)+(q===side.toe?2:0);
+     const t=clamp(u/.80,0,1);
+     for(const i of [0,2]){
+      const goal=plan.feet[j][i]+plan.delta[i]*t*t*(3-2*t);
+      const desired=plan.delta[i]*6*t*(1-t)/(.80*plan.duration);
+      const v=(q.p[i]-q.old[i])/dt;
+      const corr=clamp(1600*(goal-q.p[i])+65*(desired-v),-240,240)*dt*dt/(q.inv+side.h.inv);
+      q.old[i]-=corr*q.inv;
+      side.h.old[i]+=corr*side.h.inv
+     }
+    }
+    const impulse=dt*dt*plan.run*(first?-32*u:28*(1-u));
+    q.old[1]-=impulse*q.inv;
+    side.h.old[1]+=impulse*side.h.inv
+   }
+  }
  }

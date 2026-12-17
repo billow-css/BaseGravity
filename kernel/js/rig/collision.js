@@ -17,6 +17,9 @@
   cap(t.w,t.palm,.077,t.s+'掌');cap(t.h,t.k,.09,t.s+'腿');
   cap(t.k,t.f,.087,t.s+'腿');cap(t.f,t.toe,.078,t.s+'脚')
  }
+ // Separate compressible wrist and forearm contacts from the rigid trunk.
+ const tailHands=capsules.filter(c=>sides.some(t=>c.a===t.e||c.a===t.w));
+ const tailBody=capsules.filter(c=>!tailHands.includes(c));
  function closest(A,B,rest=false,points=null,margin=0){
   const key=rest?'r':'p',p=points?.get(A.a)||A.a[key],q=points?.get(B.a)||B.a[key],v=points?.get(A.b)||A.b[key],w=points?.get(B.b)||B.b[key];
   const ax=v[0]-p[0],ay=v[1]-p[1],az=v[2]-p[2];

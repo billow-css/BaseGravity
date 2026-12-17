@@ -126,7 +126,7 @@
  function tailContact(b,i,floorContact=true){
   const p=b.p;
   if(project)return project.tail(p,floorContact?Math.min(b.radius*i*.35,b.floor):b.radius*i*.35);
-  for(const c of capsules){
+  for(const c of tailBody){
    const a=c.a.p,end=c.b.p;
    const x=end[0]-a[0],y=end[1]-a[1],z=end[2]-a[2];
    const t=clamp(((p[0]-a[0])*x+(p[1]-a[1])*y+(p[2]-a[2])*z)/(x*x+y*y+z*z||1),0,1);
@@ -138,6 +138,30 @@
    const d=Math.sqrt(d2),k=Math.min(.022,(rad-d)*.74)/d;
    p[0]+=dx*k;p[1]+=dy*k;p[2]+=dz*k
   }
+ }
+ // Hold one contact plane per node through the position solve. A wrist
+ // and palm overlapping at the seam must not push in opposite directions.
+ function brushTail(b,i,floorContact){
+  const radius=floorContact?Math.min(b.radius*i*.35,b.floor):b.radius*i*.35;
+  let depth=-.028,normal=null,plane=0;
+  for(const c of tailHands){
+   const axis=sub(c.b.p,c.a.p),delta=sub(b.old,c.a.p);
+   const t=clamp(dot(delta,axis)/(dot(axis,axis)||1),0,1);
+   const gap=sub(delta,mul(axis,t)),d=len(gap);
+   const overlap=c.r+radius-d;
+   if(overlap<=depth)continue;
+   const prior=sub(b.old,mix(c.a.old,c.b.old,t));
+   // Use the incident side when a moving hand crosses the centreline.
+   let dir=dot(prior,gap)<0||d<.001?prior:gap;
+   if(floorContact&&dir[1]<0){
+    dir=dir.slice();
+    dir[1]*=clamp((b.old[1]-b.floor)/.035,0,1)
+   }
+   if(len(dir)<.001)continue;
+   normal=unit(dir);depth=overlap;
+   plane=dot(normal,mix(c.a.p,c.b.p,t))+c.r+radius*.92
+  }
+  return normal?{normal,plane}:null
  }
  function stepTail(nodes,specs,R,dt,g,drag,soft,damping,floorContact=true){
   const root=nodes[0],step=sub(root.p,root.old);
@@ -181,6 +205,8 @@
    // If the pelvis rolls onto the attachment, allow local compression.
    b.floor=Math.min(b.radius*(1-trapped*clamp((6-i)/4,0,1)*.75),Math.max(.004,.52*b.l+(i===1?a.p[1]:a.floor)))
   }
+  const patches=nodes.map((b,i)=>i?brushTail(b,i,floorContact):null);
+  const contact=patches.some(p=>p);
   for(let pass=0;pass<14;pass++){
    for(let j=1;j<nodes.length;j++){
     const i=pass%2?nodes.length-j:j,a=nodes[i-1],b=nodes[i];
@@ -191,7 +217,13 @@
     }
     if(i>=2)solve({a:nodes[i-2],b,l:b.chord*(.994-.012*soft),k:.84},true);
     solve({a,b,l:b.l,k:1});
-    tailContact(b,i,floorContact);if(floorContact)ground(b);
+    tailContact(b,i,floorContact);
+    const patch=patches[i];
+    if(patch){
+     const gap=patch.plane-dot(b.p,patch.normal);
+     if(gap>0)b.p=add(b.p,mul(patch.normal,Math.min(.016,gap*.50)))
+    }
+    if(floorContact)ground(b);
     if(trapped&&i<=5){
      const gap=b.reach-dot(outward,sub(b.p,root.p));
      if(gap>0)b.p=add(b.p,mul(outward,Math.min(.024,trapped*gap*.6)))
@@ -201,6 +233,7 @@
   // Read the original solved directions before replacing endpoints.
   // Feeding each length correction into the next direction amplifies
   // a tiny root displacement into a persistent whip at the tip.
+  const cushion=contact&&!held;
   let parent=R,previous=root.p;
   for(const [index,spec] of specs.entries()){
    const {a,b}=spec;
@@ -209,17 +242,21 @@
    let dir=unit(sub(b.p,previous));previous=b.p;
    if(len(dir)<.5)dir=prior;
    if(index)dir=limitDirection(ref,dir,.52+.22*index/specs.length+.12*trapped);
-   if(dot(prior,dir)>-.999)dir=unit(mid(prior,dir));
-   dir=limitDirection(prior,dir,dt*18);
+   if(dot(prior,dir)>-.999)dir=unit(mix(prior,dir,cushion?.155:.5));
+   dir=limitDirection(prior,dir,dt*(cushion?4:18));
    if(floorContact)dir=aboveFloor(dir,clamp((b.floor-a.p[1])/b.l,-1,1));
    b.p=add(a.p,mul(dir,b.l));
+   if(cushion){
+    const relative=sub(sub(b.p,b.old),step);
+    b.old=sub(sub(b.p,step),mul(relative,Math.min(Math.exp(-dt*48),dt*.95/(len(relative)||1))))
+   }
    // Transport the local frame along the curve instead of twisting every
    // segment independently from the pelvis through a half turn.
    spec.rotation=parent=swing(parent,b.delta,dir)
   }
  }
  function secondary(dt,g,rot,drag){
-  if(project&&chains.length)project.prepare(capsules);
+  if(project&&chains.length)project.prepare(tailBody);
   for(const chain of chains){
    const {kind,base,nodes,bones:specs}=chain;
    const soft=chain.softness??motion.softness,damping=chain.damping??1;

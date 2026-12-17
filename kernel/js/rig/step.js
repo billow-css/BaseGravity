@@ -1,6 +1,7 @@
  function step(dt,g,drag,fingerDrag,carry,eye,palms,environment){
   if(!drive.enabled||statue)stopPreview();
-  if(!drive.enabled||statue){action.petting=false;action.bow=action.petTime=0}
+  if(statue)resetRecovery();
+  if(!drive.enabled||statue){action.idleHead=null;action.petting=false;action.pitch=action.tilt=action.bow=action.petTime=0}
   if(statue){drive.legs=null;drive.armSample=null;drive.footing=null;for(const q of soles)q.traction=null}
   if(statue)return rigidStep(dt,g,drag,eye,environment);
   if(pose.fixed.size)pose.hold();
@@ -9,6 +10,7 @@
   for(const q of body)q.inv=pose.fixed.has(q)?0:q.w;
   beginFooting(g,carry);
   if(drive.footing&&!drive.adaptive)drive.footing.pace=null;
+  recoveryInput(dt,drag,fingerDrag);
   const probe=drive.enabled&&!carry&&environment?.probe;
   const regulating=drive.enabled&&g>0&&!carry&&!pose.fixed.size&&!action.clip?.playing&&
    (drag&&!drag.turning&&!drag.a.soft||drive.plan||drive.rise);
@@ -24,7 +26,7 @@
   updateJoints(dt);
   if(drive.enabled){
    animation(dt,g,drag,carry);
-   look(dt,drag,carry,eye);
+   look(dt,drag,carry,eye,fingerDrag||palms?.size||drive.recovery?.busy);
   }
   sideRest(dt,g,carry,drag||fingerDrag||palms?.size);
   const support=carriedNeck(carry,drag);
@@ -213,11 +215,13 @@
    }
    if(!action.clip)action.fingers=null
   }
+  if(hands.digits.length)hands.idle(dt,drive,action.clip);
   hands.step(dt,g,motion,fingerDrag,true,drive.enabled?drag?.arms:null,parts);
   secondary(dt,g,rootRotation,drag);
   for(const pin of pins)if(!pin.pull)alignStrand(pin);
  }
  function push(v){
+  if(drive.enabled)drive.touched=true;
   wake();
   for(let a of P)if(a.w)a.old=sub(a.old,mul(v,clamp((a.p[1]-origin()[1])+.62,.15,1.3)/120))
  }
@@ -225,16 +229,18 @@
  // Only dynamic values cross the worker boundary. Keep the original point
  // and segment identities used by picking, locks and skinning.
  function snapshot(){
-  return {...(drive.enabled?{drive:{...drive},attention:{bow:action.bow,petTime:action.petTime,gaze:action.gaze,response:action.response,viewer:action.viewer,focus:action.focus,attention:action.attention,yaw:action.yaw,pitch:action.pitch,flare:action.flare,touchSide:action.touchSide}}:{}),turn,turnSpeed,goal:{...goal},motion:{...motion},
+  return {...(drive.enabled?{drive:{...drive},attention:{bow:action.bow,petTime:action.petTime,gaze:action.gaze,response:action.response,viewer:action.viewer,focus:action.focus,attention:action.attention,yaw:action.yaw,pitch:action.pitch,tilt:action.tilt,idleHead:action.idleHead,flare:action.flare,touchSide:action.touchSide}}:{}),turn,turnSpeed,goal:{...goal},motion:{...motion},
    partGoals:{...partGoals},parts:{...parts},chainSettings:chains.map(c=>[c.softness,c.damping,c.floorContact]),
    points:P.map(q=>[...q.p,...q.old,q.floor,q.slide]),
    frames:segments.map(s=>[...s.rotation.flat(),s.twist]),
    fingers:hands.digits.map(f=>[f.curl,f.spread,f.v,f.lateral,f.relax])}
  }
  function restore(state){
+  resetRecovery();
   drive.legs=null;drive.legTrial=false;drive.coordinate=false;drive.adaptive=false;drive.footing=null;drive.predictSteps=false;for(const q of soles)q.traction=null;
   drive.armSample=null;drive.armTrial=false;drive.lead=null;drive.heading=null;drive.walk=null;
-  Object.assign(drive,state.drive||{enabled:false,gain:0,phase:"off",arms:0,idle:0,plan:null,time:0,cool:0,rise:null,clock:0,autoRise:true});
+  Object.assign(drive,restoreDrive(state.drive)||{enabled:false,gain:0,phase:"off",arms:0,idle:0,plan:null,time:0,cool:0,rise:null,clock:0,autoRise:true});
+  action.tilt=0;action.idleHead=null;
   if(state.attention)Object.assign(action,state.attention);
   if(state.parts){Object.assign(parts,state.parts);Object.assign(partGoals,state.partGoals)}
   if(state.chainSettings)chains.forEach((c,i)=>{
