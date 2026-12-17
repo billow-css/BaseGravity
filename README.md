@@ -6,7 +6,7 @@
 
 项目仍处于原型开发阶段。现有实现包括主动布娃娃、多角色接触与并行求解；复杂服装、极端姿态和第三方骨架仍需要逐项调试。
 
-[快速开始](#快速开始) · [操作指南](#操作指南) · [文档目录](doc/README.md) · [开发路线图](doc/development/roadmap.md)
+[桌面预览版 0.0.1](platforms/README.md) · [快速开始](#快速开始) · [操作指南](#操作指南) · [文档目录](doc/README.md) · [开发路线图](doc/development/roadmap.md)
 
 ## 能做什么
 

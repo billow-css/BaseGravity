@@ -1,0 +1,150 @@
+import AppKit
+import WebKit
+
+@MainActor
+final class Preview: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate {
+    let testing = CommandLine.arguments.contains("--smoke")
+    var window: NSWindow!
+    var web: WKWebView!
+    var downloads = [ObjectIdentifier:(URL,String)]()
+    let root = Bundle.main.resourceURL!.appendingPathComponent("Web")
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let config = WKWebViewConfiguration()
+        config.preferences.isElementFullscreenEnabled = true
+        if testing {
+            config.websiteDataStore = .nonPersistent()
+            config.preferences.inactiveSchedulingPolicy = .none
+            config.userContentController.addUserScript(WKUserScript(source:
+                "window.previewErrors=[];addEventListener('error',e=>previewErrors.push(e.message));",
+                injectionTime:.atDocumentStart,forMainFrameOnly:true))
+        }
+        web = WKWebView(frame:NSRect(x:0,y:0,width:1280,height:800),configuration:config)
+        web.uiDelegate = self
+        web.navigationDelegate = self
+        window = NSWindow(contentRect:web.bounds,styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
+        let info = Bundle.main.infoDictionary ?? [:]
+        let version = info["CFBundleShortVersionString"] as? String ?? ""
+        let kernel = info["BaseGravityKernelVersion"] as? String ?? ""
+        window.title = "BaseGravity Preview  \(version)   ·   Kernel \(kernel)"
+        window.contentView = web
+        window.contentMinSize = NSSize(width:900,height:570)
+        window.isReleasedWhenClosed = false
+        if testing {
+            DispatchQueue.main.asyncAfter(deadline:.now()+25){exit(2)}
+        } else {
+            menus()
+            window.center()
+            window.setFrameAutosaveName("Workspace")
+            window.makeKeyAndOrderFront(nil)
+            window.makeFirstResponder(web)
+            NSApp.activate(ignoringOtherApps:true)
+        }
+        web.loadFileURL(root.appendingPathComponent("index.html"),allowingReadAccessTo:root)
+    }
+    func menus(){
+        let bar = NSMenu()
+        func menu(_ title:String) -> NSMenu {
+            let item = bar.addItem(withTitle:title,action:nil,keyEquivalent:"")
+            let sub = NSMenu(title:title)
+            item.submenu = sub
+            return sub
+        }
+        let app = menu("BaseGravity")
+        app.addItem(withTitle:"关于 BaseGravity Preview",action:#selector(NSApplication.orderFrontStandardAboutPanel(_:)),keyEquivalent:"")
+        app.addItem(.separator())
+        app.addItem(withTitle:"隐藏",action:#selector(NSApplication.hide(_:)),keyEquivalent:"h")
+        app.addItem(withTitle:"退出",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+        let file = menu("文件")
+        for (label,key,id) in [("导入模型…","o","files"),("导入模型文件夹…","i","dir"),("打开场景…","l","sceneFile")] {
+            let item = file.addItem(withTitle:label,action:#selector(openInput(_:)),keyEquivalent:key)
+            item.target = self
+            item.representedObject = id
+        }
+        file.addItem(.separator())
+        file.addItem(withTitle:"关闭窗口",action:#selector(NSWindow.performClose(_:)),keyEquivalent:"w")
+        let edit = menu("编辑")
+        for (title,key,action) in [("撤销","z","undo:"),("剪切","x","cut:"),("复制","c","copy:"),("粘贴","v","paste:"),("全选","a","selectAll:")] {
+            edit.addItem(withTitle:title,action:Selector(action),keyEquivalent:key)
+        }
+        let view = menu("窗口")
+        view.addItem(withTitle:"最小化",action:#selector(NSWindow.performMiniaturize(_:)),keyEquivalent:"m")
+        view.addItem(withTitle:"切换全屏",action:#selector(NSWindow.toggleFullScreen(_:)),keyEquivalent:"f").keyEquivalentModifierMask = [.control,.command]
+        NSApp.mainMenu = bar
+    }
+    @objc func openInput(_ sender:NSMenuItem){
+        guard let id = sender.representedObject as? String else {return}
+        web.evaluateJavaScript("document.getElementById('\(id)').click()")
+    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool {true}
+    func webView(_ view:WKWebView,runOpenPanelWith p:WKOpenPanelParameters,initiatedByFrame frame:WKFrameInfo,completionHandler:@escaping ([URL]?)->Void){
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = p.allowsDirectories
+        panel.canChooseFiles = !p.allowsDirectories
+        panel.allowsMultipleSelection = p.allowsMultipleSelection
+        panel.beginSheetModal(for:window){completionHandler($0 == .OK ? panel.urls:nil)}
+    }
+    func webView(_ view:WKWebView,runJavaScriptConfirmPanelWithMessage message:String,initiatedByFrame frame:WKFrameInfo,completionHandler:@escaping (Bool)->Void){
+        let box = NSAlert()
+        box.messageText = message
+        box.addButton(withTitle:"确定")
+        box.addButton(withTitle:"取消")
+        box.beginSheetModal(for:window){completionHandler($0 == .alertFirstButtonReturn)}
+    }
+    func webView(_ view:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping (WKNavigationActionPolicy)->Void){
+        let url = action.request.url
+        if action.shouldPerformDownload && url?.scheme == "blob" {decisionHandler(.download);return}
+        if testing {print("navigate",url as Any)}
+        decisionHandler(url?.isFileURL == true && url?.path == root.appendingPathComponent("index.html").path ? .allow:.cancel)
+    }
+    func webView(_ view:WKWebView,navigationAction:WKNavigationAction,didBecome download:WKDownload){download.delegate = self}
+    func download(_ download:WKDownload,decideDestinationUsing response:URLResponse,suggestedFilename:String,completionHandler:@escaping (URL?)->Void){
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        downloads[ObjectIdentifier(download)] = (url,(suggestedFilename as NSString).lastPathComponent)
+        completionHandler(url)
+    }
+    func downloadDidFinish(_ download:WKDownload){
+        guard let (url,filename) = downloads.removeValue(forKey:ObjectIdentifier(download)) else{return}
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = filename
+        panel.beginSheetModal(for:window){result in
+            defer {try? FileManager.default.removeItem(at:url)}
+            guard result == .OK,let dst = panel.url else{return}
+            do {try Data(contentsOf:url,options:.mappedIfSafe).write(to:dst,options:.atomic)}
+            catch {NSApp.presentError(error)}
+        }
+    }
+    func download(_ download:WKDownload,didFailWithError error:Error,resumeData:Data?){
+        if let (url,_) = downloads.removeValue(forKey:ObjectIdentifier(download)){try? FileManager.default.removeItem(at:url)}
+        NSApp.presentError(error)
+    }
+    func webView(_ view:WKWebView,didFinish navigation:WKNavigation!){
+        guard testing else{return}
+        print("loaded")
+        view.callAsyncJavaScript("""
+        if(previewErrors.length) return JSON.stringify(previewErrors);
+        await libraryStorage().list();
+        const {model,sim:r}=makeBall();
+        const s=r.surface=hybridSurface(model,r);
+        for(let i=0;i<120;i++){s.advance(1/120,true);r.step(1/120,9.8);s.sync();s.display(true)}
+        if(!gpu||!window.studio||!world.getContext('webgl2')||!r.top.p.every(Number.isFinite)||previewErrors.length)
+          throw Error(JSON.stringify(previewErrors));
+        return 'WebGL2 + IndexedDB + studio + '+s.backend+' 120 steps';
+        """,arguments:[:],in:nil,in:.page){result in
+            switch result {
+            case .success(let value): print(value);exit(String(describing:value).contains("120 steps") ? 0:1)
+            case .failure(let error): print(error as NSError);exit(1)
+            }
+        }
+    }
+}
+@main
+@MainActor
+struct Runner {
+    static func main(){
+        let app = NSApplication.shared
+        let preview = Preview()
+        app.delegate = preview
+        app.setActivationPolicy(preview.testing ? .prohibited:.regular)
+        withExtendedLifetime(preview){app.run()}
+    }
+}

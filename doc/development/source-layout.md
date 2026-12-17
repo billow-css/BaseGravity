@@ -11,6 +11,7 @@
 | 位置 | 职责 |
 | --- | --- |
 | `index.html` | 最小 HTML 入口、样式引用及经典脚本加载顺序；不再内嵌应用界面。 |
+| `platforms/macos/`、`platforms/windows/` | 桌面包装器与平台分发说明；生成包位于 Git 忽略的 `platforms/dist/`。 |
 | `desktop/shell.js`、`desktop/shell.css` | 运行时 DOM 骨架、必须保留的设置控件及基础界面样式。桌面动作工具栏由 `desktop/park.js` 创建。 |
 | `src/pmx.js`、`tools/import.js` | PMX 解析与 VRM / GLB / FBX 转换。 |
 | `hybrid/` | WebGL 2 绘制、拾取、动作数据与应用交互。 |

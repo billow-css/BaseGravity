@@ -62,3 +62,10 @@ assets/
 /kernel/physics.wasm
 /kernel/solver.wasm
 /kernel/symbols.json
+
+# Local macOS preview project and app bundle
+/desktop-preview/
+
+# Desktop packages and local Python build files
+/platforms/dist/
+/platforms/**/__pycache__/
