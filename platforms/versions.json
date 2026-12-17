@@ -1,12 +1,12 @@
 {
   "desktop": "0.0.1",
-  "kernel": "1.3.0",
-  "build": 3,
+  "kernel": "1.3.1-dev.grip",
+  "build": 12,
   "sha256": {
-    "solver.wasm": "1134e057fbfcb71bc0c3f624d3e2d0760fe73a0ba2d8bba9dd34f5f9e552c6ac",
-    "physics.wasm": "6ac7c4d29925a79939808d116109f1e002121d6b681f33eadc20b7c0c7adb7db",
-    "physics-data.js": "11eba64abf4c0a3fd3234cc01a37085d350feb7a01c43d16f36e2ab21c6c1e28",
-    "physics.js": "a5b17cd5e29bf20a5169ef5ba6643682caac95fa71cc2cdd1b1f240f801c3f69",
+    "solver.wasm": "cfadbb3c8a4a726299cc592a7ec0547ff66e666e564b72f0b59c35f9af41d157",
+    "physics.wasm": "87cc478f8819dcd144c132a97b7371b94738eb587a321d1a81cbcd9400882e02",
+    "physics-data.js": "34870b3d9f453592e78954d6917ce5e8896511bac6e0212c312591de734cca52",
+    "physics.js": "450b703aaf230ffe782b6219fe4f04c94eae119fb39f94609fa62a1bbc17e221",
     "solver.js": "9c1934dc28a4973df8e6e7e492664473d1ca2b7c7a6c8ffa59db5648959a19c0"
   }
 }

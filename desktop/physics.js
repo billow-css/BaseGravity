@@ -8,7 +8,7 @@ function physicsInstance(pages,phase=()=>{}){
   return {memory,api}
 }
 function createSurfaceKernel(model,pairs,material,size,layout){
- const {heads,links,to,headMask,layerMask,nodes,edges,smooth,clothIds,fur,points,capsules}=layout;
+ const {heads,links,to,headMask,layerMask,nodes,edges,smooth,clothIds,looseIds,sewn,owner,guards,garmentKind,fur,points,capsules}=layout;
  if(typeof WebAssembly==='undefined'||typeof physicsBytes==='undefined'||!size)return null;
  const {nv,data,mats}=model,count=pairs.length;
  const pairStart=64,vertices=pairStart+count*96,matrices=vertices+data.byteLength;
@@ -21,9 +21,11 @@ function createSurfaceKernel(model,pairs,material,size,layout){
  const rows=caps+56*capsules.length,batch=4096;
  const anchors=rows+32*batch,anchorCount=nodes.reduce((sum,n)=>sum+n.anchors.length,0);
  const history=anchors+16*anchorCount;
-  const projection=history+24*points.length,projectionAccum=projection+12*nv;
+  const projection=history+24*points.length,projectionAccum=Math.ceil((projection+12*nv)/8)*8;
   const projectionWeight=projectionAccum+24*nodes.length;
-  const pages=Math.ceil((projectionWeight+8*nodes.length)/65536);
+  const limbs=projectionWeight+8*nodes.length,garmentIds=limbs+160*guards.length;
+  const seams=garmentIds+16*looseIds.length;
+  const pages=Math.ceil((seams+16*sewn.length)/65536);
  if(pages>2048)return null;
  try{
   const {memory,api}=physicsInstance(pages);
@@ -39,7 +41,7 @@ function createSurfaceKernel(model,pairs,material,size,layout){
   const projectionData=new Float32Array(mem,projection,nv*3);
   const nodeIndex=new Map(nodes.map((node,i)=>[node,i]));
   nodes.forEach((node,i)=>{
-   ints[info/4+6*i]=node.i;ints[info/4+6*i+1]=i;
+   ints[info/4+6*i]=node.i;ints[info/4+6*i+1]=node.loose?1:0;
    doubles[info/8+3*i+1]=node.w;doubles[info/8+3*i+2]=node.mass;
    node.p=cloth.subarray(i*9,i*9+3);node.v=cloth.subarray(i*9+3,i*9+6);
    node.d=cloth.subarray(i*9+6,i*9+9);node.target=targets.subarray(i*3,i*3+3)
@@ -52,6 +54,8 @@ function createSurfaceKernel(model,pairs,material,size,layout){
     ints[ptr/4]=clothIds[i];ints[ptr/4+1]=index;doubles[ptr/8+1]=w
    }
   });
+  sewn.forEach((pair,i)=>ints.set(pair,seams/4+4*i));
+  looseIds.forEach((id,i)=>ints.set([id,garmentKind[material[id]],material[id],owner[id]],garmentIds/4+4*i));
   const pointIndex=new Map(points.map((point,i)=>[point,i]));
   const bodies=new Map();
   let cursor=anchors;
@@ -121,6 +125,17 @@ function createSurfaceKernel(model,pairs,material,size,layout){
     if(!patchCount)return;
     projectionData.set(delta);
     api.projectCloth(state,patches,patchCount,projection,nodes.length,projectionAccum,projectionWeight,dt)
+   },
+   garments(m,src,dst){
+    guards.forEach(({a,b,r,group},i)=>{
+     const j=limbs/8+i*20;
+     doubles.set(a.p,j);doubles.set(b.p,j+3);doubles.set(a.old,j+6);doubles.set(b.old,j+9);
+     doubles.set(a.r,j+12);doubles.set(b.r,j+15);doubles[j+18]=r;doubles[j+19]=/腿$/.test(group)?1:2
+    });
+    for(let i=0;i<mats.length;i++)hidden[i]=+!!mats[i].hidden;
+    pose.set(m);base.set(src);out.set(dst);
+    api.garments(garmentIds,looseIds.length,limbs,guards.length,vertices,matrices,size,positions,offsets,flags,state,info,seams,sewn.length,head,link,dest);
+    dst.set(out)
    },
    compress(src,dst){
     points.forEach(({p},i)=>doubles.set(p,pts/8+i*3));
@@ -203,7 +218,8 @@ function createRigKernel(body,springs,stops,links,contacts,limits,handPoints,nec
   const bone=stop+stops.length*5,pair=bone+links.length*5,limb=pair+contacts.length*5;
   let callback;
   const base=limb+limits.length*46,spheres=base+3,caps=spheres+7*body.length;
-  const {memory,api}=physicsInstance(Math.ceil((caps+7*body.length*4)/8192),(j,k)=>callback(j,k));
+  const depths=caps+7*body.length*4;
+  const {memory,api}=physicsInstance(Math.ceil((depths+body.length)/8192),(j,k)=>callback(j,k));
   const buf=new Float64Array(memory.buffer),neckIds=[index(neck),index(head)];
   const trunkIds=[...trunk.map(index),index(head)];
   const hands=body.map(q=>handPoints.includes(q));
@@ -245,11 +261,12 @@ function createRigKernel(body,springs,stops,links,contacts,limits,handPoints,nec
    buf.set(p,base);api.avoid(base*8,spheres*8,body.length,radius,scale,ear?neckIds[0]:-1,ear?neckIds[1]:-1);readPoint(p)
   };
   return project;
-  function project(dt,range,friction,hooks,handler){
+  function project(dt,range,friction,hooks,handler,track=false){
+   if(track)buf.fill(0,depths,depths+body.length);
    for(let i=0;i<body.length;i++){
     write(i);
     const q=body[i],j=start+9*i;
-    buf[j+6]=q.inv;buf[j+7]=q.floor??q.radius;buf[j+8]=hands[i]?friction:.82
+    buf[j+6]=q.inv;buf[j+7]=q.floor??q.radius;buf[j+8]=hands[i]?friction:(q.traction??.82)
    }
    for(let i=0;i<springs.length;i++)buf[spring+5*i+3]=springs[i].k;
    for(let i=0;i<stops.length;i++)buf[stop+5*i+2]=stops[i].l;
@@ -276,9 +293,9 @@ function createRigKernel(body,springs,stops,links,contacts,limits,handPoints,nec
    };
    try{
     api.project(start*8,body.length,spring*8,springs.length,stop*8,stops.length,bone*8,links.length,
-     pair*8,contacts.length,limb*8,limits.length,range,dt,hooks)
+     pair*8,contacts.length,limb*8,limits.length,range,dt,hooks,track?depths*8:0)
    }finally{callback=null}
-   for(let i=0;i<body.length;i++)read(i)
+   for(let i=0;i<body.length;i++){read(i);if(track&&body[i].traction!=null)body[i].depthSum=buf[depths+i]}
   }
  }catch(e){console.warn('骨架约束使用通用 WASM 路径',e);return null}
 }

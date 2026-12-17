@@ -195,7 +195,7 @@ function rig(model,normalized=false){
 // #include "rig/statue.js"
  let grip=null;
  tune(jointPresets.natural);
- function wake(){grip=null}
+ function wake(){grip=null;drive.armSample=null}
 // #include "rig/attention.js"
 // #include "rig/animation.js"
  const drive={enabled:false,strength:1,phase:'off',gain:0,arms:0,idle:0,plan:null,time:0,cool:0,rise:null,clock:0,autoRise:true};
@@ -204,11 +204,15 @@ function rig(model,normalized=false){
  const soles=[L.f,R.f,L.toe,R.toe];
 // #include "rig/recovery.js"
 // #include "rig/support.js"
+// #include "rig/leg-drive.js"
+// #include "rig/coordination.js"
+// #include "rig/pace.js"
+// #include "rig/footing.js"
 // #include "rig/balance.js"
  function reset(height=0,rootX=hip[0]){
   drive.lead=null;drive.walk=null;
   drive.heading=null;drive.gain=0;drive.arms=0;drive.phase="off";drive.plan=null;drive.cool=0;drive.time=0;drive.triedHelp=false;drive.idle=0;drive.rise=null;drive.clock=0;
-  statue=false;wake();pose.thaw();
+  statue=false;drive.legs=null;drive.footing=null;for(const q of soles)q.traction=null;wake();pose.thaw();
   turn=turnSpeed=0;
   Object.assign(motion,goal);
   for(const spec of segments){spec.rotation=axes;spec.twist=0;spec.toEye=null}
@@ -226,6 +230,7 @@ function rig(model,normalized=false){
 // #include "rig/collision.js"
 // #include "rig/joints.js"
 // #include "rig/grip.js"
+// #include "rig/arm-drive.js"
  const project=typeof createRigKernel==='function'&&
   createRigKernel(body,springs,stops,links,contacts,limits,handPoints,n,top,trunk);
 // #include "rig/step.js"

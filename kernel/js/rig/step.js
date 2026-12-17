@@ -1,11 +1,14 @@
  function step(dt,g,drag,fingerDrag,carry,eye,palms,environment){
   if(!drive.enabled||statue)stopPreview();
   if(!drive.enabled||statue){action.petting=false;action.bow=action.petTime=0}
+  if(statue){drive.legs=null;drive.armSample=null;drive.footing=null;for(const q of soles)q.traction=null}
   if(statue)return rigidStep(dt,g,drag,eye,environment);
   if(pose.fixed.size)pose.hold();
   // Solver inverse mass is zero for pinned endpoints. Keep the original
   // weight for picking, unlocking and the material properties of the rig.
   for(const q of body)q.inv=pose.fixed.has(q)?0:q.w;
+  beginFooting(g,carry);
+  if(drive.footing&&!drive.adaptive)drive.footing.pace=null;
   const probe=drive.enabled&&!carry&&environment?.probe;
   const regulating=drive.enabled&&g>0&&!carry&&!pose.fixed.size&&!action.clip?.playing&&
    (drag&&!drag.turning&&!drag.a.soft||drive.plan||drive.rise);
@@ -16,6 +19,7 @@
    balance(dt,g,drag,carry,eye);
    braceNearby(probe,dt,g,drag)
   }
+  if(drive.legs&&(!drive.legTrial||!drive.footing||drive.rise||!['stand','recover','step','follow'].includes(drive.phase)))drive.legs=null;
   if(regulating&&drive.phase!=='air'&&drive.phase!=='fallen')limitMotors(dt);
   updateJoints(dt);
   if(drive.enabled){
@@ -72,7 +76,11 @@
     else followGrip(grip.pair,gripGoal(a,target,eye),dt,4.1)
    }else grip.pair=null
    if(drag.arms)followHand(grip,target,dt,eye);
-   else followGrip(grip,gripGoal(grip.a,target,eye),dt,4.1)
+   else{
+    const tracking=drive.enabled&&drive.armTrial&&drive.adaptive&&!drag.pair&&!drag.turning&&!drag.rotation&&
+     !carry&&!pose.fixed.size&&!action.clip&&!palms?.size&&handPoints.includes(grip.a);
+    followGrip(grip,gripGoal(grip.a,target,eye),dt,tracking?8:4.1)
+   }
   }else grip=null;
   // Damping acts on local motion. A resting shoulder never brakes a free ankle.
   // At high damping brake relative motion of the linked endpoints.
@@ -110,7 +118,7 @@
    const v=sub(a.p,a.old),speed=len(v);
    a.old=a.p.slice();
    // Dissipate slip locally in the ground contact patch.
-   const slip=a.p[1]<(a.floor??a.radius)+.001?Math.min(.28,.0015/(speed||1)):0;
+   const slip=drive.footing&&soles.includes(a)?0:a.p[1]<(a.floor??a.radius)+.001?Math.min(.28,.0015/(speed||1)):0;
    const velocity=mul(v,Math.min(damping,dt*10/(speed||1)));
    if(pivot){
     const r=sub(a.p,pivot),radial=dot(r,velocity)/Math.max(1e-10,dot(r,r));
@@ -120,13 +128,15 @@
    a.p=add(a.p,velocity);
    a.p[1]-=g*dt*dt
   }
+  const trial=(drive.armTrial||drive.armSample)&&armTrial(dt,drag,carry,palms);
+  if(drive.legs)driveLegs(dt);
   const contact=environment?.();
   const yawBefore=suspension&&!contact?yawMomentum(suspension):0;
   let rot=torso();
   const pullPoint=drag?.pull&&drag.a.soft?drag.a:null;
   const pins=pose.fixed.size||pullPoint?strandPins(pullPoint):[];
   function interact(j){
-   if(drag&&!drag.a.soft){
+   if(!trial&&drag&&!drag.a.soft){
     if(drag.arms){
      constrainGrip(grip,.0135,.23);
      if(drag.pair)constrainGrip(grip.pair,.0135,.23)
@@ -155,7 +165,7 @@
     else if(stage===1)neckStep(j);
     else if(stage===2)environmentStep(j);
     else pose.hold()
-   })
+   },!!drive.footing)
   }else for(let j=0;j<12;j++){
    if(j%3===0){
     rot=torso();
@@ -183,6 +193,7 @@
    for(const a of body)if(a.inv)ground(a,rolling&&handPoints.includes(a)?handFriction:.82);
    if(pose.fixed.size)pose.hold()
   }
+  if(drive.footing)readFooting(dt);
   if(suspension&&!contact)correctYaw(suspension,yawBefore,eye);
   // Neck, environment and floor constraints run after the last joint
   // pass. Remove their residual overtravel before skinning or freezing.
@@ -221,7 +232,8 @@
    fingers:hands.digits.map(f=>[f.curl,f.spread,f.v,f.lateral,f.relax])}
  }
  function restore(state){
-  drive.lead=null;drive.heading=null;drive.walk=null;
+  drive.legs=null;drive.legTrial=false;drive.coordinate=false;drive.adaptive=false;drive.footing=null;drive.predictSteps=false;for(const q of soles)q.traction=null;
+  drive.armSample=null;drive.armTrial=false;drive.lead=null;drive.heading=null;drive.walk=null;
   Object.assign(drive,state.drive||{enabled:false,gain:0,phase:"off",arms:0,idle:0,plan:null,time:0,cool:0,rise:null,clock:0,autoRise:true});
   if(state.attention)Object.assign(action,state.attention);
   if(state.parts){Object.assign(parts,state.parts);Object.assign(partGoals,state.partGoals)}

@@ -15,7 +15,6 @@ function viewportFPS(viewport){
  }
  return {sample,reset}
 }
-function layerDepthBias(rank){return Math.max(0,Math.min(2,rank-1))*.002}
 function renderer(canvas){
  const gl=canvas.getContext('webgl2',{antialias:true,alpha:false});
  if(!gl)throw Error("浏览器未开启 WebGL 2，请使用新版 Safari 或 Edge 并开启硬件加速");
@@ -73,7 +72,7 @@ function renderer(canvas){
  layout(location=0) in vec3 pos;layout(location=1) in vec3 nor;layout(location=2) in vec2 uv;
  layout(location=3) in vec4 joint;layout(location=4) in vec4 weight;
  layout(location=6) in vec4 bend;layout(location=5) in vec4 offsetV;out float pressure;
- uniform highp sampler2D bones;uniform float layerBias;
+ uniform highp sampler2D bones;
  out vec3 norm;out vec2 coord;out vec3 world;
  mat4 bone(int i){
  return mat4(texelFetch(bones,ivec2(0,i),0),texelFetch(bones,ivec2(1,i),0),texelFetch(bones,ivec2(2,i),0),texelFetch(bones,ivec2(3,i),0));}
@@ -86,7 +85,7 @@ function renderer(canvas){
   norm+=(turn+cross(bend.xyz,turn)/(1.+max(0.,bend.w)))*smoothstep(0.,.006,pressure)*smoothstep(-.3,.25,bend.w);
  }
  vec3 v=world-eye;float z=dot(v,forwardV);
- gl_Position=vec4(vec2(dot(v,rightV),dot(v,upV))*scaleV,z*1.001-.06-layerBias,z);
+ gl_Position=vec4(vec2(dot(v,rightV),dot(v,upV))*scaleV,z*1.001-.06,z);
  }`,`in vec2 coord;in vec3 norm,world;in float pressure;uniform bool heat;uniform bool isBall;uniform int shading;out vec4 frag;
  uniform vec4 tint;uniform sampler2D diffuse;uniform vec3 eye;uniform int regionMark;
  vec3 marked(vec3 c){
@@ -195,7 +194,6 @@ function renderer(canvas){
    for(let i=0;i<model.mats.length;i++){
     const m=model.mats[i];
     if(m.hidden||m.color[3]<.01)continue;
-    gl.uniform1f(loc(mesh,'layerBias'),layerDepthBias(sim.surface.renderLayers?.[i]||0));
     if(highlight)gl.uniform1i(mark,highlight.selected.has(m)?2:highlight.hover===m?1:0);
     gl.bindTexture(gl.TEXTURE_2D,tex[m.tex]||white);gl.uniform4fv(loc(mesh,'tint'),m.color);
     if(shading===0)gl.drawElements(gl.LINES,m.size*2,gl.UNSIGNED_INT,m.start*8);

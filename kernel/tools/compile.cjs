@@ -174,7 +174,7 @@ function compile(fn,parent,outerEnv){
    case 'UpdateExpression':case 'AssignmentExpression':{
     const l=n.left||n.argument;
     if(n.operator==='='){assign(l,e(n.right));break}
-    const old=tmp(),op=n.operator,inc=op==='++';
+    const old=tmp(),op=n.operator,inc=op==='++'||op==='--';
     let put,v;
     if(l.type==='MemberExpression'){
      const obj=tmp(),prop=tmp();expr(l.object);tee(obj);key(l);tee(prop);call('get');

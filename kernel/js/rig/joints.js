@@ -74,6 +74,7 @@
   const floor=a.floor??a.radius;
   const depth=floor-a.p[1];
   if(depth<=0)return;
+  if(a.traction!==null&&a.traction!==undefined){a.depthSum+=depth;friction=a.traction}
   a.p[1]=floor;
   // Only a rising support may lift the previous position. Lowering it
   // on an intermediate contact turns a later constraint into a bounce.

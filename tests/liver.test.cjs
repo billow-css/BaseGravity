@@ -45,3 +45,31 @@ test('Liver ignores missing or unweighted hits',()=>{
  assert.equal(context.liverSurfaceBone(null,data,groups),-1);
  assert.equal(pick([0,0,0]),-1);
 });
+test('Liver drive stages round-trip through the actor physics profile',()=>{
+ const vm=require('node:vm');
+ const env=vm.createContext({jointPresets:{natural:{}},$:()=>({min:0,max:999}),clamp:(x)=>x,
+  document:{createElement:()=>({children:[],append(...items){this.children.push(...items)},addEventListener(k,f){this[k]=f}})}});
+ for(const name of ['liver','liver/inspector','../hybrid/active-grip'])
+  vm.runInContext(require('node:fs').readFileSync(require.resolve('../desktop/'+name+'.js'),'utf8'),env);
+ const controls=env.liverDriveControls({reset(){}},{});
+ const boxes=controls.demoBox.children.slice(1,6).map(row=>row.children[1]);
+ const actor={drive:{enabled:true},tune(){},surface:{settings:{}}};
+ const keys=['armTrial','predictSteps','legTrial','coordinate','adaptive'];
+ let stage;
+ controls.onStage(value=>stage=value);
+ controls.setStage(0);
+ boxes[4].checked=true;boxes[4].onchange();boxes[4].change();
+ assert.equal(stage,5);
+ for(const level of [stage,4,3,2,1,0,undefined,6,-1,2.5]){
+  const values=env.liverSettings(JSON.parse(JSON.stringify({physics:{driveStage:level}})));
+  controls.setStage(values.driveStage);
+  env.tuneActor(actor,values);
+  const expected=keys.map((_,i)=>Number.isInteger(level)&&level<=5&&i<level);
+  assert.deepEqual(boxes.map(x=>x.checked),expected);
+  assert.deepEqual(keys.map(k=>actor.drive[k]),expected)
+ }
+ actor.drive.armTrial=true;actor.drive.phase='stand';
+ const target=[1,2,3];
+ actor.step=(dt,g,grip)=>assert.equal(grip.target,target);
+ env.activeGripResponse().step(actor,1/120,9.8,{target})
+});

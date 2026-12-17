@@ -39,6 +39,7 @@
   projectedTick=tick;
   if(retain)for(const id of clothIds){const i=4*id,j=3*id;layerDelta[j]=out[i];layerDelta[j+1]=out[i+1];layerDelta[j+2]=out[i+2]}
   separateLayers();
+  if(live&&settings.cloth)guardGarments();
   if(retain)retainClothProjection();
   residual=0;
   if(live&&kernel){residual=kernel.floor(base,out,rig.ball?.115:.042);return}

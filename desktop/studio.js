@@ -186,7 +186,21 @@ window.studio=(()=>{
    const card=await lib.saveProfile(a.r.assetId,{...portrait,title:$('assetTitle').value.trim()||a.title,profile},copy);
    const first=a.draft;
    if(replacement)replaceBinding(a,replacement);
-   if(!a.detached){
+   let synced=0;
+   if(a.detached&&!first&&!copy){
+    // The library edits a separate rig. Keep each placed instance's pose,
+    // bindings, appearance and scene-specific controls.
+    for(const actor of scene.actors){
+     if(actor.r.assetId!==card.id)continue;
+     const {driveStage,musclePower,autoRise}=physics;
+     actor.profile={...actor.profile,active:profile.active,
+      physics:{...actor.profile?.physics,driveStage,musclePower,autoRise}};
+     scene.pool?.invalidate(actor.r);
+     tuneDrive(actor.r,physics);
+     actor.r.drive.enabled=profile.active;
+     actor.r.wake();synced++
+    }
+   }else if(!a.detached){
     a.r.assetId=card.id;a.title=card.title;apply(a,profile);a.r.drive.enabled=profile.active;scene.pool?.invalidate(a.r)
    }
    finish();
@@ -194,7 +208,8 @@ window.studio=(()=>{
     const wasPOV=player;install(...a.args,scene.actors.length>0);storedModel=a.args;
     place(a.r,card,{},wasPOV)
    }
-   msg('已保存 · '+card.title,2000)
+   msg('已保存 · '+card.title+(synced?' · 已同步 '+synced+' 个场景角色的驱动':'')+
+    (profile.active&&physics.driveStage===5?' · 连续步态已开启':''),2600)
   }catch(e){$('lvSelected').textContent='保存失败 · '+e.message;report(e)}finally{$('saveEdit').disabled=$('cancelEdit').disabled=false}
  };
  function view(){return {player,yaw,pitch,zoom,focus,pan,flightEye,follow:$('follow').checked}}

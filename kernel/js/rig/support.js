@@ -1,6 +1,6 @@
  // Swing only free arms. Read predicted drift in the stance frame so
  // front/back counter-swing and lateral reach follow the actor's heading.
- function balanceArms(dt,g,drag,c,s,dx,dz,h){
+ function balanceArms(dt,g,drag,c,s,dx,dz,h,gait){
   const plan=drive.plan;
   const sideLoad=(c*dx+s*dz)/h,frontLoad=(c*dz-s*dx)/h;
   const demand=clamp((Math.hypot(sideLoad,frontLoad)-.062)*5,0,1);
@@ -9,13 +9,14 @@
   if(drive.arms<.025)return;
   const amount=drive.arms*drive.gain;
   const stride=plan?clamp((c*plan.delta[2]-s*plan.delta[0])/.24,-1,1):0;
-  const swing=stride*(plan?.left?1:-1)*Math.sin(Math.min(1,drive.time/(plan?.follow ? .36:.73))*Math.PI*(plan?.follow?1:2));
+  const swing=gait?gait.stride:stride*(plan?.left?1:-1)*Math.sin(Math.min(1,drive.time/(plan?.follow ? .36:.73))*Math.PI*(plan?.follow?1:2));
   for(const side of sides){
    const held=q=>q===side.a||q===side.e||q===side.w||q===side.palm;
    if(held(drag?.a)||held(drag?.pair?.a))continue;
    const sign=side===L?1:-1;
-   const out=sign*(.22+amount*(.48+clamp(-sign*sideLoad,-.15,.24)));
-   const forward=clamp(-frontLoad*2.5-.44*sign*swing,-.72,.72);
+   const spread=gait?.effort||0;
+   const out=sign*(.22+amount*(.48-.22*spread+clamp(-sign*sideLoad,-.15,.24)));
+   const forward=clamp(-frontLoad*(2.5-1.5*spread)-(.44+.14*spread)*sign*swing,-.72,.72);
    const down=-Math.sqrt(Math.max(.045,1-out*out-forward*forward));
    const axis=unit([c*out-s*forward,down,s*out+c*forward]);
    const upper=len(sub(side.e.r,side.a.r)),fore=len(sub(side.w.r,side.e.r));

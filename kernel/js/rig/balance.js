@@ -103,7 +103,9 @@
   const lean=Math.hypot(offsetX,offsetZ);
   const limit=(drive.plan?.follow||trunkLead ? .44 : .32)*h+.05;
   const down=drive.phase==='fallen'||drive.phase==='brace';
-  const supported=soles.some(a=>a.p[1]<=a.floor+.018);
+  const feet=drive.footing?.ready?drive.footing:null;
+  if(feet)predictFooting(dt,g,h);
+  const supported=feet?feet.count>0:soles.some(a=>a.p[1]<=a.floor+.018);
   if(rise<h*(down?.87:.65)||lean>limit*(down?.48:1)||top.p[1]<waist.p[1]+.28){
    drive.gain=0;drive.arms=0;drive.plan=null;drive.heading=null;drive.lead=null;
    const hips=mid(L.h.p,R.h.p);
@@ -112,23 +114,38 @@
    }else drive.phase='fallen';
    const near=body.some(a=>a.p[1]<=a.floor+.018);
    if(!drag&&near)drive.clock+=dt;
-   if(drive.autoRise&&drive.clock>1.1&&near&&len(sub(chest.p,chest.old))<dt*.85){
+   // The projecting chest point can retain a large contact correction
+   // even as both rigid clusters settle. Check their paired joints too.
+   const settled=drive.clock>1.1&&near&&(len(sub(chest.p,chest.old))<dt*.85||
+    (chest.p[1]<=chest.floor+.018&&sides.every(side=>
+     len(sub(side.h.p,side.h.old))<dt*.85&&len(sub(side.a.p,side.a.old))<dt*.85)));
+   if(drive.autoRise&&settled){
     const across=sub(L.a.p,R.a.p);
     const yaw=Math.atan2(across[2],across[0])-Math.atan2(L.a.r[2]-R.a.r[2],L.a.r[0]-R.a.r[0]);
     const seated=dot(sub(center,hips),[-Math.sin(yaw),0,Math.cos(yaw)])>.27;
-    const at=mix(hips,center,seated ? .54 : .26);
+    const at=mix(hips,center,seated ? .43 : .26);
     const plants=sides.map(side=>{
      const palm=side.palm,shoulder=side.a.p;
      const out=side===L ? .10 : -.10;
      return [shoulder[0]+out*Math.cos(yaw),palm.floor-.055,shoulder[2]+out*Math.sin(yaw)]
     });
-    drive.rise={seated,plants,contact:0,wait:0,ready:false,start:body.map(a=>a.p.slice()),x:at[0],z:at[2],angle:yaw,floor:Math.max(L.f.radius,R.f.radius)};
+    // Keep the lower arm as the last brace when starting on one side.
+    const lateral=Math.abs(across[1])>.38*len(across);
+    const leftLast=lateral?across[1]<0:L.palm.p[1]<=R.palm.p[1];
+    const back=seated&&chest.p[1]-hips[1]<.12;
+    drive.rise={seated,back,lateral,leftLast,plants,contact:0,wait:0,ready:false,start:body.map(a=>a.p.slice()),x:at[0],z:at[2],angle:yaw,floor:Math.max(L.f.radius,R.f.radius)};
     drive.clock=0
    }
    return
   }
   drive.clock=0;
-  if(!supported&&!(drive.walk&&drive.plan?.follow&&soles.some(a=>a.p[1]<a.floor+.055))){
+  if(!supported&&feet&&drive.adaptive&&drive.plan?.pushed&&drive.plan.run>.25&&
+     drive.time<drive.plan.duration+.065&&soles.some(q=>q.p[1]<q.floor+.10)){
+   // During flight advance the clock only; ground motors cannot add support.
+   if(feet.pace)feet.pace.last=hand&&drag.target?drag.target.slice():null;
+   drive.time+=dt;drive.phase='air';return
+  }
+  if(!supported&&(feet||!(drive.walk&&drive.plan?.follow&&soles.some(a=>a.p[1]<a.floor+.055)))){
    drive.phase='air';drive.gain=0;drive.arms=0;drive.plan=null;drive.heading=null;drive.lead=null;return
   }
   drive.triedHelp=false;
@@ -136,10 +153,10 @@
   // Predict horizontal drift over the reaction interval. A short impulse
   // chooses a lead foot; the trailing foot then restores the stance width.
   const velocity=mul(sub(chest.p,chest.old),1/dt);
-  const dx=offsetX+.14*velocity[0];
-  const dz=offsetZ+.14*velocity[2];
+  const dx=feet?feet.gap[0]:offsetX+.14*velocity[0];
+  const dz=feet?feet.gap[2]:offsetZ+.14*velocity[2];
   const reach=Math.hypot(dx,dz);
-  const planted=(side)=>side.f.p[1]<=side.f.floor+.02||side.toe.p[1]<=side.toe.floor+.02;
+  const planted=(side)=>feet?(side===L?feet.left:feet.right)>0:side.f.p[1]<=side.f.floor+.02||side.toe.p[1]<=side.toe.floor+.02;
   const blocked=drag&&(soles.includes(drag.a)||soles.includes(drag.pair?.a)||drag.a===L.k||drag.a===R.k||drag.pair?.a===L.k||drag.pair?.a===R.k);
   // Only load transmitted through an extended arm should move the stance.
   // A freely swinging wrist, a twist or a vertical lift is not a walking cue.
@@ -175,24 +192,49 @@
     pullX+=walk.vx*lead;pullZ+=walk.vz*lead
    }
   }
+  const cadence=feet?updatePace(dt,h,hand,drag):null;
+  // A wide stance can keep the capture point inside the sole hull even
+  // under sustained tension. Offer a voluntary step once arm slack is spent.
+  const willing=cadence&&hand&&!blocked&&cadence.load>.65&&cadence.speed>.14&&
+   Math.hypot(pullX,pullZ)>.065*h&&drive.armSample?.age>.2;
+  if(feet&&hand&&!blocked){
+   // Let wrist tension bias the forecast, never treat raw cursor travel as load.
+   const f=drive.armSample?.force;
+   const lead=willing&&f?.length?Math.min(.12*h,.0013*Math.hypot(f[0],f[2])):0;
+   const weight=lead?lead/Math.max(1,Math.hypot(f[0],f[2])):0;
+   pullX=dx+(weight?weight*f[0]:0);pullZ=dz+(weight?weight*f[2]:0)
+  }
   const tension=Math.hypot(pullX,pullZ);
   const walking=walk&&pace>.2&&tension>.08*h;
-  const follow=tension>(drive.plan?.follow ? .085 : trunkLead?.125:.155)*Math.max(.85,h)&&drag&&!blocked;
+  const follow=feet&&hand&&!blocked?(feet.outside||willing)&&tension>1e-6:tension>(drive.plan?.follow ? .085 : trunkLead?.125:.155)*Math.max(.85,h)&&drag&&!blocked;
   if(blocked)drive.plan=null;
-  const impulse=!drag&&reach>.185*Math.max(h,.92)&&reach<.55*h;
+  const impulse=feet?!drag&&feet.outside&&reach<.7*h:!drag&&reach>.185*Math.max(h,.92)&&reach<.55*h;
   if(!drive.plan&&!blocked&&drive.gain>=.95&&drive.cool<=0&&planted(L)&&planted(R)&&
      (follow||impulse)&&Math.hypot(velocity[0],velocity[2])<3.45){
-   const size=follow?clamp(tension*1.7,.35*h,walking?.54*h:.46*h):clamp(reach*.94,.16*h,.32*h);
+   const size=cadence&&follow?clamp(Math.max(cadence.size,reach*.85),.12*h,.56*h):feet?clamp(reach*1.25,.18*h,.5*h):follow?clamp(tension*1.7,.35*h,walking?.54*h:.46*h):clamp(reach*.94,.16*h,.32*h);
    const delta=follow?[size*pullX/tension,0,size*pullZ/tension]:[size*dx/reach,0,size*dz/reach];
    const trailing=walking&&Math.abs(pullX*c+pullZ*s)<.58*tension&&Math.abs(dot(axis,delta))>.09*h*size;
    drive.plan={delta,angle,y:center[1],follow:!!follow,left:trailing?dot(axis,delta)<0:dot(axis,delta)>=0,feet:soles.map(a=>a.p.slice())};
+   if(cadence&&follow)setCadence(drive.plan,cadence);
+   if(feet)limitLanding(drive.plan,h);
    drive.time=0
   }
   if(drive.cool>.36)center[1]=Math.min(center[1],(L.f.floor+R.f.floor)*.5);
   drive.cool=Math.max(0,drive.cool-dt);
   if(drive.plan){
    const plan=drive.plan;
-   drive.time+=dt;
+   // Move the trunk toward the loaded stance foot before lifting its partner.
+   if(feet&&plan.follow&&!plan.started){
+    const support=plan.left?R.f:L.f;
+    const share=(plan.left?feet.right:feet.left)/(feet.left+feet.right||1);
+    plan.wait=(plan.wait||0)+dt;
+    if(share>=.55||plan.wait>=.075-.05*(plan.fast||0)||reach>.25*h)plan.started=true;
+    else{
+     center[0]+=(support.p[0]-center[0])*.32*feet.traction;
+     center[2]+=(support.p[2]-center[2])*.32*feet.traction
+    }
+   }
+   if(!feet||!plan.follow||plan.started)drive.time+=dt;
    // Advance only the swing foot. Keep the opposite contact in place
    // until weight has transferred, then measure the next step from it.
    const lateral=Math.abs(plan.delta[0]*c+plan.delta[2]*s)>.58*len(plan.delta);
@@ -205,6 +247,7 @@
    if(plan.follow&&!plan.close&&plan.stop===undefined&&(!drag||pullX*plan.delta[0]+pullZ*plan.delta[2]<-.02*h)){
     plan.stop=clamp(drive.time/(duration*.86),.24,1)
    }
+   if(plan.run)toeOff(plan,dt);
    drive.phase=plan.follow?'follow':'step';
    c=Math.cos(plan.angle);s=Math.sin(plan.angle);
    center[1]=plan.y;
@@ -215,7 +258,7 @@
     const progress=Math.min(u,plan.stop??1);
     const target=add(plan.feet[j],mul(plan.delta,progress*progress*(3-2*progress)));
     const arch=Math.sin(Math.PI*u);
-    if(plan.follow)target[1]=a.floor+Math.min((walk?.16:.145)*h,.43*len(plan.delta))*arch-(walk?.018:0)*(1-arch);
+    if(plan.follow)target[1]=a.floor+Math.min(plan.lift??((walk?.16:.145)*h),.43*len(plan.delta))*arch-(walk?.018:0)*(1-arch);
     else target[1]+=.14*h*arch;
     if(j<2){
      // Flex the swinging knee forward in the pre-step body frame.
@@ -224,57 +267,75 @@
      knee.old[2]-=c*arch*dt*dt*32
     }
     const swing=walk&&first&&plan.follow;
+    const speedup=first&&plan.fast!==undefined?plan.fast:swing?1:0;
     for(let i=0;i<3;i++){
      const v=(a.p[i]-a.old[i])/dt;
-     const force=(swing?1850:1050)*(target[i]-a.p[i])-(swing?64:50)*v+(i===1&&u>0&&u<1?g:0);
-     const cap=swing?98:50;
-     a.old[i]-=clamp(force,-cap,cap)*dt*dt
+     const force=(1050+800*speedup+(first?580*(plan.run||0):0))*(target[i]-a.p[i])-(50+14*speedup)*v+(i===1&&u>0&&u<1?g:0);
+     const cap=50+48*speedup+(first?48*(plan.run||0):0);
+     if(!feet||i===1||u>0&&u<1)a.old[i]-=clamp(force,-cap,cap)*dt*dt
     }
    }
-   const landing=walk&&plan.follow&&!planted(plan.left?L:R)&&drive.time<duration+.075;
+   const landing=(walk||feet)&&plan.follow&&!planted(plan.left?L:R)&&drive.time<duration+.075;
    if(drive.time>=duration&&!landing){
-    drive.plan=null;drive.cool=plan.follow?.085:.36;
-    if(plan.follow&&!plan.close){
+    if(feet&&plan.landing){
+     const foot=plan.left?L.f:R.f;
+     feet.error=Math.hypot(foot.p[0]-plan.landing[0],foot.p[2]-plan.landing[2]);
+     feet.landed=planted(plan.left?L:R)
+    }
+    drive.plan=null;drive.cool=plan.follow?.085-.06*(plan.fast||0):.36;
+    if(plan.follow&&!plan.close&&(!feet||feet.landed)){
      const sign=plan.left?1:-1;
      const offset=[c*baseAxis[0]-s*baseAxis[2],0,s*baseAxis[0]+c*baseAxis[2]];
      const gap=mul(sub(sub(L.f.p,R.f.p),offset),sign);
      const front=plan.left?L.f:R.f;
      const room=walk?((walk.x-front.p[0])*pullX+(walk.z-front.p[2])*pullZ)/Math.max(.001,tension):0;
      const forward=follow&&(!walk||(room>.68&&pace>.28)||room>1.05)&&Math.abs(pullX*c+pullZ*s)<.58*tension&&dot(gap,[pullX,0,pullZ])>0;
-     const stride=walking?clamp(.25*pace+.14*(room-.7),.34*h,.54*h):clamp(.95*tension,.32*h,.43*h);
+     const stride=cadence?cadence.size:walking?clamp(.25*pace+.14*(room-.7),.34*h,.54*h):clamp(.95*tension,.32*h,.43*h);
      const next=forward?add(gap,mul([pullX,0,pullZ],stride/tension)):gap;
      const distance=len(next);
      if(distance>Math.max(.095,.12*h)){
       const delta=mul(next,Math.min(1,(walking?.99:.75)*h/distance));
       drive.plan={delta,angle,y:plan.y,follow:true,close:!forward,left:!plan.left,feet:soles.map(a=>a.p.slice())};
+      if(cadence)setCadence(drive.plan,cadence);
+      if(feet)limitLanding(drive.plan,h);
       drive.time=0
      }
     }
    }
   }
   drive.gain=Math.min(1,drive.gain+dt*6);
-  if(Number.isFinite(drive.heading)&&!drive.plan&&!trunkLead){
+  if(!feet&&Number.isFinite(drive.heading)&&!drive.plan&&!trunkLead){
    for(const foot of [L.f,R.f]){
     const r=sub(foot.r,stance);
     const at=add(center,[c*r[0]-s*r[2],r[1],s*r[0]+c*r[2]]);
     assist(foot,at,dt,230,19,20,0)
    }
   }
-  balanceArms(dt,g,drag,c,s,dx,dz,h);
+  if(drive.legTrial)prepareLegs(dt,drag);
+  const gait=drive.legTrial?coordinateStride(dt,c,s,h):null;
+  balanceArms(dt,g,drag,c,s,dx,dz,h,gait);
   const resting=!drag&&drive.phase==='stand'&&drive.arms<.04;
   drive.idle=resting?(drive.idle||0)+dt:0;
   const easeIdle=clamp((drive.idle-.55)*1.5,0,1);
   const shift=.014*easeIdle*Math.sin(1.29*drive.idle);
   const breath=.009*easeIdle*Math.sin(1.71*drive.idle);
   const k=drive.strength*drive.gain,brake=18*Math.sqrt(k);
-  const chestAngle=angle+clamp((drive.lead?.rate||0)*.085,-.21,.21);
+  const chestAngle=angle+(gait?.shoulderYaw||0)+clamp((drive.lead?.rate||0)*.085,-.21,.21);
   const uc=Math.cos(chestAngle),us=Math.sin(chestAngle);
+  const hipAngle=angle+(gait?.hipYaw||0);
+  const hc=gait?Math.cos(hipAngle):c,hs=gait?Math.sin(hipAngle):s;
   for(const a of motors){
    if(a===drag?.a||a===drag?.pair?.a)continue;
    if(walk&&drive.plan?.follow&&(a===L.toe||a===R.toe))continue;
    const high=upper.includes(a)||a===top;
-   const ca=high?uc:c,sa=high?us:s;
+   const hips=gait&&lower.includes(a);
+   const ca=high?uc:hips?hc:c,sa=high?us:hips?hs:s;
    const r=sub(a.r,stance),goal=add(center,[ca*r[0]-sa*r[2],r[1],sa*r[0]+ca*r[2]]);
+   if(gait&&(high||hips||a===waist)){
+    const lateral=gait.shift*(high?.55:1);
+    const fore=gait.lean*Math.max(0,r[1]-h*.72);
+    goal[0]+=c*lateral-s*fore;goal[2]+=s*lateral+c*fore
+   }
    if(easeIdle&&!soles.includes(a)&&a!==L.k&&a!==R.k){
     const depth=a===chest?breath:0;
     goal[0]+=c*shift-s*depth;goal[2]+=s*shift+c*depth;
@@ -283,7 +344,8 @@
    for(let i=0;i<3;i++){
     const v=(a.p[i]-a.old[i])/dt;
     const accel=clamp(185*k*(goal[i]-a.p[i])-brake*v+(i===1?.86*g*k:0),-32,32);
-    a.old[i]-=accel*dt*dt
+    const assistScale=drive.legs?(i===1&&!soles.includes(a)?1-drive.legs.relief:1):1;
+    a.old[i]-=accel*dt*dt*assistScale*(feet&&i!==1?feet.traction:1)
    }
   }
  }

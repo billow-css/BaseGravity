@@ -124,7 +124,7 @@ INLINE void tip(Point* p,const Limb& t,double range,double dt){
 }
 // JS hooks handle player input, moving supports, neck frame and scene contacts.
 EXPORT(project) void project(Point* p,int n,const Link* springs,int ns,const Link* stops,int nt,
- const Link* bones,int nb,const Contact* pairs,int nc,const Limb* limbs,int nl,double range,double dt,int hooks){
+ const Link* bones,int nb,const Contact* pairs,int nc,const Limb* limbs,int nl,double range,double dt,int hooks,double* depths){
  for(int j=0;j<12;j++){
   if(j%3==0){phase(j,-1);links(p,springs,ns);}
   if(hooks&1)phase(j,0);
@@ -139,6 +139,7 @@ EXPORT(project) void project(Point* p,int n,const Link* springs,int ns,const Lin
    Point& q=p[i];
    double depth=q.floor-q.p.y;
    if(!q.w||depth<=0)continue;
+   if(depths)depths[i]+=depth;
    q.p.y=q.floor;q.old.y=larger(q.old.y,q.floor);
    double dx=q.p.x-q.old.x,dz=q.p.z-q.old.z,speed=__builtin_sqrt(dx*dx+dz*dz);
    double k=smaller(1,depth*q.friction/(speed?speed:1));

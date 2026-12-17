@@ -58,7 +58,6 @@
   const c=Math.cos(plan.angle),s=Math.sin(plan.angle);
   const palms=[L.palm,R.palm];
   const touching=palms.some(a=>a.p[1]<=a.floor+.012);
-  const standing=soles.some(a=>a.p[1]<=a.floor+.025);
   const brace=plan.plants;
   if(!plan.ready){
    drive.phase='plant';
@@ -77,8 +76,21 @@
    return
   }
   const t=drive.clock;
-  const advance=touching||standing||sides.some(side=>side.e.p[1]<=side.e.floor+.018)||t>1.05;
-  drive.clock+=dt*(advance?1:.65);
+  const seated=plan.seated;
+  const height=hip[1]-stance[1];
+  const support=mid(L.f.p,R.f.p),hips=mid(L.h.p,R.h.p);
+  const grounded=soles.some(a=>a.p[1]<=a.floor+.018);
+  const offset=Math.hypot(hips[0]-support[0],hips[2]-support[2])/height;
+  // A sustained contact is required before transferring load. Retain the
+  // tuck targets on a missed plant instead of continuing to straighten.
+  plan.planted=clamp((plan.planted||0)+(grounded?dt:-2*dt),0,.14);
+  const gated=t>=(seated?1.35:1.14)&&t<2.6;
+  const waiting=gated&&(plan.planted<.07||offset>(seated?.62:.55));
+  plan.blocked=waiting?(plan.blocked||0)+dt:0;
+  if(plan.blocked>1.25){drive.rise=null;drive.phase='fallen';drive.clock=0;return}
+  const velocity=(hips[1]-(L.h.old[1]+R.h.old[1])*.5)/dt;
+  const pace=clamp(1-Math.max(0,velocity/height-.68)*.65,.45,1);
+  drive.clock+=dt*(waiting?0:pace);
   const smooth=v=>{const u=clamp(v,0,1);return u*u*(3-2*u)};
   let helper=null,target=null,supportBlend=0;
   if(plan.help){
@@ -98,30 +110,36 @@
     drive.rise={...plan,help:{index:plan.help.index,target,grasp}}
    }else drive.rise={...plan,help:null}
   }
-  const seated=plan.seated;
-  const tuck=smooth((t-.28)/.92);
+  const leading=plan.leftLast?R:L;
+  const delay=plan.lateral?.19:.135;
+  const gather=smooth((t-.18)/1.10);
   const lift=smooth((t-.89)/1.83);
   const straight=seated?smooth((t-1.40)/1.42):smooth((t-1.26)/1.18);
-  const blend=smooth(t/1.25);
-  const handsUp=smooth((t-1.03)/1.10);
+  const blend=smooth(t/(plan.back?1.36:1.25));
+  const release=smooth((.55-offset)/.30)*smooth(plan.planted/.12);
+  plan.unload=(plan.unload||0)+(release-(plan.unload||0))*(1-Math.exp(-dt*12));
   const settle=smooth((t-(seated?2.69:2.36))/.49);
   const fold=1-straight;
   // Ground friction may leave the feet ahead of the planned stance.
   // Shift the upper body over the actual feet before straightening.
-  const support=mid(L.f.p,R.f.p);
-  const transfer=seated?smooth((t-.76)/1.47):0;
+  const transfer=seated?smooth((t-.58)/1.58):smooth((t-1.15)/1.30);
+  const handsFree=plan.unload;
   drive.phase=helper&&supportBlend>.08?(drive.rise.help.grasp?'assisted':'reachPlayer'):t<.62?'support':t<1.26?'gather':'rising';
   const power=clamp(drive.strength,.6,1.3)*clamp(t/.38,.05,1);
-  const height=hip[1]-stance[1];
   for(let index=0;index<body.length;index++){
    const a=body[index],r=sub(a.r,stance);
    let y=r[1]+plan.floor,z=r[2],x=r[0];
+   const first=a===leading.f||a===leading.toe||a===leading.k;
+   const tuck=smooth((t-.18-(first?0:delay))/.94);
+   const late=helper?!(a===helper.e||a===helper.w||a===helper.palm):
+    !(a===leading.e||a===leading.w||a===leading.palm);
+   const handsUp=smooth((t-(late?1.19:.95))/.98)*(late?handsFree:1);
    if(soles.includes(a)){
-    y=a.radius-.018;
-    if(seated)y+=.13*Math.sin(Math.PI*tuck)
+    y=a.floor-.012;
+    if(seated)y+=.075*height*Math.sin(Math.PI*tuck)
    }else if(a===L.k||a===R.k){
     if(seated){
-     y-=height*.08*fold;z+=height*.32*fold
+     y-=height*.08*fold;z+=height*(.25+.07*tuck)*fold
     }else{y-=height*.21*fold;z+=height*.32*Math.sqrt(fold)}
    }else if(a===L.e||a===R.e||a===L.w||a===R.w||a===L.palm||a===R.palm){
     const side=a===L.e||a===L.w||a===L.palm?L:R;
@@ -132,29 +150,43 @@
    }else{
     const above=r[1]-height;
     if(seated){
-     y-=height*.88*(1-lift)+above*.23*fold;
+     y-=height*.80*(1-lift)+above*.23*fold;
      z+=above*.59*fold-height*.30*(1-lift)
     }else{
-    y-=(height*.55+above*.32)*fold;
+    y-=(height*(.60-.05*gather)+above*.32)*fold;
     z+=(above*.72-height*.12)*fold}
    }
    const goal=mix(plan.start[index],[plan.x+c*x-s*z,y,plan.z+s*x+c*z],seated&&soles.includes(a)?tuck:blend);
-   if(seated){
+   if(transfer>0){
     goal[0]+=(support[0]-plan.x)*transfer;
     goal[2]+=(support[2]-plan.z)*transfer
    }
-   if(palms.includes(a)){
-    const anchor=brace[a===L.palm?0:1];
-    const normal=mix(anchor,goal,handsUp);
+   // Extend the arms progressively; do not yank a planted palm through
+   // the floor while its shoulder moves ahead of the wrist.
+   const palm=palms.includes(a);
+   const isWrist=a===L.w||a===R.w;
+   let anchor=null;
+   if(palm||isWrist){
+    anchor=brace[a===L.palm||a===L.w?0:1];
+    // Move each wrist with its palm from behind the shoulder to the hip.
+    if(plan.back){
+     const shift=smooth((t-(late?.51:.21))/.64);
+     anchor=mix(anchor,[plan.x+c*x,anchor[1],plan.z+s*x],shift)
+    }
+   }
+   if(palm){
+    const unload=smooth((t-.75)/.75);
+    const contact=[anchor[0],a.floor-.035*(1-unload),anchor[2]];
+    const normal=mix(contact,goal,handsUp);
     assist(a,helper?.palm===a?mix(normal,target,supportBlend):normal,dt,820-600*handsUp+360*(helper?.palm===a?supportBlend:0),45-23*handsUp,60*(1-settle),g)
-   }else if(a===L.w||a===R.w){
+   }else if(isWrist){
     const hand=a===L.w?L.palm:R.palm;
     if(helper?.w===a){
      const wrist=add(target,mul(unit(sub(helper.a.p,target)),len(sub(helper.palm.r,helper.w.r))));
      assist(a,mix(goal,wrist,supportBlend),dt,320*power,29,42*(1-settle),g*.78);
      continue
     }
-    const support=add(brace[a===L.w?0:1],[0,.13,0]);
+    const support=add(anchor,[0,.13,0]);
     const load=clamp((hand.p[1]-hand.floor-.04)*4,0,1)*(1-handsUp);
     assist(a,mix(goal,support,load),dt,(230+310*load)*power,27,38*(1-settle),g*.78)
    }else if(soles.includes(a)){
@@ -163,7 +195,14 @@
    }
    else{
     const gain=power*(motors.includes(a)?1-.22*settle:1-settle);
-    assist(a,goal,dt,230*gain,22*Math.sqrt(gain),32*gain,g*.78)
+    const rising=lowerGroup.includes(a)&&t>.35;
+    if(rising){
+     const cap=height*(.48+.30*smooth((t-1.15)/.65));
+     goal[1]=Math.min(goal[1],a.p[1]+cap*.085);
+     const excess=(a.p[1]-a.old[1])/dt-cap;
+     if(excess>0)a.old[1]+=excess*dt*(1-Math.exp(-dt*35))
+    }
+    assist(a,goal,dt,230*gain,(rising?26:22)*Math.sqrt(gain),32*gain,g*.78)
    }
   }
   if(t>(seated?3.18:2.85)){

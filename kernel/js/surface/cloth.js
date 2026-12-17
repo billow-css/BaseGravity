@@ -123,7 +123,7 @@
    for(let i=0;i<3;i++){
     const shift=prev?prev[i]-base[j+i]:0;
     n.p[i]=base[j+i];
-    const inertial=live?clamp(shift,-.06,.06)*loose*.36:0,old=n.d[i];
+    const inertial=live?clamp(shift,-.06,.06)*loose*(n.loose?.36+.48*n.w:.36):0,old=n.d[i];
     const force=n.mass*(n.target[i]*800*k-(live&&i===1?settings.g:0))-spring*(old+inertial);
     n.d[i]=old+inertial+(n.mass*n.v[i]*dt+h*force)/denom;
     n.v[i]=(n.d[i]-old-inertial)/dt;n.target[i]=0
@@ -142,7 +142,8 @@
   }
   for(const n of nodes){
    const j=n.i*16,size=len(n.d);
-   if(size>.04){n.d=mul(n.d,.04/size);n.v=mul(n.v,.65)}
+   const maxDrift=n.loose?.16:.04;
+   if(size>maxDrift){n.d=mul(n.d,maxDrift/size);n.v=mul(n.v,.65)}
    const x=data[j+3],y=data[j+4],z=data[j+5],b=data[j+8]*16,M=pose;
    const nx=M[b]*x+M[b+4]*y+M[b+8]*z;
    const ny=M[b+1]*x+M[b+5]*y+M[b+9]*z;

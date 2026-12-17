@@ -40,7 +40,7 @@ EXPORT(bends) void bends(const float* base,const float* out,const int* heads,con
  range[0]=first;range[1]=last;
 }
 struct Cloth {V p,v,d;};
-struct ClothInfo {int id,idx;double w,mass;};
+struct ClothInfo {int id,loosePanel;double w,mass;};
 struct Patch {int id,idx;double w;};
 static_assert(sizeof(Cloth)==72&&sizeof(ClothInfo)==24&&sizeof(Patch)==16);
 EXPORT(scatter) void scatter(const Cloth* state,const Patch* patches,int n,float* out){
@@ -77,7 +77,7 @@ EXPORT(fabric) void fabric(Cloth* state,int n,const ClothInfo* info,V* target,co
   const V shift=live&&!__builtin_isnan(a.p.x)?a.p-pos:V{};
   a.p=pos;
   auto axis=[&](double& d,double& v,double s,double t,int vertical){
-   const double inertial=live?mini(.06,maxi(-.06,s))*loose*.36:0,old=d;
+   const double inertial=live?mini(.06,maxi(-.06,s))*loose*(info[i].loosePanel?.36+.48*info[i].w:.36):0,old=d;
    const double force=mass*(t*800*k-(live&&vertical?gravity:0))-spring*(old+inertial);
    d=old+inertial+(mass*v*dt+h*force)/denom;
    v=(d-old-inertial)/dt;
@@ -101,7 +101,8 @@ EXPORT(fabric) void fabric(Cloth* state,int n,const ClothInfo* info,V* target,co
  }
  for(int i=0;i<n;i++){
   auto& a=state[i];double mag=a.d.length();
-  if(mag>.04){a.d=a.d*(.04/mag);a.v=a.v*.65;}
+  const double drift=info[i].loosePanel?.16:.04;
+  if(mag>drift){a.d=a.d*(drift/mag);a.v=a.v*.65;}
   const float* v=data+info[i].id*16;
   if(v[8]>=0&&v[8]<size/16){
    const float* m=pose+int(v[8])*16;

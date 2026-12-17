@@ -6,7 +6,7 @@ function activeGripResponse(){
  function reset(){state=null}
  function prepare(r,grip,dt,assist=false){
   const drive=r.drive;
-  if(!grip?.target||!drive?.enabled||r.statue||grip.pair||grip.turning||r.pose.fixed.size||
+  if(!grip?.target||!drive?.enabled||drive.armTrial||r.statue||grip.pair||grip.turning||r.pose.fixed.size||
      !['stand','step','follow'].includes(drive.phase)){
    reset();return null
   }

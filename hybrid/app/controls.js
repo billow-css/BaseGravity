@@ -19,6 +19,12 @@ function driveUI() {
   if (shortcut) {
     if (shortcut.disabled !== driveToggle.disabled)
       shortcut.disabled = driveToggle.disabled;
+    const title = !d?.enabled ? "主动驱动 · 已关闭" :
+      d.adaptive ? "主动驱动 · 连续步态 · E3.1" : "主动驱动 · 未开启连续步态";
+    if (shortcut.title !== title) {
+      shortcut.title = title;
+      shortcut.setAttribute("aria-label", title);
+    }
     const pressed = String(!!d?.enabled);
     if (shortcut.getAttribute("aria-pressed") !== pressed)
       shortcut.setAttribute("aria-pressed", pressed);

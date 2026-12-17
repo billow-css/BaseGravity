@@ -29,7 +29,15 @@
    if(!q.inv||Math.abs(depth)<1e-6)continue;
    const axis=applyR(q===pelvis?lo:hi,normal);
    const d=dot(sub(q.p,waist.p),axis);
-   if(d/depth<.8)q.p=add(q.p,mul(axis,.8*depth-d))
+   if(d/depth<.8){
+    q.p=add(q.p,mul(axis,.8*depth-d));
+    // During prone recovery the floor blocks the chest marker. Move
+    // the shoulder frame with it so depth and contact can both hold.
+    if(q===chest&&drive.rise&&q.p[1]<q.floor&&!pose.fixed.size){
+     const lift=Math.min(q.floor-q.p[1],.016);
+     for(const a of upperGroup)a.p[1]+=lift
+    }
+   }
   }
  }
  function spineStep(final=0){

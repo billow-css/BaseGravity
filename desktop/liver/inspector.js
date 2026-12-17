@@ -178,3 +178,33 @@ function inspect(){
  }
  return {inspect};
 }
+
+function liverDriveControls(previewGrip,trial){
+ const assist=document.createElement('input'),demoBox=document.createElement('section');
+ assist.type='checkbox';assist.id='lvAssist';demoBox.className='lvDemo';
+ const assistLabel=document.createElement('label');assistLabel.append('主动配合 · 预览',assist);
+ const motor=document.createElement('input'),motorLabel=document.createElement('label');
+ motor.type='checkbox';motorLabel.append('有限力矩 · 实验',motor);
+ motor.title='主动驱动下单手牵引和抬腕演示使用限力弹簧，替代主动配合。';
+ motor.onchange=()=>{assist.disabled=motor.checked;previewGrip.reset()};
+ const predict=document.createElement('input'),predictLabel=document.createElement('label');
+ predict.type='checkbox';predictLabel.append('预测迈步 · 实验',predict);
+ predict.onchange=()=>{if(predict.checked)motor.checked=true;motor.disabled=predict.checked;motor.onchange()};
+ const legs=document.createElement('input'),label=document.createElement('label');
+ legs.type='checkbox';label.append('下肢驱动 · 实验',legs);
+ legs.onchange=()=>{if(legs.checked)predict.checked=true;predict.disabled=legs.checked;predict.onchange()};
+ const coordinate=document.createElement('input'),coordLabel=document.createElement('label');
+ coordinate.type='checkbox';coordLabel.append('全身协调 · 实验',coordinate);
+ coordinate.onchange=()=>{if(coordinate.checked)legs.checked=true;legs.disabled=coordinate.checked;legs.onchange()};
+ const adaptive=document.createElement('input'),paceLabel=document.createElement('label');
+ adaptive.type='checkbox';paceLabel.append('连续步态 · 实验',adaptive);
+ adaptive.onchange=()=>{if(adaptive.checked)coordinate.checked=true;coordinate.disabled=adaptive.checked;coordinate.onchange()};
+ demoBox.append(assistLabel,motorLabel,predictLabel,label,coordLabel,paceLabel,trial);
+ const stages=[motor,predict,legs,coordinate,adaptive];
+ return {demoBox,assist,setStage(level){
+  stages.forEach((input,i)=>{input.checked=i<level});
+  adaptive.onchange()
+ },onStage(change){
+  for(const input of stages)input.addEventListener('change',()=>change(stages.filter(x=>x.checked).length,input.checked))
+ }}
+}

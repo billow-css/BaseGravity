@@ -6,11 +6,15 @@ function liverSettings(profile={}){
   if(key==='autoRise')values[key]=x!==false;
   else if(Number.isFinite(x))values[key]=clamp(x,+input.min,+input.max)
  }
+ const stage=profile.physics?.driveStage;values.driveStage=Number.isInteger(stage)&&stage>=0&&stage<=5?stage:0;
  return values
 }
-function tuneActor(r,v){
- r.tune(v);
+function tuneDrive(r,v){
+ Object.assign(r.drive,{armTrial:v.driveStage>=1,predictSteps:v.driveStage>=2,legTrial:v.driveStage>=3,coordinate:v.driveStage>=4,adaptive:v.driveStage>=5});
  r.drive.strength=v.musclePower/100;r.drive.autoRise=v.autoRise;
+}
+function tuneActor(r,v){
+ r.tune(v);tuneDrive(r,v);
  Object.assign(r.surface.settings,{stiffness:v.spring,friction:v.dragF/100,cloth:v.cloth/100})
 }
 // Interpolate skin weights at the hit point, then combine bones of the same part.
@@ -248,6 +252,7 @@ function liverPreview(win,panel){
    if(input.type==='checkbox')input.checked=item.values[key];else input.value=item.values[key];
    input.oninput()
   }
+  experiments.setStage(session.values.driveStage=item.values.driveStage);tuneActor(session.r,session.values);
   inspect();historyUI();updateCaption()
  }
  undo.onclick=()=>seek(cursor-1);redo.onclick=()=>seek(cursor+1);
@@ -339,13 +344,17 @@ function liverPreview(win,panel){
    ctx.fillStyle=color;ctx.beginPath();ctx.arc(p[0],p[1],highlight?5:2,0,Math.PI*2);ctx.fill()
   });
   status.textContent=(steps/120).toFixed(2)+' s';status.title=model.bones.length+' 根骨骼';
+  const sample=session.r.drive.armSample;
+  if(sample)status.textContent+=' · F '+Math.hypot(...sample.force).toFixed(1)+' · τ '+sample.torque.toFixed(2);
+  const feet=session.r.drive.footing;
+  if(feet?.pace&&session.r.drive.plan?.stage)status.textContent+=' · '+(session.r.drive.plan?.stage||feet.pace.name);
+  else if(feet?.pace&&feet.count&&session.r.drive.armSample&&!session.r.drive.armSample.release)status.textContent+=' · 对抗';
+  if(feet)status.title+=' · 左 / 右支撑估计 '+feet.left.toFixed(1)+' / '+feet.right.toFixed(1)+' · 落脚误差 '+(feet.error?.toFixed(3)??'—');
+  if(session.r.drive.legs)status.title+=' · 垂直辅助降低 '+Math.round(session.r.drive.legs.relief*100)+'%';
   painted=true;redraw=false
  }
  const previewGrip=activeGripResponse();
  let demo=null;
- const assist=document.createElement('input'),demoBox=document.createElement('section');
- assist.type='checkbox';assist.id='lvAssist';demoBox.className='lvDemo';
- const assistLabel=document.createElement('label');assistLabel.append('主动配合 · 预览',assist);
  const trial=button('抬腕演示',()=>{
   if(demo){run(false);return}
   const {r}=session,arm=r.limits.find(l=>!l.isLeg);
@@ -353,13 +362,20 @@ function liverPreview(win,panel){
   reset.click();r.drive.enabled=true;demo=wristDemo(arm);run(true)
  });
  trial.id='lvWristDemo';trial.title='重置预览后站稳、抬腕、释放。仅在演示中临时启用主动驱动。';
- demoBox.append(assistLabel,trial);
+ const experiments=liverDriveControls(previewGrip,trial),{demoBox,assist}=experiments;
+ experiments.onStage((stage,enabled)=>{
+  session.values.driveStage=stage;
+  if(enabled)$('autoDrive').checked=session.r.drive.enabled=true;
+  tuneActor(session.r,session.values);record()
+ });
  function advance(n){
   const {r}=session,s=r.surface;
   for(let i=0;i<n;i++){
    const grip=demo?demo():grab;
    if(grip===false){run(false);break}
-   s.advance(1/120,true);previewGrip.step(r,1/120,s.settings.g,grip,assist.checked);steps++
+   s.advance(1/120,true);
+   previewGrip.step(r,1/120,s.settings.g,grip,assist.checked);
+   steps++
   }
   s.sync();s.floorContacts(n/120);s.display(true);redraw=true
  }
@@ -472,6 +488,7 @@ function liverPreview(win,panel){
   r.surface.settings.g=a.r.noGravity?0:+$('grav').value;
   gpu.upload(model,r,a.args[2]);selected=new Set();meshSelection.clear();
   draft=null;activePart=null;session={r,model,namedParts:liverNamedParts(a.profile.namedParts,model.bones),accessories:accessoryList(model.mats,parts,a.profile.accessoryGroups),surfaces:liverRegions(model),roles,images:a.args[2],manualParts:model.manualParts||[],values:liverSettings(a.profile),custom:structuredClone(a.profile.customGroups||{}),chainConfig:structuredClone(a.profile.chainConfig||{})};
+  experiments.setStage(session.values.driveStage);
   session.hiddenAccessories=new Set(session.accessories.flatMap(item=>item.ids).filter(id=>model.mats[id].hidden));
   applyChainSettings(r,session.chainConfig);
   for(const [key,input] of Object.entries(controls)){

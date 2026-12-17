@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const dir=path.join(__dirname,'../desktop');
 let script='// Generated from physics.wasm and solver.wasm by npm run pack:physics\n';
-for(const [name,required] of [['physics',['skin','layers','project','refit','nearest','combine','fabric','scatter','floorCover','compress','bends','paint','morph','tailContact','avoid','bindLayers']],['solver',['functions','values']]]){
+for(const [name,required] of [['physics',['skin','layers','project','refit','nearest','combine','fabric','garments','scatter','floorCover','compress','bends','paint','morph','tailContact','avoid','bindLayers']],['solver',['functions','values']]]){
  const bytes=fs.readFileSync(path.join(dir,name+'.wasm'));
  const mod=new WebAssembly.Module(bytes);
  const entries=new Set(WebAssembly.Module.exports(mod).map(x=>x.name));

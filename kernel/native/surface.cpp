@@ -68,4 +68,5 @@ EXPORT(layers) void layers(Pair* pairs,int count,const float* data,const float* 
 #include "bvh.h"
 #include "rig.h"
 #include "batch.h"
+#include "garment.h"
 #include "bind.h"

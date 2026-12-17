@@ -1,7 +1,7 @@
 # BaseGravity Preview for macOS · 0.0.1
 
 - Target: Apple Silicon (`arm64`), macOS 14 or later.
-- Embedded kernel: 1.3.0.
+- Published preview kernel: 1.3.0. Local development builds use the experimental kernel pinned in [versions.json](../versions.json).
 - Runtime: native Swift/AppKit shell and system WKWebView; simulation and rendering reuse the BaseGravity web app.
 - Model files are not bundled. The app maintains a separate local asset library from browser editions.
 
