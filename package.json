@@ -1,7 +1,7 @@
 {
   "name": "pmx-studio",
   "private": true,
-  "version": "1.3.0",
+  "version": "1.3.1",
   "license": "Apache-2.0",
   "scripts": {
     "build": "esbuild tools/import.js --bundle --minify --supported:template-literal=false --legal-comments=linked --outfile=desktop/loaders.js",
