@@ -116,11 +116,30 @@ function convert(root,parser,name,avatar,fbx){
   if(!g.attributes.position)return;
   const count=g.index?.count??g.attributes.position.count;
   if(!count||count%3)throw Error('需要三角网格');
+  // VRM exporters often reuse one vertex buffer across all material primitives.
+  // Keep source order for skinning and morphs, remap only the referenced vertices.
+  let source=null,indices=null;
+  if(avatar&&g.index){
+   const n=g.attributes.position.count;
+   if(n>2000000||ni+count>12000000)throw Error('网格过大，请先减面');
+   const map=new Uint32Array(n);
+   let used=0;
+   for(let k=0;k<count;k++){
+    const i=g.index.getX(k);
+    if(!Number.isInteger(i)||i<0||i>=n)throw Error('网格索引错误');
+    if(!map[i]){map[i]=1;used++}
+   }
+   if(used<n){
+    source=new Uint32Array(used);indices=new Uint32Array(count);
+    for(let i=0,j=0;i<n;i++)if(map[i]){source[j]=i;map[i]=j++}
+    for(let k=0;k<count;k++)indices[k]=map[g.index.getX(k)]
+   }
+  }
   for(let instance=0;instance<(o.isInstancedMesh?o.count:1);instance++){
    const matrix=new Matrix4().multiplyMatrices(orient,o.matrixWorld);
    if(o.isInstancedMesh){const local=new Matrix4();o.getMatrixAt(instance,local);matrix.multiply(local)}
-   parts.push({o,g,matrix,start:nv,count});
-   nv+=g.attributes.position.count;ni+=count;
+   parts.push({o,g,matrix,start:nv,count,source,indices});
+   nv+=source?.length??g.attributes.position.count;ni+=count;
    if(nv>2000000||ni>12000000)throw Error('网格过大，请先减面')
   }
  });
@@ -129,7 +148,7 @@ function convert(root,parser,name,avatar,fbx){
  const data=new Float32Array(nv*16),faces=new Uint32Array(ni);
  let offset=0;
  for(const part of parts){
-  const {o,g,matrix,start,count}=part;
+  const {o,g,matrix,start,count,source,indices}=part;
   if(!g.attributes.normal)g.computeVertexNormals();
   const {position,normal,skinIndex,skinWeight}=g.attributes;
   const nmat=new Matrix3().getNormalMatrix(matrix),materials=Array.isArray(o.material)?o.material:[o.material];
@@ -137,8 +156,8 @@ function convert(root,parser,name,avatar,fbx){
   const idx=o.skeleton?.bones.map(b=>ids.get(b));
   let fallback=o;while(fallback&&!ids.has(fallback))fallback=fallback.parent;
   const fallbackId=ids.get(fallback)??0;
-  for(let i=0;i<position.count;i++){
-   const j=(start+i)*16;
+  for(let local=0;local<(source?.length??position.count);local++){
+   const i=source?.[local]??local,j=(start+local)*16;
    point.fromBufferAttribute(position,i);
    if(o.isSkinnedMesh)o.applyBoneTransform(i,point);
    point.applyMatrix4(matrix).toArray(data,j);
@@ -163,12 +182,13 @@ function convert(root,parser,name,avatar,fbx){
    for(let k=group.start;k<end;k++){
     const i=g.index?g.index.getX(k):k;
     if(!(i>=0&&i<position.count)||offset>=ni)throw Error('网格索引错误');
-    faces[offset++]=i+start;
+    const id=(indices?.[k]??i)+start;
+    faces[offset++]=id;
     const attr=g.attributes[tex?.channel?'uv'+tex.channel:'uv'];
     if(attr){
      uv.fromBufferAttribute(attr,i);
      if(tex)tex.transformUv(uv);
-     uv.toArray(data,(i+start)*16+6)
+     uv.toArray(data,id*16+6)
     }
    }
    mats.push({label:mat.name||o.name||'mesh',english:'',tex:images.indexOf(image),start:first,size:offset-first,
@@ -199,19 +219,23 @@ function expressions(model,parts,assoc,v0,v1){
   for(const [name,e] of Object.entries(src||{}))groups.push([name,e.morphTargetBinds||[],false]);
  const labels={happy:'微笑',joy:'微笑',angry:'生气',sad:'伤心',sorrow:'伤心',surprised:'惊讶',blink:'闭眼',blinkleft:'左眨眼',blinkright:'右眨眼',blinkl:'左眨眼',blinkr:'右眨眼',relaxed:'放松',fun:'开心'};
  const v=new Vector3();
- let budget=6000000;
+ let budget=6000000,scan=120000000;
  for(const [name,binds,old] of groups){
   if(!name||!binds.length)continue;
   const key=name.toLowerCase().replace(/[ ._-]/g,''),combined=new Map();
-  for(const b of binds)for(const {o,g,matrix,start} of parts){
+  if(key==='neutral')continue;
+  for(const b of binds)for(const {o,g,matrix,start,source} of parts){
    if(b.meshObject?o!==b.meshObject:old?assoc(o).meshes!==b.mesh:(assoc(o).nodes??assoc(o.parent).nodes)!==b.node)continue;
    const attr=g.morphAttributes.position?.[b.index];
    if(!attr)continue;
-   if((budget-=attr.count)<0){if(!v0&&!v1)return;throw Error('VRM 表情数据过大')}
+   const count=source?.length??attr.count;
+   if((scan-=count)<0)return;
    const basis=new Matrix3().setFromMatrix4(matrix);
-   for(let i=0;i<attr.count;i++){
-    v.fromBufferAttribute(attr,i).applyMatrix3(basis).multiplyScalar(old?b.weight/100:b.weight);
+   for(let i=0;i<count;i++){
+    v.fromBufferAttribute(attr,source?.[i]??i).applyMatrix3(basis).multiplyScalar(old?b.weight/100:b.weight);
     if(!(v.lengthSq()>1e-14))continue;
+    // Limit stored deltas separately from scan work. Keep complete presets only.
+    if(!combined.has(start+i)&&--budget<0)return;
     const id=start+i,row=combined.get(id)||[id,0,0,0];
     row[1]+=v.x;row[2]+=v.y;row[3]+=v.z;combined.set(id,row)
    }
@@ -222,7 +246,7 @@ function expressions(model,parts,assoc,v0,v1){
   if(/^mouth(smile|frown|stretch)(left|right)$/.test(key))(model.corners??={})[key]=rows;
   const lid=({blinkl:'eyeblinkleft',blinkleft:'eyeblinkleft',blinkr:'eyeblinkright',blinkright:'eyeblinkright'})[key];
   if(lid||/^(eye(blink|wide|squint)|brow(down|outerup))(left|right)$|^browinnerup$/.test(key))(model.upper??={})[lid||key]=rows;
-  if(key!=='neutral')model.presets.set(Object.hasOwn(labels,key)?labels[key]:name,rows)
+  model.presets.set(Object.hasOwn(labels,key)?labels[key]:name,rows)
  }
 }
 window.readAsset=readAsset;

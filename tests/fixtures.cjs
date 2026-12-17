@@ -32,6 +32,10 @@ function glb(version,options={}){
   A.WEIGHTS_0=attr('VEC4',new Float32Array([1,0,0,0,1,0,0,0,1,0,0,0]));
   A.JOINTS_0=attr('VEC4',new Uint8Array([4,0,0,0,4,0,0,0,4,0,0,0]));
   primitive.targets=[{POSITION:attr('VEC3',new Float32Array([0,-.018,0,0,-.018,0,0,0,0]),{min:[0,-.018,0],max:[0,0,0]})}];
+  if(options.split){
+   primitive.indices=attr('SCALAR',new Uint8Array([2,0,2,0]),{count:3});
+   g.meshes[0].primitives.push({...primitive,indices:attr('SCALAR',new Uint8Array([1,2,1,0]),{count:3})})
+  }
   g.extensions=version?{VRMC_vrm:{specVersion:'1.0',humanoid:{humanBones},expressions:{preset:{aa:{morphTargetBinds:[{node,index:0,weight:1}]}}}}}:
    {VRM:{humanoid:{humanBones:Object.entries(humanBones).map(([bone,b])=>({bone,...b}))},blendShapeMaster:{blendShapeGroups:[{presetName:'a',binds:[{mesh:0,index:0,weight:100}]}]}}};
   g.extensionsUsed=Object.keys(g.extensions);

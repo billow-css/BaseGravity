@@ -89,3 +89,9 @@ test('static selection returns the closest visible prop, follows edits and forge
  assert.equal(scene.trace([0,3,-1],[0,-1,0]).prop,p);
  scene.removeProp(p);assert.equal(scene.trace([0,3,-1],[0,-1,0]).prop,undefined)
 });
+for(const version of [0,1])test('VRM '+version+' remaps shared vertex tables per primitive',async()=>{
+ const {model}=await window.readAsset(new File([glb(version,{split:true})],'split.vrm'));
+ assert.equal(model.nv,4);
+ assert.deepEqual([...model.faces],[1,0,1,2,3,2]);
+ assert.deepEqual(model.jaw.map(row=>row[0]),[0,2])
+});
