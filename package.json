@@ -1,14 +1,31 @@
 {
   "name": "pmx-studio",
   "private": true,
-  "version": "1.3.1",
+  "version": "2.0.0-preview.1",
   "license": "Apache-2.0",
   "scripts": {
     "build": "esbuild tools/import.js --bundle --minify --supported:template-literal=false --legal-comments=linked --outfile=desktop/loaders.js",
     "pack:physics": "node tools/pack-physics.cjs",
     "test": "node tools/check-source.cjs && node --test tests/*.test.cjs",
     "check:source": "node tools/check-source.cjs",
-    "build:kernel": "node tools/build-kernel.cjs"
+    "lab:kernel": "node kernel/lab/run.cjs",
+    "build:world": "node tools/build-world.cjs",
+    "build:kernel": "node tools/build-kernel.cjs",
+    "lab:assets": "node kernel/lab/assets.cjs",
+    "lab:body3": "node kernel/lab/body3.cjs",
+    "lab:drop": "node kernel/lab/drop.cjs",
+    "lab:garment": "node kernel/lab/garment.cjs",
+    "lab:outfit": "node kernel/lab/outfit.cjs",
+    "lab:outfit:walk": "node kernel/lab/outfit.cjs --walk",
+    "lab:stable": "node kernel/lab/outfit.cjs --stable",
+    "lab:assembly": "node kernel/lab/assembly.cjs",
+    "lab:sandbox": "node kernel/lab/sandbox.cjs",
+    "lab:integration": "node kernel/lab/integration.cjs",
+    "lab:cloth": "node kernel/lab/cloth.cjs",
+    "lab:tail": "node kernel/lab/support.cjs --tail",
+    "lab:support": "node kernel/lab/support.cjs",
+    "lab:active": "node kernel/lab/active.cjs",
+    "lab:walk": "node kernel/lab/walk.cjs"
   },
   "dependencies": {
     "three": "0.180.0"

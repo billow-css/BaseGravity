@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [接入说明](../doc/technical/kernel.md) · [源码结构](../doc/development/source-layout.md) · [技术文档](../doc/technical/physics.md)
 
-更新于 2026-12-16。本目录包含通用求解器的 JavaScript 源码、C++ 批量内核及编译工具，使用根目录的 Apache 2.0 许可。
+更新于 2026-12-19。本目录包含通用求解器的 JavaScript 源码、C++ 批量内核及编译工具，使用根目录的 Apache 2.0 许可。
 
 ## 目录职责
 
@@ -39,6 +39,12 @@ npm test
 
 `kernel/` 下的中间产物由 `.gitignore` 排除，源码及桌面运行时产物保留在版本管理中。构建不会重写桌面界面或场景源码。仅替换二进制后可运行 `npm run pack:physics`，此命令不会重新编译。
 
+## 主世界实验内核
+
+从项目根目录执行 `npm run build:world`。已验证 Zig 0.14.1，可用 `ZIG` 指向可执行文件。[`tools/build-world.cjs`](../tools/build-world.cjs) 将 [world.cpp](lab/world.cpp) 及所引用的 K6 头文件编译为 C++17、WASM SIMD、WASI reactor 模块，检查导入和导出后生成 `desktop/world-data.js`。浏览器直接读取离线字节，无需启动互动台服务或安装编译器。三个文件描述符接口均返回不可用，不访问本机文件。
+
+修改共享头文件后重建此模块，并复测原生实验。只修改 1.x 通用或批量模块时沿用 `npm run build:kernel`。同时维护 [桌面校验清单](../platforms/versions.json) 及[工具链许可](../licenses/world-runtime.txt)。`node --test tests/world-kernel.test.cjs` 检查切换、线程交接、换姿请求、场景接触、1.x 附属链兼容与回退。主尾链随 `build:world` 编译。其他附属链的兼容入口位于 `solver.wasm`，修改 `js/rig/chains.js` 后须同时更新其离线副本。
+
 ## 片段组合与维护
 
 求解入口使用构建标记：
@@ -55,9 +61,46 @@ npm test
 
 ## 验证入口
 
+### 独立实验
+
+需要 Node 和 C++17 编译器。项目根目录下执行 `npm run lab:kernel` 运行 K0–K5。下表列出 K6 的入口，需传入资产时使用 `npm run lab:命令 -- "模型路径"`，可追加多个本机文件。参数、输出目录、样本和限制见[实验报告与旧编号](../doc/technical/kernel-lab.md#k6-目录与旧编号)。回放内嵌模型几何和蒙皮，仅留本机。
+
+| 阶段 | npm 脚本 | 用途 |
+| --- | --- | --- |
+| K6.1 | `lab:assets` | 局部资产回放 |
+| K6.2 | `lab:body3` | 有支撑的三维全身传力 |
+| K6.3 | `lab:drop` | 无支架节点落地。沙盒联合限位另测 |
+| K6.4 | `lab:active`、`lab:walk` | 标准代理站立、单步与平地连续六步 |
+| K6.5 | `lab:active`、`lab:support` | 标准代理恢复、拟合体型低位保持与手臂接触 |
+| K6.6 | `lab:tail`、`lab:cloth`、`lab:garment` | 尾链、双层试片、局部真实衣片。最后一项需要可辨别的身体和上衣材质 |
+| K6.6 | `lab:outfit`、`lab:outfit:walk`、`lab:stable` | 整件衣物、六步复测、连续校正。需要可分离的衣物与身体 |
+| K6.7 | `lab:assembly`、`lab:integration` | 坐跪装配和离线集成。集成需要能提取局部衣片和整衣的样本，结果保存在 `local/suite-*/summary.json` |
+| K6.7 | `lab:sandbox` | 独立实时入口，至少提供一份可拟合人形。使用 WebGL 2 打开终端给出的本机地址，Ctrl+C 退出 |
+
+### 沙盒专项检查
+
+使用 `node kernel/lab/脚本名.cjs "模型路径"`。开关差异见[运行边界与测试覆盖](../doc/technical/kernel-audit.md#测试覆盖)。脚本在临时目录编译原生程序，不替换桌面 WASM。
+
+| 脚本 | 检查项 |
+| --- | --- |
+| `planner-check.cjs`、`protection-check.cjs` | [支撑协同](../doc/technical/support-planner.md)的只读一致性、换姿、受力中断、手部占用与四向跌倒。报告在 `local/k64/planner/`。在 `planner-check.cjs` 后加 `--follow` 可对照协同与只读的牵手、折返及松手轨迹。运行 `traction-check.cjs` 时在参数前加 `--coordinated` 可单独记录协同档的牵引结果，输出到 `local/k64/coordinated/` |
+| `traction-check.cjs` | [K6.4 站立牵引](../doc/technical/kernel-lab.md#站立牵引对照)，六种输入各测四档控制及两种辅助状态。在模型路径前加 `--rates` 可单测 30、60、120 Hz 无辅助快拉，改用 `--verify-stop` 可检查参考样本的制动和收步回归界限。`--walk`、`--walk-right` 分别做 6 秒左、右手持续前拉及随后 3 秒松手观察。`--longitudinal` 单测无辅助混合档的左右手前拉与后拉，写入 `longitudinal.json`。`--lateral` 用默认混合档、关闭辅助，沿世界横轴及默认镜头水平方向各做左右手双向持续侧拉，写入 `lateral.json`。按传入顺序覆盖 `local/k64/traction/序号/` 的逐步记录与报告 |
+| `motion-check.cjs`、`joint-check.cjs` | 原动态路径的牵引、落脚、换姿和强拉联合限位 |
+| `sandbox-check.cjs` | 会话、重置、抓取、强拉、动态过渡请求、待机肌力和停驱 |
+| [`soft-check.cjs`](lab/soft-check.cjs) | 读取本机带尾人形，检查尾链和衣片无载自由速度、尾形保持、拖动回位及身体承重 |
+| [`gait-check.cjs`](lab/gait-check.cjs) | 每个本地人形测试 12 种牵引轨迹的辅助开关对照及三档待机肌力。在模型路径前加 `--long` 改测 6 秒左右手各五条轨迹。按输入序号写入 `local/k64/gait/`。牵引期间的跌倒按轨迹记录，退出码不代表全部站稳 |
+| `compliance-check.cjs` | 1.x 与基础、柔顺路径的短拉对照和换撑 |
+| `lead-check.cjs` | 直拉和转向。文件路径前加 `--pursuit` 改测持续前拉，可再加 `--30hz` |
+| `yield-check.cjs` | 站立提踝、低位拨腿和牵引，文件路径前加 `--30hz` 测快速前后拉 |
+| `grip-check.cjs`、`reversal-check.cjs` | 急拉、深度突变、侧向折返和松手 |
+
+### 桌面与项目回归
+
+`npm test` 不运行上面的原生实验。各阶段需要单独复现。
+
 - `npm run check:source`：代码行数上限。
 - `node --test tests/modules.test.cjs`：加载顺序、源码组合及 Liver 状态绑定。
 - `node --test tests/parallel.test.cjs`：通用 / 批量求解、线程交接、碰撞与离线字节一致性。
-- `npm test`：完整回归，覆盖导入、物理、主动动作、模型库、Liver 和附属链等。
+- `npm test`：项目回归，覆盖导入、物理、主动动作、模型库、Liver 和附属链等。
 
 测试资产由程序生成；真实第三方模型的兼容性验收见[开发路线图](../doc/development/roadmap.md)。

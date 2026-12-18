@@ -121,6 +121,24 @@ function createSurfaceKernel(model,pairs,material,size,layout){
     if(!patchCount)return;
     out.set(dst);api.scatter(state,patches,patchCount,offsets);dst.set(out)
    },
+   // Stage interleaved offsets directly in the existing WASM projection
+   // buffer. Avoid a host call per component from the generic solver.
+   captureCloth(dst){
+    for(let p=0;p<clothIds.length;p++){
+     const i=clothIds[p],j=i*3,k=i*4;
+     for(let n=0;n<3;n++)projectionData[j+n]=dst[k+n]
+    }
+   },
+   retainCloth(dst,dt){
+    let changed=false;
+    for(let p=0;p<clothIds.length;p++){
+     const i=clothIds[p],j=i*3,k=i*4;
+     const x=dst[k]-projectionData[j],y=dst[k+1]-projectionData[j+1],z=dst[k+2]-projectionData[j+2];
+     projectionData[j]=x;projectionData[j+1]=y;projectionData[j+2]=z;
+     if(x*x+y*y+z*z>1e-14)changed=true
+    }
+    if(changed)api.projectCloth(state,patches,patchCount,projection,nodes.length,projectionAccum,projectionWeight,dt)
+   },
    projectCloth(delta,dt){
     if(!patchCount)return;
     projectionData.set(delta);

@@ -2,20 +2,26 @@
 
 [项目首页](../README.md) · [开发路线图](development/roadmap.md)
 
-桌面应用打包与下载入口见[桌面平台](../platforms/README.md)。桌面预览版 0.0.1 内置内核 1.3.0，独立内核包 1.3.1 另附更新的模型导入器。
+桌面应用打包与下载入口见[桌面平台](../platforms/README.md)。桌面预览版 0.0.1 内置内核 1.3.0，独立内核稳定版为 1.3.1。[2.0 预览版](https://github.com/billow-css/BaseGravity/releases/tag/v2.0.0-preview.1)提供可切换的主世界求解器，接入方法见[内核接入](technical/kernel.md#主世界双内核)。
 
 文档按用途分为技术参考、开发管理和设计讨论。使用与操作说明统一放在[项目 README](../README.md)。
 
 | 目录 | 文档 | 内容边界 |
 | --- | --- | --- |
+| `technical/` | [PARS 2.0 验收规范](technical/pars-2.0.md) | 16 项实验、逐手评分、独立的高速判定和能力档案 |
 | `technical/` | [物理体系](technical/physics.md) | 当前求解机制、近似、局限和复现实验 |
-| `technical/` | [内核接入](technical/kernel.md) | 运行时依赖、最小示例；编译见[内核构建](../kernel/README.md) |
+| `technical/` | [Kernel 2.0 架构审计](technical/kernel-audit.md) | 桌面与沙盒的区别、牵引手感、辅助力矩和测试盲区 |
+| `technical/` | [支撑协同互动台](technical/support-planner.md) | K6.4 与 K6.5 的规划、诊断、换姿交接和四向跌倒对照 |
+| `technical/` | [独立实验与编号对照](technical/kernel-lab.md#k6-目录与旧编号) | [K0–K5 基线](technical/kernel-lab.md#复现)、K6 七项职责、复现命令与测量结果 |
+| `technical/` | [内核接入](technical/kernel.md) | 主世界内核切换、运行时依赖及最小示例。编译见[内核构建](../kernel/README.md) |
 | `development/` | [源码结构](development/source-layout.md) | 函数拆分、加载顺序、构建与维护规则 |
 | `development/` | [开发路线图](development/roadmap.md) | 唯一的任务与优先级清单，含待验收和暂缓项 |
 | `development/` | [完成记录](development/completed.md) | 原有实现及历史验证记录，不代表本次重新验收或发布 |
 | `design/` | [动作创作提案](design/animation-workflow.md) | 姿势库、摄影、录制、约束和动画导出的候选方案 |
 | `design/` | [主动控制设计](design/active-control.md) | 单臂、足底接触、预测迈步、下肢驱动、全身协调、连续步态实验及自行与引领设计草案 |
 | `design/` | [统一柔性代理提案](design/flexible-proxy.md) | 第二代刚体—软体统一拓扑与多层服装传力方案，尚未实现或验收 |
+| `design/` | [Kernel 2.0 数学建模](design/kernel-2.md) | 接触、柔性材料、肌力、多点平衡与全身协调的统一模型，含 K0–K7 原型路线 |
+| `design/` | [K6.5.1 动态重心转移与承重分配](design/load-transfer.md) | 从地面坐姿起身的手算例、关节能力、可转移载荷与分支检验，理论稿 |
 
 素材来源与替换方式见[素材说明](../desktop/petpet/README.md)。
 

@@ -255,9 +255,34 @@
    spec.rotation=parent=swing(parent,b.delta,dir)
   }
  }
- function secondary(dt,g,rot,drag){
-  if(project&&chains.length)project.prepare(tailBody);
-  for(const chain of chains){
+ // The world reactor already advances the primary tail with the pelvis.
+ // Keep that chain out of both initialization and integration here.
+ const accessoryChains=chains.filter(chain=>chain.nodes[0]!==tails[0]);
+ function stepChains(dt,drag){
+  if(!accessoryChains.length)return;
+  lowerBind.rotation=hips();upperBind.rotation=torso();
+  if(!dt){
+   grip=null;
+   for(const {base,nodes,bones:specs} of accessoryChains){
+    for(const node of nodes){
+     node.p=add(base.a.p,applyR(base.rotation,sub(node.r,base.a.r)));
+     node.old=node.p.slice();node.floor=node.radius
+    }
+    nodes[0].slide=0;
+    for(const spec of specs)spec.rotation=base.rotation
+   }
+   return
+  }
+  motion.softness+=clamp((goal.softness-motion.softness)*(1-Math.exp(-dt*10)),-dt*1.65,dt*1.65);
+  if(drag){
+   if(grip?.a!==drag.a)grip={a:drag.a,p:drag.a.p.slice(),v:[0,0,0]};
+   followGrip(grip,drag.target,dt,4.1)
+  }else grip=null;
+  secondary(dt,0,upperBind.rotation,drag,accessoryChains)
+ }
+ function secondary(dt,g,rot,drag,group=chains){
+  if(project&&group.length)project.prepare(tailBody);
+  for(const chain of group){
    const {kind,base,nodes,bones:specs}=chain;
    const soft=chain.softness??motion.softness,damping=chain.damping??1;
    const R=base?base.rotation:rot,root=nodes[0];

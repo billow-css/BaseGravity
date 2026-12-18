@@ -66,6 +66,9 @@ function activeGripResponse(){
   return state.goal
  }
  function step(r,dt,g,grip,assist=false,fingers=null,support=null,eye=null,palms=null,environment=null){
+  if(r.useWorld?.()){
+   reset();return r.step(dt,g,grip,fingers,support,eye,palms,environment)
+  }
   const raw=grip?.target;
   const filtered=prepare(r,support||palms?.size||fingers&&!fingers.palm?null:grip,dt,assist);
   if(filtered)grip.target=filtered;

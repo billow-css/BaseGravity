@@ -87,3 +87,11 @@
 @media(max-width:680px){.park #workspaceMenu button{padding:0 8px}.park #viewbar #viewModes button{width:43px}.park #viewbar{padding:0 6px;gap:1px}.park header{padding:0 6px}.park #workspaceMenu{gap:2px}.park .tools{gap:0}}
 @media(max-width:440px){.park #workspaceMenu button{padding:0 6px}.park .actions .simClock{display:none}.park #viewbar>button{min-width:27px;width:27px}.park #viewbar #home{margin-right:3px}.park #viewbar #home:after{display:none}.park #viewbar #full{display:none}.park #viewbar #viewModes button{width:39px}.park #workspaceMenu span{font-size:11px}}
 @media(max-height:520px){.park{--strip:36px;--views:36px;--transport:38px}.park #inspector .sceneTree{min-height:52px;padding:6px}.park #inspector nav{padding:4px 8px}}
+
+.park #worldPhysics #worldOptions{margin-top:12px}
+.park #worldPhysics #worldPhase{color:var(--b);font-size:11px;white-space:normal}
+.park #worldPhysics #worldPoses{display:flex;gap:2px;background:var(--field);padding:2px;border-radius:5px;margin:10px 0 14px}
+.park #worldPoses button{flex:1;background:none;border:0;height:26px;font-size:12px;padding:0}
+.park #worldPoses button[aria-pressed=true]{background:var(--selection);color:var(--b)}
+.park #worldPhysics #worldRetry{font-size:11px;height:25px;min-width:60px;padding:0 6px}
+.park #worldPhysics p{font-size:11px;line-height:1.6;margin:10px 0 0;color:var(--muted)}

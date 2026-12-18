@@ -234,5 +234,5 @@ function rig(model,normalized=false){
  const project=typeof createRigKernel==='function'&&
   createRigKernel(body,springs,stops,links,contacts,limits,handPoints,n,top,trunk);
 // #include "rig/step.js"
- return {configureParts,action,drive,cranium,trunk:{waist,pelvis,chest,lower,upper,hips,torso},backend:project?"wasm":"portable",snapshot,restore,P,pose,setStatue,get statue(){return statue},active,links,visible,hands,cameraRadius,outsideEye,blockEye,poseFingers,skin,step,tune,reset,push,wake,body,chains,capsules,limits,origin,top,turnHead,pullFace,scale,height:y1-y0,tails}
+ return {configureParts,action,drive,cranium,trunk:{waist,pelvis,chest,lower,upper,hips,torso},backend:project?"wasm":"portable",snapshot,restore,P,pose,setStatue,get statue(){return statue},active,links,visible,hands,cameraRadius,outsideEye,blockEye,poseFingers,skin,step,stepChains,tune,reset,push,wake,body,chains,capsules,limits,origin,top,turnHead,pullFace,scale,height:y1-y0,tails}
 }

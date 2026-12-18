@@ -29,6 +29,7 @@ async function tick(t) {
   }
   rightTouch.tick();
   driveUI();
+  window.worldKernel?.refresh?.();
   motionUI();
   let dt = clamp((t - last) / 1000, 0, 0.1);
   last = t;
@@ -56,24 +57,33 @@ async function tick(t) {
     if (flightEye && drag) updateGrip(dt);
     if (flightEye && pointer && stage.clientHeight && stage.clientWidth)
       cam = camera();
+    if (!running && window.worldKernel?.config.version === 2)
+      window.castScene?.prepare();
     const surf = sim.surface;
     if (pointer && !drag?.arms && (pointer.moved || running)) {
       // Sampling can release the pointer when the hit jumps to a different surface.
       pointer.moved = false;
       sample();
     }
-    surf.settings.g = sim.noGravity ? 0 : +$("grav").value;
+    const gravity = sim.noGravity ? 0 : +$("grav").value;
+    surf.settings.g = window.worldKernel?.using(sim) ? 0 : gravity;
     let updating =
       running || posing || surf.active || surf.posing || settling > 0;
     if (updating) {
       debt += dt * (running ? Number($("speed").value) : 1);
+      const kernel = window.worldKernel;
+      if (running && kernel?.config.version === 2 && window.castScene?.actors.length) {
+        // Bound catch-up. While a batch is in flight the camera and
+        // pointer still render, with no second batch queued behind it.
+        debt = Math.min(debt, 4 / 120);
+        updating = kernel.schedule(window.castScene.actors, Math.floor(debt * 120));
+      }
+    }
+    if (updating) {
       if (running) window.castScene?.prepare();
       const owner = sim;
-      let steps = 0;
-      while (debt >= 1 / 120) {
-        debt -= 1 / 120;
-        steps++;
-      }
+      const steps = Math.floor(debt * 120);
+      debt -= steps / 120;
       const batch =
         running && window.castScene?.dispatch?.(steps, +$("grav").value, dt);
       for (let step = 0; step < steps; step++) {
@@ -106,7 +116,7 @@ async function tick(t) {
           liveGrip.step(
             sim,
             1 / 120,
-            surf.settings.g,
+            gravity,
             drag,
             false,
             fingers,

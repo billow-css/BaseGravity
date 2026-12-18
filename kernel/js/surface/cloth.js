@@ -68,6 +68,7 @@
  function clothRate(loose){return 180+1050*(1-loose)}
  let projectionDt=1/120;
  function retainClothProjection(){
+  if(kernel?.retainCloth){kernel.retainCloth(out,projectionDt);return}
   let changed=false;
   for(const id of clothIds){
    const j=3*id,k=4*id,dx=out[k]-layerDelta[j],dy=out[k+1]-layerDelta[j+1],dz=out[k+2]-layerDelta[j+2];

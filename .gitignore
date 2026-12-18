@@ -59,6 +59,8 @@ assets/
 !/kernel/native/
 !/kernel/native/*.cpp
 !/kernel/native/*.h
+!/kernel/lab/*.h
+!/kernel/lab/*.cpp
 /kernel/physics.wasm
 /kernel/solver.wasm
 /kernel/symbols.json

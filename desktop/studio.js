@@ -165,9 +165,10 @@ window.studio=(()=>{
    for(const sample of a.samples){
     sample.a=r.P[old.P.indexOf(sample.a)];sample.b=r.P[old.P.indexOf(sample.b)]
    }
+   window.worldKernel?.dispose(old);
    gpu.remove(old);gpu.upload(model,r,images,true);a.query=null;
   }
-  a.model=a.args[0]=model;a.r=a.args[1]=r;dirty=true
+  a.model=a.args[0]=model;a.r=a.args[1]=r;window.worldKernel?.bind(a);dirty=true
  }
  $('saveEdit').onclick=async()=>{
   const {a,copy}=editing;

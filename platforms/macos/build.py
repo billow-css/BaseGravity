@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory(dir=dist) as tmp:
         dest.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(root/f,dest)
     shutil.copyfile(root/'LICENSE',res/'LICENSE')
-    for license in ['earcut.txt','fflate.txt','three.txt']:
+    for license in ['earcut.txt','fflate.txt','three.txt','world-runtime.txt']:
         shutil.copyfile(root/'licenses'/license,res/license)
     shutil.copyfile(root/'desktop/petpet/README.md',res/'credits.md')
     build_icon(root,res)

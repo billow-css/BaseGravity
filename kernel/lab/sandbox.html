@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BaseGravity · K6.5.3 牵引与动态步态</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#191c21;color:#edf0f3;font:13px system-ui;display:flex;flex-direction:column;height:100dvh}
+header,footer,nav,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{padding:10px 16px;background:#212429}header{border-bottom:1px solid #353a41}
+strong{font-size:15px;letter-spacing:.15px}small,footer,label,aside{color:#a5afb9;font-size:12px}
+small{padding-right:12px}button,select{font:inherit;color:inherit;border:1px solid #41464f;background:#2c3036;padding:5px 11px;border-radius:4px;cursor:pointer}
+button:hover,select:hover{background:#41474f}button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true]{color:#a7e8da;border-color:#51897e;background:#294540}nav{gap:3px}
+input{accent-color:#75c9b9;vertical-align:middle;margin:0 4px}input[type=range]{width:92px}
+main{flex:1;min-height:0;position:relative;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+aside{position:absolute;top:16px;left:18px;pointer-events:none;line-height:1.85;text-shadow:0 1px 4px #000}
+output,#rate{font-variant-numeric:tabular-nums;color:#9ddccc}#rate{margin-left:auto}
+footer{border-top:1px solid #353a41;justify-content:space-between}
+#state{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);color:#f6d397;background:#191c21da;padding:5px 10px;border-radius:4px;pointer-events:none}
+#capacity,#support{white-space:pre-line;color:#c1cbd4;font-variant-numeric:tabular-nums;line-height:1.65}
+#capacity:not(:empty),#support:not(:empty){border-top:1px solid #46535c;margin-top:5px;padding-top:5px}
+#capacity::first-line,#support::first-line{color:#9ddccc}
+#state:empty{display:none}#push{touch-action:none;user-select:none}
+@media(max-width:760px){header,footer{padding:7px;gap:5px}button,select{padding:4px 7px}aside{top:6px;left:8px}small{display:none}}
+</style>
+<body data-theme="dark">
+<header>
+<strong>BaseGravity</strong><small>K6.5.3</small>
+<select id="model" aria-label="角色"></select>
+<nav aria-label="目标姿势"><button data-mode="idle" aria-pressed="true">站立</button><button data-mode="sit">坐姿</button><button data-mode="kneel">跪姿</button></nav>
+<button id="reset" title="R · 重置当前姿势">重置</button>
+<button id="play" title="空格">暂停</button><button id="step" disabled title="推进 1/240 秒">单步</button>
+<label><input id="drive" type="checkbox" checked>肌肉驱动</label>
+<label title="切换会重置姿势。取消勾选可对照 K6.7"><input id="mobile" type="checkbox" checked>柔顺联动</label>
+<label title="站立时连续跟步，坐跪时允许拨腿。关闭可对照 K6.8"><input id="follow" type="checkbox" checked>跟步与让位</label>
+<label id="adaptiveLabel" title="关闭会切回旧跟步，同时关闭联合限位"><input id="adaptive" type="checkbox" checked>动态步态</label>
+<select id="control" aria-label="站立控制" title="切换会重置姿势">
+<option value="plan" title="重心跟步规划方向、步频和步幅，支撑预测修正落脚和制动">物理牵引 · 重心跟步＋支撑预测</option>
+<option value="response">物理牵引 · 重心跟步</option>
+<option value="pull">物理牵引 · 原步态</option>
+<option value="legacy">原牵引 · 原步态</option>
+</select>
+<select id="planning" aria-label="支撑规划器" title="与重心跟步＋支撑预测联用，切换会重置">
+<option value="2">支撑协同 · 实验</option><option value="1">支撑只读</option><option value="0">原控制</option></select>
+<label title="预测步态下随速度和失衡程度提供骨盆平衡力矩，关闭后可对照纯肌肉跟步"><input id="brace" type="checkbox" checked>步行辅助</label>
+<label title="换姿期间允许外部平衡力矩。原控制和只读始终保留旧辅助，切换会重置"><input type="checkbox" id="transfer" checked>换姿辅助</label>
+<select id="fall" aria-label="摔倒测试" title="站稳后选择方向，沿场景轴施加一次 2.25 m/s 速度变化">
+<option value="0">摔倒测试</option><option value="1">向前</option><option value="2">向后</option>
+<option value="3">向左</option><option value="4">向右</option></select>
+<span id="rate"></span>
+</header>
+<main>
+<canvas id="world"></canvas><canvas id="hud" aria-label="拖动关节点施力，拖动空白旋转视角"></canvas>
+<aside><output id="time"></output><div id="gait"></div><div id="load"></div><div id="cloth"></div><output id="grab"></output><div id="capacity" aria-live="off"></div><div id="support"></div></aside>
+<div id="state">准备模型…</div>
+</main>
+<footer>
+<div class="row"><label><input id="dots" type="checkbox" checked>抓取点</label>
+<label title="只读试算，不改变动作。使用支撑只读或支撑协同"><input type="checkbox" id="loads">承重分析</label>
+<label><input type="checkbox" id="diagnostics">支撑诊断</label>
+<label><input id="wire" type="checkbox">线框</label>
+<button id="home">视角复位</button>
+<label>牵引 <input type="range" id="gain" min=".25" max="3" step=".05" value="1"><output id="strength">1.00×</output></label>
+<label title="只影响站稳后的上身与手臂，受力时恢复发力，100% 保留原肌力">待机肌力 <input id="muscle" type="range" min="15" max="100" step="5" value="50"><output id="muscleValue">50%</output></label>
+<button id="push" title="按住加载双层试片及可用的真实局部衣片">按住压衣片</button></div>
+<span>1 站 · 2 坐 · 3 跪　拖点施力 · 滚轮调深度　空白旋转 · 右键平移 · 滚轮缩放</span>
+</footer>
+<script src="view.js"></script>
+</body></html>
