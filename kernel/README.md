@@ -44,6 +44,8 @@ npm test
 
 构建 36 起，角度的唯一维护位置为 [calibration.cjs](pose/calibration.cjs)。修改后依次运行 `npm run build:kernel`、`npm run build:world`、`npm run build:motion` 和 `npm run lab:clip`。前两条命令均会通过[生成器](../tools/joint-header.cjs)更新 `lab/joint-calibration.h`，通用构建还会把常量写到宿主桥接。原生 C++ 直接包含生成的头文件。提交时需保留该头文件。运行 `node --test tests/joint-calibration.test.cjs tests/world-motion.test.cjs` 检查角度表、捩骨与抓取交接。更新[校验清单](../platforms/versions.json)后再跑完整测试。
 
+主世界和 Liver 的被动尾链使用 1.x，主动主尾链复用 2.0 原生接口。修改宿主映射后用 `npm run lab:clip` 同步本机动作实验台。修改经典链或快照恢复后执行 `npm run build:kernel`，并配套更新 `desktop/world.js` 和 `desktop/world-map.js`。Baker 的导出与面板脚本由桌面入口直接加载，见[采样与格式](../doc/technical/pose-lab.md#baker-全骨骼导出)。
+
 构建 43 按主动状态分配身体求解器。[被动尾链](lab/passive-tail.h)增加 `tailSetup`、`tailStep` 两个导出。通用运行时增加主尾链和手指入口。按上面的四条命令构建，成套更新宿主、线程池与离线产物。用 `node --test tests/world-auto.test.cjs tests/soft-grip.test.cjs` 检查角色交接、主尾链、手指、表情与起身后的动作时钟。
 
 构建 42 将身体旋转和冻结放入[主世界约束](lab/world-manipulation.h)，更新被动头颈牵引、胸廓蒙皮与 VMD 局部让位。新增控制位 1024，需配套更新 `desktop/world.js`、`desktop/world-map.js` 与生成产物。运行 `npm run build:kernel`、`npm run build:world`、`npm run build:motion`，再运行 `node --test tests/world-*.test.cjs`。协议见[双内核接入](../doc/technical/kernel.md#主世界双内核)。
@@ -104,7 +106,7 @@ npm test
 | K6.6 | `lab:tail`、`lab:cloth`、`lab:garment` | 尾链、双层试片、局部真实衣片。最后一项需要可辨别的身体和上衣材质 |
 | K6.6 | `lab:outfit`、`lab:outfit:walk`、`lab:stable` | 整件衣物、六步复测、连续校正。需要可分离的衣物与身体 |
 | K6.7 | `lab:assembly`、`lab:integration` | 坐跪装配和离线集成。集成需要能提取局部衣片和整衣的样本，结果保存在 `local/suite-*/summary.json` |
-| K6.7 | `lab:sandbox` | 独立实时入口，至少提供一份可拟合人形。使用 WebGL 2 打开终端给出的本机地址，Ctrl+C 退出 |
+| K6.7 | `lab:sandbox` | 独立实时入口，无参数时使用程序生成人偶，也可传入本机人形文件。使用 WebGL 2 打开终端给出的本机地址，Ctrl+C 退出 |
 
 ### 沙盒专项检查
 

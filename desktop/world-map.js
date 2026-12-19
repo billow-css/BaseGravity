@@ -16,10 +16,20 @@ function fit(r,{arms,legs}){
   ankle:mean(legs,l=>l.c.radius),toe:mean(legs,l=>Math.abs(l.c.r[2]-l.d.r[2])),
   wrist:length(arms,'b','c'),palm:mean(arms,l=>.85*l.d.radius),waist:height(r.trunk.waist)
  };
- check(Object.values(shape).every(x=>Number.isFinite(x)&&x>.02)&&shape.waist<shape.back&&
-  shape.width>.09&&shape.shoulder>.15&&shape.lower>shape.wrist&&shape.ankle>.034,
-  'Unsupported support rig: '+JSON.stringify(shape));
+ // One shoulder centre must clear the midline by its actual collision
+ // radius (articulated.h). Keep the measured arm span for skinning.
+ const issue=!(shape.shoulder>.083)?'肩关节间距过小':!(shape.width>.09)?'髋关节间距过小':
+  !(shape.ankle>.034)?'踝部半径过小':!(shape.toe>.02)?'脚尖前伸不足':
+  !(shape.waist<shape.back)?'腰部与肩部高度异常':!(shape.lower>shape.wrist)?'手掌与前臂长度异常':
+  Object.values(shape).every(x=>Number.isFinite(x)&&x>.02)?'':'骨段长度异常';
+ if(issue)throw Object.assign(new Error(issue),{fitReason:issue});
  return shape;
+}
+// Match the native Tail reader before creating a reactor. An unsupported
+// strand stays in the accessory pass without disabling active posture.
+function supportsTail(nodes){
+ return nodes.length>=2&&nodes.length<=128&&nodes.every((q,i)=>
+  q.radius>0&&Number.isFinite(q.mass)&&(!i||dist(q.r,nodes[i-1].r)>.001))
 }
 function chainInput(r,g){
  if(!r.tails.length)return [];
@@ -56,7 +66,7 @@ function frame(r,g,p,tails=r.tails,chestAxis){
 }
 // Optional create-packet suffix. The 1.x particles store their previous
 // 120 Hz sample in old. Encode velocities in metres per second.
-function handoff(r,g,chestHeight,dt){
+function handoff(r,g,chestHeight,dt,tails=r.tails){
  const out=[],{waist,upper}=r.trunk;
  function mark(q){out.push(...q.p,...mul(sub(q.p,q.old),1/dt))}
  function chest(k){
@@ -67,7 +77,7 @@ function handoff(r,g,chestHeight,dt){
  for(const i of [0,1])for(const limb of [g.legs[i],g.arms[i]])
   for(const k of ['a','b','c','d'])mark(limb[k]);
  out.push(...r.limitSettings().slice(0,24));
- for(const q of r.tails)mark(q);
+ for(const q of tails)mark(q);
  return out
 }
 function rotations(r,g,basis){
@@ -246,8 +256,7 @@ function extract(m,r){
   }
  }
 // Shared by the main scene, Liver and the background classic worker.
-// Only the body integrates here. The native chain reads its solved markers.
-function installParts(r,reactor,input,config){
+function installParts(r){
  const arms=r.limits.filter(l=>!l.isLeg),legs=r.limits.filter(l=>l.isLeg);
  const g={arms,legs};
  if(r.hands.digits.length){
@@ -256,64 +265,6 @@ function installParts(r,reactor,input,config){
    const next=r.limitSettings();
    if(next!==hands.bands){handLimits(hands,next);hands.bands=next}
    stepHands(hands,dt,fingers,drag,false,null)
-  }
- }
- const nodes=r.tails;
- if(!nodes.length)return;
- const body=[r.trunk.waist,r.trunk.chest,r.top];
- for(const i of [0,1]){
-  const a=arms[i],l=legs[i];
-  body.push(l.a,l.a,l.b,l.b,l.c,a.a,a.b,a.c,a.d)
- }
- let api=null,failed=false;
- function start(){
-  const shape=chainInput(r,g);
-  check(nodes.length>=2&&nodes.length<=128&&nodes.slice(1).every(q=>q.l>.001),'尾链尺寸');
-  api=reactor();
-  const data=[mean(legs,l=>l.l1+l.l2),r.top.radius,arms[0].d.radius,arms[1].d.radius,
-   nodes.length,...shape.flat()];
-  check(api.tailSetup(input(api,data))===nodes.length,'尾链初始化')
- }
- r.extensions.tail=(dt,drag,chain,soft,damping)=>{
-  const held=[drag,drag?.pair].find(d=>d&&nodes.includes(d.a));
-  const id=held?nodes.indexOf(held.a):0;
-  if(failed||Math.abs(dt-1/120)>1e-8||held?.rotation||held?.turning||
-     r.pose.fixed.size&&nodes.some(q=>r.pose.fixed.has(q))){
-   r.extensions.tailNative=false;return false
-  }
-  try{
-   if(!api)start();
-   const rotation=r.trunk.hips();
-   const data=[id,config.gain,...(held?.target||[0,0,0]),+(chain.floorContact!==false),
-    soft,damping,...rotation[0],...rotation[1],...rotation[2]];
-   for(const q of body)data.push(...q.p,...q.old);
-   for(const q of nodes)data.push(...q.p,...q.old);
-   const n=api.tailStep(input(api,data));
-   check(n===6*nodes.length+3,'尾链输出');
-   const values=new Float64Array(api.memory.buffer,api.result(),n);
-   check(values.every(Number.isFinite),'尾链数值');
-   for(const [i,q] of nodes.entries()){
-    const j=i*6,p=[values[j],values[j+1],values[j+2]];
-    q.old=i?p.map((x,k)=>x-dt*values[j+3+k]):q.p;
-    q.p=p
-   }
-   let parent=rotation;
-   for(const bone of chain.bones){
-    const {a,b}=bone;
-    bone.rotation=parent=swing(parent,b.delta,sub(b.p,a.p))
-   }
-   // A taut strand already has a classic reach constraint. For a free
-   // grab, pass the bounded native socket impulse to the next body step.
-   if(id&&!held.pull){
-    const impulse=[values[n-3],values[n-2],values[n-1]];
-    for(const {a} of legs)if(a.inv)a.old=sub(a.old,mul(impulse,.5*dt*a.inv))
-   }
-   r.extensions.tailNative=true;
-   return true
-  }catch(error){
-   failed=true;r.extensions.tailNative=false;
-   console.warn('尾链沿用兼容求解',error);
-   return false
   }
  }
 }
@@ -365,6 +316,6 @@ function blocked(r,drag,support,palms){
  if((drag?.rotation||drag?.turning)&&!r.body.includes(drag.a))return '附属链旋转';
  return ''
 }
- return {fit,chainInput,frame,handoff,rotations,packet,setup,rigLimits,extract,controls,blocked,handState,stepHands,handLimits,installParts};
+ return {fit,supportsTail,chainInput,frame,handoff,rotations,packet,setup,rigLimits,extract,controls,blocked,handState,stepHands,handLimits,installParts};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=worldMapping;

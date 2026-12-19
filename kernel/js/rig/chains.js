@@ -255,15 +255,15 @@
    spec.rotation=parent=swing(parent,b.delta,dir)
   }
  }
- // The world reactor already advances the primary tail with the pelvis.
- // Keep that chain out of both initialization and integration here.
+ // Explicit lab sessions may already integrate the main tail in the reactor.
  const accessoryChains=chains.filter(chain=>chain.nodes[0]!==tails[0]);
- function stepChains(dt,drag){
-  if(!accessoryChains.length)return;
+ function stepChains(dt,drag,classicTail=false){
+  const group=classicTail?chains:accessoryChains;
+  if(!group.length)return;
   lowerBind.rotation=hips();upperBind.rotation=torso();
   if(!dt){
    grip=null;
-   for(const {base,nodes,bones:specs} of accessoryChains){
+   for(const {base,nodes,bones:specs} of group){
     for(const node of nodes){
      node.p=add(base.a.p,applyR(base.rotation,sub(node.r,base.a.r)));
      node.old=node.p.slice();node.floor=node.radius
@@ -278,7 +278,7 @@
    if(grip?.a!==drag.a)grip={a:drag.a,p:drag.a.p.slice(),v:[0,0,0]};
    followGrip(grip,drag.target,dt,4.1)
   }else grip=null;
-  secondary(dt,0,upperBind.rotation,drag,accessoryChains)
+  secondary(dt,0,upperBind.rotation,drag,group)
  }
  function secondary(dt,g,rot,drag,group=chains){
   if(project&&group.length)project.prepare(tailBody);
@@ -286,7 +286,6 @@
    const {kind,base,nodes,bones:specs}=chain;
    const soft=chain.softness??motion.softness,damping=chain.damping??1;
    const R=base?base.rotation:rot,root=nodes[0];
-   if(root===tails[0]&&extensions.tail&&extensions.tail(dt,drag,chain,soft,damping))continue;
    root.p=base?add(base.a.p,applyR(R,sub(root.r,base.a.r))):local(rot,root.r);
    const ear=kind==='耳朵'||kind==='软体',tail=kind==='尾巴',wing=kind==='翅膀';
    if(tail){stepTail(nodes,specs,R,dt,g,drag,soft,damping,chain.floorContact!==false);continue}

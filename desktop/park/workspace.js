@@ -72,11 +72,14 @@ function installWorkspace({button,svg,header,tools,sidebar,dock,sections,cast,gu
  load.insertAdjacentHTML('beforeend','<kbd>Q</kbd>');
  empty.append(load);empty.insertAdjacentHTML('beforeend','<small>或将模型拖入场景</small>');main.append(empty);
  const add=button('addFirstActor','library','从资产库放入',()=>open('cast'));
- const undo=button('undoPlacement','reset','撤销放入',()=>{scene.undo();focusStage()});
- const thaw=button('thawAll','joint','全部解冻',()=>{
+ const undoLast=()=>{scene.undo();focusStage()};
+ const undo=button('undoPlacement','reset','撤销放入 · Z',undoLast);
+ const thawScene=()=>{
   for(const a of scene.actors)a.r.pose.thaw();
   updateState();dirty=true;focusStage();refreshScene()
- });
+ };
+ const thaw=button('thawAll','joint','全部解冻 · R',thawScene);
+ undo.setAttribute('aria-keyshortcuts','Z');thaw.setAttribute('aria-keyshortcuts','R');
  tree.append(add,undo,thaw);
  function refreshScene(){
   const actors=scene.actors,last=actors.at(-1);
@@ -84,7 +87,7 @@ function installWorkspace({button,svg,header,tools,sidebar,dock,sections,cast,gu
   undo.hidden=!last;undo.disabled=loading;
   if(last){
    const text='撤销放入 · '+(last.model.name||'PMX');
-   undo.querySelector('span').textContent=text;undo.title=text;undo.setAttribute('aria-label',text)
+   undo.querySelector('span').textContent=text;undo.title=text+' · Z';undo.setAttribute('aria-label',text)
   }
   const n=actors.reduce((sum,a)=>sum+a.r.pose.locks.size,0);
   thaw.hidden=!n;
@@ -214,7 +217,14 @@ function installWorkspace({button,svg,header,tools,sidebar,dock,sections,cast,gu
   else focusStage()
  }
  window.addEventListener('keydown',e=>{
-  if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing||$('liverWindow')?.open||!$('actorMenu').hidden)return;
+  if(e.metaKey||e.ctrlKey||e.isComposing||$('liverWindow')?.open||!$('actorMenu').hidden)return;
+  if(e.altKey){
+   if(e.shiftKey||e.target.isContentEditable||e.target.matches?.('textarea,select,input:not([type=range]):not([type=checkbox])'))return;
+   if(e.code!=='KeyR'&&e.code!=='KeyS')return;
+   e.preventDefault();e.stopImmediatePropagation();
+   if(!e.repeat)e.code==='KeyR'?window.viewVideo.toggle():capture();
+   return
+  }
   if(e.code==='Escape'){
    if(e.target.matches('input[type=search]')&&e.target.value)return;
    e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)escape();return
@@ -223,7 +233,8 @@ function installWorkspace({button,svg,header,tools,sidebar,dock,sections,cast,gu
   if(e.target!==stage&&!local)return;
   const action=e.code==='Tab'&&!e.shiftKey&&!local?()=>setView(!player):
    e.code==='KeyQ'?()=>open('cast'):e.code==='KeyP'&&player?()=>open('prefs'):
-   e.code==='F8'&&!local?capture:null;
+   !local&&!povPanel&&!e.shiftKey&&e.code==='KeyR'?thawScene:
+   !local&&!povPanel&&!e.shiftKey&&e.code==='KeyZ'?undoLast:null;
   if(action){e.stopImmediatePropagation();e.preventDefault();if(!e.repeat)action()}
   else if(povPanel&&e.target===stage)e.stopImmediatePropagation()
  },true);

@@ -274,3 +274,27 @@
 @media(max-width:345px){
  .park #clipTransport #vmdClock{display:none}
 }
+
+/* Work > Motion. Keep the active take accessible in Explore as well. */
+.park #baker{margin-top:18px;padding-top:14px;border-top:1px solid var(--edge)}
+.park .bakeTitle{display:flex;gap:8px;align-items:center;justify-content:space-between;color:var(--muted);font-size:11px;min-height:24px}
+.park .bakeTitle strong{color:var(--ink);font-size:13px}
+.park .bakeTitle span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.park #bakeInfo,.park #bakeMonitor{font-variant-numeric:tabular-nums}
+.park .bakeButtons{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+.park #baker .bakeButtons button{height:32px;font-size:12px;display:flex;align-items:center;justify-content:center}
+.park #bakeRecord::before{content:"";width:8px;height:8px;background:#ef645c;border-radius:50%}
+.park #bakeRecord[aria-pressed=true]::before{border-radius:1px}
+.park #baker :is(#bakeClear,#bakeMap){padding:4px 0;background:none;font-size:11px;color:var(--b);font-weight:500}
+.park #stage #bakeMonitor{position:absolute;top:12px;left:12px;z-index:4;max-width:calc(100% - 24px);overflow:hidden;white-space:nowrap;font-size:11px;padding:6px 10px;border:1px solid #ffffff20;background:#181d26ee;color:#ffaca6;border-radius:5px}
+.park.clean #bakeMonitor,.park #baker [hidden],.park #stage #bakeMonitor[hidden]{display:none}
+
+/* Player video controls stay outside the captured WebGL image. */
+.park #recordView[data-state=countdown]{color:var(--b)}
+.park #recordView[data-state=recording]{color:#ed615c}
+.park #recordView[data-state=recording] svg{fill:currentColor}
+.park #stage #viewRecording{position:absolute;z-index:5;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;padding:6px 10px;background:#171a20ec;border:1px solid #ffffff26;border-radius:5px;color:#fff;font:500 12px ui-monospace,monospace;white-space:nowrap}
+.park #stage #viewRecording[hidden]{display:none}
+.park #viewRecording::before{content:"";width:8px;height:8px;border-radius:50%;background:#ff6662}
+.park #viewRecording[data-state=recording]::before{border-radius:1px}
+.park #viewRecording[data-state=countdown]::before{background:#ffc563}

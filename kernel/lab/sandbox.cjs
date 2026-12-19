@@ -8,7 +8,7 @@ const token=()=>randomBytes(18).toString('hex');
 const source=name=>fs.readFileSync(path.join(__dirname,name),'utf8');
 
 async function start(files){
- if(!files.length)throw Error('npm run lab:sandbox -- "路径/角色.pmx" [其他角色…]');
+ if(!files.length)files=[null];
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'bg-live-')),bin=path.join(tmp,'sandbox');
  const sessions=new Map(),models=[],prefix='/'+token()+'/';
  let origin,expiry;

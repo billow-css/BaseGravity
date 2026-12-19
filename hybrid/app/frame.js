@@ -5,15 +5,20 @@ function draw() {
     h = stage.clientHeight;
   if (!w || !h) return;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
-  for (let el of [world, ov])
-    if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
-      el.width = Math.round(w * dpr);
-      el.height = Math.round(h * dpr);
-    }
+  const video = window.viewVideo;
+  for (const el of [world, ov]) {
+    const view = el === world && video?.recording;
+    const width = Math.max(Math.round(w * dpr), view ? video.width : 0);
+    const height = Math.max(Math.round(h * dpr), view ? video.height : 0);
+    if (el.width !== width) el.width = width;
+    if (el.height !== height) el.height = height;
+  }
   ctx.setTransform(ov.width / w, 0, 0, ov.height / h, 0, 0);
   cam = camera(w, h);
   if (!window.pmxPlay || document.body.classList.contains("details")) meter();
-  gpu.draw(cam, $("grid").checked);
+  const grid = $("grid").checked;
+  video?.frame(grid);
+  gpu.draw(cam, grid);
   overlay();
   window.petHand?.draw();
   $("time").textContent = now.toFixed(2) + " s";
@@ -31,6 +36,7 @@ async function tick(t) {
   driveUI();
   window.worldKernel?.refresh?.();
   motionUI();
+  window.bakerPanel?.refresh();
   let dt = clamp((t - last) / 1000, 0, 0.1);
   last = t;
   fly(dt);

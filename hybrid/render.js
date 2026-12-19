@@ -202,8 +202,8 @@ function renderer(canvas,{antialias=true}={}){
   }
  }
  function remove(r){objects.get(r)?.dispose();objects.delete(r)}
- function draw(c,grid,clean=false){
-  gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.DEPTH_BUFFER_BIT);
+ function draw(c,grid,clean=false,width=canvas.width,height=canvas.height){
+  gl.viewport(0,0,width,height);gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.bindVertexArray(null);
   camera(ground,c);
   gl.uniform1i(loc(ground,'darkWorld'),canvas.ownerDocument?.body?.dataset.theme==='dark');

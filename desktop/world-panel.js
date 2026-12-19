@@ -69,8 +69,8 @@
     'VMD '+(sim.action.clip.playing?'播放':'暂停'):info?.gear?'迈步 '+info.steps:
    buttons[info?.stance]||'准备中');
   const hint=!sim?.drive?phase:why?'兼容 · '+phase+(api.temporary(sim)?' · 解除后自动恢复':' · 可在场景中重新接入'):
-   driven?'主动 · '+phase+' · 2.0 姿态维持':'被动 · 1.x 身体 · 2.0 表情与手指'+
-    (sim.tails.length?(sim.extensions.tailNative===false?' · 尾链兼容':' · 2.0 尾链'):'');
+   (driven?'主动 · '+phase+' · 2.0 姿态维持':'被动 · 1.x 身体 · 2.0 表情与手指')+
+    (sim.tails.length?(api.nativeTail(sim)?' · 2.0 主尾链':' · 1.x 尾链'):'');
   if(lamp.dataset.state!==state){lamp.dataset.state=state;lamp.lastChild.textContent=label}
   if(lamp.title!==hint){lamp.title=hint;lamp.setAttribute('aria-label',hint)}
   if($('worldPhase').textContent!==phase)$('worldPhase').textContent=phase;

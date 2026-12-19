@@ -1,6 +1,6 @@
  // Resolve the load separately from the local shape/chain constraint.
  // The visible grab stays on the original point throughout the gesture.
- function attachment(d){
+ function attachment(d,classicTail=false){
   if(!d||statue||d.turning||d.rotation||d.pull||d.pair||pose.fixed.has(d.a))return null;
   if(d.faceLocal&&d.a===top){
    const lever=applyR(cranium.rotation,d.faceLocal);
@@ -9,7 +9,7 @@
    const planar=sub(gap,mul(d.normal,dot(gap,d.normal)));
    return {a:top,target:add(top.p,planar),lever,travel,strength:clamp(d.pressure/.68,0,1.5)}
   }
-  if(!d.a.soft||tails.includes(d.a))return null;
+  if(!d.a.soft||(!classicTail&&tails.includes(d.a)))return null;
   const chain=chains.find(c=>c.nodes.includes(d.a));
   if(!chain||!chain.base)return null;
   const {base,nodes}=chain;

@@ -95,8 +95,9 @@ function createWorldKernel(automatic=false){
     // Match each 120 Hz input to its solved wrist, palm load and chain roots.
     if(s.frames){
      for(let i=0;i<s.frames.length;i++){
-      const {dt,fingers,drag,active,frame}=s.frames[i];
-      apply(s,s.output.subarray(i*s.size,(i+1)*s.size),dt,fingers,drag,active,frame)
+      const {dt,fingers,drag,active,frame,bake}=s.frames[i];
+      apply(s,s.output.subarray(i*s.size,(i+1)*s.size),dt,fingers,drag,active,frame);
+      if(bake&&bake===r.extensions.bake)bake()
      }
      s.frames.length=0
     }else apply(s,s.output,s.elapsed);
@@ -105,7 +106,7 @@ function createWorldKernel(automatic=false){
     }
     s.output=null
    }
-   if(!s.chains&&!r.hands.digits.length)s.frames=r.action?.clip?[]:null;
+   if(!s.chains&&!s.tail&&!r.hands.digits.length)s.frames=r.action?.clip||r.extensions.bake?[]:null;
    s.jobs=[];s.remaining=steps;s.elapsed=0
   }
   return true
@@ -117,7 +118,7 @@ function createWorldKernel(automatic=false){
    const touch=fingers?{...fingers,palm:fingers.palm?{...fingers.palm}:null}:null;
    const pull=drag?.a?.soft&&!s.ids.has(drag.a)?{a:drag.a,target:drag.target.slice()}:
     drag?.arms?{arms:drag.arms.slice()}:null;
-   s.frames.push({dt,fingers:touch,drag:pull,active,frame})
+   s.frames.push({dt,fingers:touch,drag:pull,active,frame,bake:s.r.extensions.bake})
   }
   if(--s.remaining)return;
   s.pending=true;
@@ -128,9 +129,10 @@ function createWorldKernel(automatic=false){
  function fit(actor){
   const r=actor.r,arms=r.limits.filter(t=>!t.isLeg),legs=r.limits.filter(t=>t.isLeg);
   const g={arms,legs,nodes:r.body};
-  const tail=r.chains.find(c=>c.nodes[0]===r.tails[0]);
+  const tails=automatic&&!map.supportsTail(r.tails)?[]:r.tails;
+  const tail=tails.length?r.chains.find(c=>c.nodes[0]===tails[0]):null;
   const shape=map.fit(r,g);
-  const data=map.packet(shape,map.chainInput(r,g),null).concat(map.rigLimits(r,g));
+  const data=map.packet(shape,tail?map.chainInput(r,g):[],null).concat(map.rigLimits(r,g));
   data.push(r.top.r[2]-r.trunk.upper[3].r[2]);
   for(const {a,b,c,tip} of arms){
    const down=[0,-1,0],upper=swing(axes,sub(b.r,a.r),down);
@@ -148,13 +150,13 @@ function createWorldKernel(automatic=false){
   }
   const specs=new Set([...r.active,r.cranium,...r.limits.flatMap(l=>[l.upper,l.parent,l.tip])]);
   specs.delete(null);specs.delete(undefined);
-  for(const q of r.tails)ids.set(q,15);
+  for(const q of tails)ids.set(q,15);
   const chains=r.chains.some(c=>c!==tail);
-  return {r,g,data,ids,specs,tail,chains,model:actor.model,chestHeight:.82*shape.back-shape.waist,frames:chains||r.hands.digits.length?[]:null,
+  return {r,g,data,ids,specs,tail,tails,chains,model:actor.model,chestHeight:.82*shape.back-shape.waist,frames:chains||tail||r.hands.digits.length?[]:null,
    ...map.handState()}
  }
  function view(s,n){
-  const count=116+3*s.r.tails.length;
+  const count=116+3*s.tails.length;
   check(n===count,'内核返回的数据长度异常');
   const row=new Float64Array(s.api.memory.buffer,s.api.result(),count);
   check(row.every(Number.isFinite),'物理计算异常');
@@ -164,7 +166,7 @@ function createWorldKernel(automatic=false){
   const {r,g}=s,drive=r.drive;
   const vector=i=>[row[i*3],row[i*3+1],row[i*3+2]];
   const points=Array.from({length:23},(_,i)=>vector(i));
-  const basis=Array.from({length:9},(_,i)=>vector(points.length+r.tails.length+i));
+  const basis=Array.from({length:9},(_,i)=>vector(points.length+s.tails.length+i));
   const pose=map.frame(r,g,points,[],basis[0]);
   // The two skeletons need not have identical bone lengths or stops.
   // Keep C0 continuity at the interface and fade only the fit residual.
@@ -189,7 +191,7 @@ function createWorldKernel(automatic=false){
    q.old=dt?q.p:p.slice();q.p=p
   };
   g.nodes.forEach((q,i)=>place(q,pose[i]));
-  r.tails.forEach((q,i)=>place(q,vector(23+i)));
+  s.tails.forEach((q,i)=>place(q,vector(23+i)));
   for(const [i,l] of g.arms.entries())l.tip.motionRoll=row.at(-19+i);
   const rotations=map.rotations(r,g,basis);
   const {waist,pelvis,hips,torso}=r.trunk;
@@ -214,7 +216,7 @@ function createWorldKernel(automatic=false){
     bone.rotation=parent=swing(parent,b.delta,sub(b.p,a.p))
    }
   }
-  if(s.chains)r.stepChains(dt,drag?.a?.soft&&!s.ids.has(drag.a)?drag:null);
+  if(s.chains&&(dt||!bridge))r.stepChains(dt,drag?.a?.soft&&!s.ids.has(drag.a)?drag:null,!s.tail);
   const [left,right,stance,busy,action,steps,gear,assist,recovering,following]=row.subarray(-10);
   const motion=Math.max(0,row.at(-17)),settling=row.at(-17)<0;
   s.info={stance,busy,action,steps,gear,assist,recovering,following,palms:[left,right],
@@ -238,7 +240,7 @@ function createWorldKernel(automatic=false){
   const yaw=Math.atan2(forward[0],forward[2]);
   s.origin=[state.resume?.stance||0,x,state.height||0,z,yaw];
   const fitPose=state.resume||r.pose.fixed.size||state.live;
-  if(fitPose)s.data.push(...map.handoff(r,s.g,s.chestHeight,state.resume?.dt||1/120));
+  if(fitPose)s.data.push(...map.handoff(r,s.g,s.chestHeight,state.resume?.dt||1/120,s.tails));
   const count=s.size=api.create(input(api,s.data),...s.origin);
   s.api=api;
   const row=view(s,count);
@@ -279,7 +281,7 @@ function createWorldKernel(automatic=false){
   const {r,api}=s;
   // Keep the original soft grip for the host chain, but let the body
   // solver see its attachment. The native tail already reacts internally.
-  const load=drag&&s.ids.get(drag.a)!==15?r.attachment(drag):null;
+  const load=drag&&s.ids.get(drag.a)!==15?r.attachment(drag,!s.tail):null;
   // The neck base belongs to the rib cage, not to the swivelling skull.
   const neck=!r.drive.enabled&&drag?.a===r.trunk.upper[3];
   const id=load?s.ids.get(load.a):neck?1:drag?(s.ids.get(drag.a)??(drag.a.soft?-1:undefined)):-1;
@@ -349,7 +351,7 @@ function createWorldKernel(automatic=false){
   if(s.worker)return submit(s,cmd,contact,dt,fingers,drag,active,frame);
   s.started=true;
   const count=api.advance(...cmd,contact?input(api,contact):0);
-  apply(s,view(s,count),dt,fingers,drag,active,frame)
+  apply(s,view(s,count),dt,fingers,drag,active,frame);r.extensions.bake?.()
  }
  function waitReason(info,r){
   if(info?.recovering)return '起身中';
@@ -408,7 +410,7 @@ function createWorldKernel(automatic=false){
    return create(a,st)
   }catch(err){
    console.warn('BaseGravity 2.0',err);
-   drop(r,'无法拟合此角色');return null
+   drop(r,err.fitReason?'无法拟合 · '+err.fitReason:'无法拟合此角色');return null
   }
  }
  function bind(a){
@@ -416,10 +418,10 @@ function createWorldKernel(automatic=false){
   if(state.has(r))return;
   const reset=r.reset,push=r.push,restore=r.restore;
   const st={};state.set(r,st);resetState(r);
-  if(automatic)map.installParts(r,reactor,input,config);
-  r.reset=(height,...args)=>{resetState(r,height);return reset(height,...args)};
+  if(automatic)map.installParts(r);
+  r.reset=(height,...args)=>{r.extensions.bake?.stop();resetState(r,height);return reset(height,...args)};
   r.restore=data=>{
-   resetState(r);restore(data);
+   r.extensions.bake?.stop();resetState(r);restore(data);
    if(automatic)st.live=true;
    else if(config.version===2)drop(r,'还原的场景姿势')
   };
@@ -433,7 +435,7 @@ function createWorldKernel(automatic=false){
    if(run(...args))return;
    st.height=0;st.live=automatic;
    if(st.reason&&r.surface)r.surface.settings.g=args[1];
-   return legacy(...args)
+   legacy(...args);r.extensions.bake?.()
   };
   function run(dt,gravity,drag,fingers,support,eye,palms,env){
    if(!enabled(r,st)||(st.reason&&!st.resume))return false;
@@ -455,7 +457,7 @@ function createWorldKernel(automatic=false){
   }
  }
  const api={
-  config,bind,ensure,schedule,dispose:r=>resetState(r),
+  config,bind,ensure,schedule,dispose:r=>{r.extensions.bake?.stop();resetState(r)},
   preview(r,grip,controller,assist){
    const s=r.surface,gravity=s.settings.g;
    if(api.using(r))s.settings.g=0;
@@ -465,6 +467,7 @@ function createWorldKernel(automatic=false){
   threaded:r=>!!state.get(r)?.session?.worker,
   retry(a){bind(a);drop(a.r);return ensure(a)},
   status:r=>state.get(r)?.session?.info,
+  nativeTail:r=>api.using(r)&&!!state.get(r)?.session?.tail,
   waitReason:r=>waitReason(api.status(r),r),
   reason:r=>state.get(r)?.reason,
   temporary:r=>!!state.get(r)?.resume,

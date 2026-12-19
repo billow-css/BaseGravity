@@ -18,6 +18,7 @@
   pov:'M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M8 12h8M12 8v8',
   settings:'M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
   info:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M9 9a3 3 0 1 1 5 2.25Q12 12.5 12 14M12 17v.1',
+  video:'M3 5h12v14H3zM15 10l6-4v12l-6-4',
   camera:'M2 7h5l2-3h6l2 3h5v13H2ZM8 13a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
   people:'M9 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10M1 21c0-9 16-9 16 0M17 4a4 4 0 0 1 0 8m1 3q5 1 5 6',
   help:'M8 8a4 4 0 1 1 6 3.5q-2 1-2 3M12 19v.2',
@@ -63,14 +64,24 @@
    const stamp=[date.getFullYear(),date.getMonth()+1,date.getDate(),date.getHours(),date.getMinutes(),date.getSeconds(),date.getMilliseconds()]
     .map((v,i)=>String(v).padStart(i===6?3:2,'0')).join('-');
    link.download='BaseGravity-'+stamp+'.png';
-   link.href=world.toDataURL('image/png');
+   // During video capture the GL buffer can exceed the CSS viewport on either axis.
+   let source=world;
+   if(world.width!==ov.width||world.height!==ov.height){
+    source=document.createElement('canvas');source.width=ov.width;source.height=ov.height;
+    source.getContext('2d').drawImage(world,0,0,source.width,source.height)
+   }
+   link.href=source.toDataURL('image/png');
    if(!link.href.startsWith('data:image/png'))throw Error('PNG');
    document.body.append(link);link.click();link.remove();
-   msg('截图已生成 · '+world.width+' × '+world.height,1400)
+   msg('截图已生成 · '+source.width+' × '+source.height,1400)
   }catch{msg('截图失败，请检查浏览器下载权限和贴图来源',3000)}
   finally{dirty=true}
  }
- const photo=button('capture','camera','截图 · F8',capture,true);
+ const modifier=/Mac|iPhone|iPad/.test(navigator.platform)?'⌥':'Alt+';
+ const photo=button('capture','camera','截图 · '+modifier+'S',()=>{capture();focusStage()},true);
+ photo.setAttribute('aria-keyshortcuts','Alt+S');
+ const movie=button('recordView','video','录像',()=>{window.viewVideo.toggle();focusStage()},true);
+ window.viewVideo=installViewVideo(movie,modifier);
  const quick=button('quick','close','取消加载',()=>{if(loading){serial++;loading=false;msg('已取消加载',1200)}});
  const resetView=button('home','home','视角复位 · Home',()=>{runAppAction('home');focusStage()},true);
  const panelTitle=document.createElement('h2'),cap=document.createElement('div');
@@ -127,7 +138,7 @@
   const title=document.createElement('h3');title.textContent='场景物件 · '+scene.props.length;
   scenery.replaceChildren(title,...scene.props.map(propControls))
  }
- tools.replaceChildren(quick,photo,full);
+ tools.replaceChildren(quick,photo,movie,full);
  const scene=window.castScene;
  if(scene){
   const options=document.createElement('div');options.id='sceneTools';
@@ -198,9 +209,9 @@
  $id('probePanel').insertAdjacentHTML('afterbegin','<h2>接触参数</h2>');
  guide.replaceChildren();
  for(const [title,rows] of [
-  ['工作区',[['Tab','Work / Explore'],['Q','开关资产库'],['P','Explore 设置'],['F8','截图'],['Esc','取消操作 / 关闭当前面板']]],
+  ['工作区',[['Tab','Work / Explore'],['Q','开关资产库'],['P','Explore 设置'],[modifier+'S','截图'],[modifier+'R','录像 · 开始 / 取消倒计时 / 停止'],['Esc','取消操作 / 关闭当前面板']]],
   ['视角',[['WASD','移动'],['空格 / Shift','跳跃或上升 / 潜行或下降'],['中键拖动','平移视角'],['Home','Work 中复位视角'],['Alt / Option','释放鼠标']]],
-  ['角色互动',[['左键拖动','抓取'],['滚轮','调整抓取距离'],['E / 中键','旋转抓取部位'],['右键 / F','冻结抓取部位'],['G + 左键','Explore 牵手，松开 G 解除'],['右键','短按施力，长按滑动'],['Alt + 右键','对象菜单']]],
+  ['角色互动',[['左键拖动','抓取'],['滚轮','调整抓取距离'],['E / 中键','旋转抓取部位'],['右键 / F','冻结抓取部位'],['R','全部解冻'],['Z','撤销最后放入的角色'],['G + 左键','Explore 牵手，松开 G 解除'],['右键','短按施力，长按滑动'],['Alt + 右键','对象菜单']]],
   ['Liver',[['F','聚焦选区'],['Home','全身取景'],['空格','模拟 / 暂停'],['Shift + 点击','多选'],['⌘ / Ctrl + Z','撤销']]]
  ]){
   const h=document.createElement('h2');h.textContent=title;guide.append(h);

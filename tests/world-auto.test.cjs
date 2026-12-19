@@ -30,7 +30,7 @@ test('changing one actor preserves pose, velocity, tail and other actors',async(
  b.r.drive.enabled=true;
  const other=w.ensure(b);
  for(let i=0;i<270;i++)tick(r);
- assert.ok(r.extensions.tailNative);
+ assert.equal(w.nativeTail(r),false);
  const fallen=copy(r),tip=r.tails.at(-1).p.slice();
  r.drive.enabled=true;
  const active=w.ensure(a);assert.ok(active&&w.using(r));
@@ -46,7 +46,7 @@ test('changing one actor preserves pose, velocity, tail and other actors',async(
  assert.ok(r.skin().every(Number.isFinite));assert.equal(w.ensure(b),other);
  assert.ok(w.request(a,1)&&r.drive.enabled&&w.using(r))
 });
-test('passive primary tail uses native contact, respects local locks and survives resets',async()=>{
+test('passive primary tail uses classic contact, respects local locks and survives resets',async()=>{
  const a=await actor(0,true),{r}=a,w=createWorldKernel(true);
  w.bind(a);const t=r.tails,q=t.at(-1),locks=r.pose;
  let peak=0;
@@ -54,17 +54,17 @@ test('passive primary tail uses native contact, respects local locks and survive
   tick(r);
   for(let j=1;j<t.length;j++)peak=Math.max(peak,Math.abs(distance(t[j-1].p,t[j].p)-t[j].l))
  }
- assert.ok(r.extensions.tailNative&&peak<.04,'length error '+peak);
+ assert.ok(peak<.04,'length error '+peak);
  assert.ok(q.p[1]>0);
  locks.freeze(q);const pin=q.p.slice();
  for(let i=0;i<18;i++)tick(r);
- assert.deepEqual(q.p,pin);assert.equal(r.extensions.tailNative,false);locks.thaw();
- tick(r);assert.equal(r.extensions.tailNative,true);
+ assert.deepEqual(q.p,pin);locks.thaw();
+ tick(r);assert.ok(q.p.every(Number.isFinite));
  r.reset(1.5);tick(r);
  const start=q.p.slice();
  for(let i=0;i<90;i++)r.step(dt,0,{a:q,start,target:[start[0]+.32,start[1]+.14,start[2]]});
  assert.ok(distance(start,q.p)>.06&&q.p.every(Number.isFinite));
- assert.ok(r.extensions.tailNative&&!w.using(r));
+ assert.ok(!w.using(r));
 });
 test('same finger controller runs once per tick in passive, active and preview',async()=>{
  const a=await actor(0,false,true),w=createWorldKernel(true),{r}=a;
@@ -80,7 +80,7 @@ test('same finger controller runs once per tick in passive, active and preview',
  w.preview(r,null,{step:(x,h,gravity)=>x.step(h,gravity,null,finger)},false);
  assert.equal(count,28);assert.equal(r.surface.settings.g,g)
 });
-test('passive pool retains native tail and hands and excludes active actors',async t=>{
+test('passive pool retains classic tail and shared hands and excludes active actors',async t=>{
  class Worker{
   constructor(code){
    this.w=new Thread(`const {parentPort}=require('node:worker_threads');
@@ -127,4 +127,74 @@ test('a clip loaded on the ground waits for recovery and resumes at the held pla
  assert.ok(reasons.has('落地保护中')&&reasons.has('起身中'));
  assert.equal(w.waitReason(r),'');
  tick(r);assert.ok(Math.abs(clip.time-held-dt)<1e-7&&w.using(r))
+});
+test('automatic routing keeps classic passive contact and couples active pulls to the native pelvis',async()=>{
+ const a=await actor(0,'tail'),b=await actor(0,'tail'),{r}=a,w=createWorldKernel(true);
+ const classic=await actor(0,'tail');
+ w.bind(a);w.bind(b);
+ for(const x of [r,b.r,classic.r]){x.reset(1.4);for(let i=0;i<150;i++)tick(x)}
+ assert.deepEqual(r.tails.map(q=>q.p),classic.r.tails.map(q=>q.p));
+ b.r.drive.enabled=true;w.ensure(b);
+ r.drive.enabled=true;const s=w.ensure(a);
+ assert.ok(!s.chains&&s.tail&&s.size===116+3*r.tails.length);
+ assert.ok(w.nativeTail(r)&&s.ids.get(r.tails.at(-1))===15);
+ for(let i=0;i<650;i++){tick(r);tick(b.r)}
+ const q=r.tails.at(-1),start=q.p.slice();
+ assert.deepEqual(r.origin(),b.r.origin());
+ for(let i=0;i<192;i++){
+  tick(r,{a:q,start,target:[start[0]+i/115,start[1]+.36,start[2]]});tick(b.r)
+ }
+ // A balanced actor can resist the native tip force without taking a step.
+ // Compare lateral pelvis response to the same idle motion without a pull.
+ assert.ok(w.nativeTail(r)&&r.origin()[0]-b.r.origin()[0]>.003);
+ assert.ok(distance(start,q.p)>.35);
+ for(const [i,p] of r.tails.entries())if(i)assert.ok(Math.abs(distance(p.p,r.tails[i-1].p)-p.l)<.025)
+});
+test('narrow shoulders retain measured width and coincident sockets remain incompatible',async()=>{
+ for(const width of [.295,.238,.12]){
+  const a=await actor(),{r}=a,w=createWorldKernel(true);
+  const arms=r.limits.filter(l=>!l.isLeg);
+  // Adjust the synthetic bind markers before fitting, not the solver output.
+  for(const {a:q} of arms)q.r[0]=Math.sign(q.r[0])*width/2;
+  w.bind(a);r.drive.enabled=true;
+  const log=console.warn;
+  let session;
+  try{console.warn=()=>{};session=w.ensure(a)}finally{console.warn=log}
+  if(width<.166){
+   assert.equal(session,null);assert.match(w.reason(r),/肩关节/);continue
+  }
+  assert.ok(session&&Math.abs(2*session.data[1]-width)<1e-6);
+  for(let i=0;i<240;i++)tick(r);
+  assert.ok(w.using(r)&&r.skin().every(Number.isFinite))
+ }
+});
+
+test('active accessories skip the native tail and thaw restores it',async()=>{
+ const a=await actor(0,true,true),{r}=a,w=createWorldKernel(true);
+ w.bind(a);r.drive.enabled=true;
+ const s=w.ensure(a),step=r.stepChains;
+ assert.ok(w.nativeTail(r)&&s.chains);
+ let count=0;
+ r.stepChains=(dt,drag,classic)=>{
+  const before=r.tails.map(q=>q.p.slice());
+  assert.equal(classic,false);step(dt,drag,classic);
+  assert.deepEqual(r.tails.map(q=>q.p),before);count++
+ };
+ for(let i=0;i<12;i++)tick(r);
+ assert.equal(count,12);r.stepChains=step;
+ r.pose.freeze(r.tails.at(-1));tick(r);
+ assert.ok(w.temporary(r)&&!w.nativeTail(r));
+ r.pose.thaw();for(let i=0;i<3;i++)tick(r);
+ assert.ok(w.nativeTail(r));
+ r.drive.enabled=false;tick(r);
+ assert.ok(!w.nativeTail(r)&&!w.using(r))
+});
+test('a degenerate tail stays classic without disabling the active body',async()=>{
+ const a=await actor(0,'tail'),{r}=a,w=createWorldKernel(true);
+ r.tails[1].r=r.tails[0].r.slice();
+ w.bind(a);r.drive.enabled=true;
+ const s=w.ensure(a);
+ assert.ok(w.using(r)&&!w.nativeTail(r)&&s.chains&&s.size===116);
+ for(let i=0;i<12;i++)tick(r);
+ assert.ok(w.using(r)&&r.tails.every(q=>q.p.every(Number.isFinite)))
 });

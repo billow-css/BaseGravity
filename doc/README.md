@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [开发路线图](development/roadmap.md)
 
-桌面应用打包与下载入口见[桌面平台](../platforms/README.md)。桌面预览版 0.0.1 内置内核 1.3.0，独立内核稳定版为 1.3.1。[2.0 预览版](https://github.com/billow-css/BaseGravity/releases/tag/v2.0.0-preview.1)提供可切换的主世界求解器，接入方法见[内核接入](technical/kernel.md#主世界双内核)。
+桌面应用打包与下载入口见[桌面平台](../platforms/README.md)。桌面预览版 0.0.1 内置内核 1.3.0。[2612LTS (H 2.01x)](https://github.com/billow-css/BaseGravity/releases/tag/2612LTS) 按角色状态自动分配身体与主尾链，见[内核接入](technical/kernel.md#主世界双内核)和[互动测试场景](../README.md#互动测试场景)。
 
 文档按用途分为技术参考、开发管理和设计讨论。使用与操作说明统一放在[项目 README](../README.md)。
 

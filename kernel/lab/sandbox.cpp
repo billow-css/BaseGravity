@@ -86,7 +86,10 @@ int main(){
         Tail tail;Cloth cloth;Garment patch;
         if(hasTail){tail.read(in,a.now);a.tail=&tail;}
         if(hasPatch){patch.init(in,a.now);a.garment=&patch;}
-        if(adaptive){
+        // A low starting pose needs the fitted knee and ankle ranges even
+        // when gait is off. Legacy offline packets omit the limits suffix.
+        in>>std::ws;
+        if(adaptive||((a.sitting||a.kneeling)&&!in.eof())){
             a.envelope.read(in);
             a.envelope.deep=a.sitting||a.kneeling?1:0;
         }

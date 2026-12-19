@@ -49,12 +49,17 @@ function installPovMouse(reticle,clearPanel,refresh){
   }else if(active&&!free)leave();
   refresh()
  });
- window.addEventListener('blur',()=>{if(active||pending){leave();refresh()}});
+ // Wait for a lone Alt release so recording and screenshots keep the grip.
+ let alt=null;
+ const releaseAlt=()=>{alt=null;if(active||pending){leave();refresh()}};
+ window.addEventListener('blur',releaseAlt);
  window.addEventListener('keydown',e=>{
-  if((e.code==='AltLeft'||e.code==='AltRight')&&(active||pending)){
-   e.preventDefault();leave();refresh()
-  }
+  if(e.code==='AltLeft'||e.code==='AltRight'){
+   if(active||pending){e.preventDefault();if(!e.repeat)alt=e.code}
+  }else if(e.altKey)alt=null
  },true);
+ window.addEventListener('keyup',e=>{if(e.code===alt)releaseAlt()},true);
+ document.addEventListener('pointerdown',e=>{if(e.altKey&&e.button===2)releaseAlt()},true);
  const down=stage.onpointerdown,move=stage.onpointermove,up=stage.onpointerup;
  const event=()=>{
   const box=stage.getBoundingClientRect();

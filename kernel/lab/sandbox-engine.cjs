@@ -11,7 +11,9 @@ const panel=require('./garment-map.cjs');
 const loadSize=17,plannerSize=23+16*3+13*2+1+loadSize;
 
 async function asset(file){
- const {model:m,ext}=await load(file),r=rig(m),g=network(r);
+ const loaded=await load(file),ext=file?loaded.ext:'demo';
+ const m=file?loaded.model:require('./mannequin.cjs')(loaded.model);
+ const r=rig(m),g=network(r);
  const shape=fit(r,g),tail=chainInput(r,g),patch=panel(m,r);
  // Reuse 1.x rig metadata, in solver side order, without running a second step.
  const limits=rigLimits(r,g);

@@ -355,7 +355,7 @@ new ResizeObserver(() => {
   const w = stage.clientWidth, h = stage.clientHeight;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   if (w && h && (cam.w !== w || cam.h !== h ||
-      world.width !== Math.round(w*dpr) || world.height !== Math.round(h*dpr))) {
+      ov.width !== Math.round(w*dpr) || ov.height !== Math.round(h*dpr))) {
     draw();
     window.povMouse?.resize();
   }

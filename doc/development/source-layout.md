@@ -105,13 +105,15 @@ Liver 模块通过会话的访问器读取和更新当前状态，支持撤销�
 
 ### 主世界切换
 
-- `desktop/world-map.js` 供原生试验的 Node 宿主和浏览器共享尺寸拟合、限位及蒙皮映射。主世界与 Liver 通过 `desktop/world.js` 按角色选择身体求解器，复用 `world-map.js` 中的手指控制与被动尾链适配。交接回归见 [world-auto.test.cjs](../../tests/world-auto.test.cjs)。局部衣片提取仅供试验使用。
+- `desktop/world-map.js` 供原生试验的 Node 宿主和浏览器共享尺寸拟合、限位及蒙皮映射。主世界与 Liver 通过 `desktop/world.js` 按角色选择身体求解器，复用 `world-map.js` 中的手指控制。交接回归见 [world-auto.test.cjs](../../tests/world-auto.test.cjs)。局部衣片提取仅供试验使用。
 - [三段式弹性回正](../../kernel/js/rig/bands.js)供经典骨架和两套内核的手指使用。[2.0 联合限位](../../kernel/lab/joint-envelope.h)处理主体冲量与结构边界。`desktop/liver/inspector.js` 显示分区角度并同步改动，回归见 [joint-bands.test.cjs](../../tests/joint-bands.test.cjs) 和 [world-kernel.test.cjs](../../tests/world-kernel.test.cjs)。
 - `kernel/js/rig/joints.js` 处理经典上臂转向，`kernel/lab/articulated.h` 与 `arm-contact.h` 处理 2.0 上臂范围和直臂牵引。主世界共用 `kernel/js/rig/skin.js` 的掌面朝向与捩骨蒙皮，回归见 `tests/arm-swivel.test.cjs`。
 - `desktop/world-data.js` 由 `npm run build:world` 生成。`desktop/world.js` 管理角色实例、单批次后台求解和回退。[兼容姿势交接](../../kernel/lab/world-handoff.h)由 [交接测试](../../tests/world-handoff.test.cjs)与 [世界测试](../../tests/world-kernel.test.cjs)共用的 [样本](../../tests/world-fixture.cjs)验证。`desktop/world-panel.js` 在工作区装配后挂接选项与偏好。
 - [PMX 解析](../../src/pmx.js)定义基准表和模型目录。[脸颊与鼻翼求解](../../kernel/js/surface/facial.js)、[面部区域索引与唇部求解](../../kernel/js/surface/regions.js)由 `surface/morphs.js` 引入。[表情界面](../../desktop/expressions.js)在对象菜单与 Liver 前加载，负责分组、选择互斥、预览和绑定。
 - `hybrid/app/face.js` 将表情手势转换成头部局部锚点和视平面目标。`kernel/js/rig/traction.js` 解析表情与附属链的支撑、力臂和行程，供经典积分与 `desktop/world.js` 共用。2.0 的传力入口在 `kernel/lab/world.cpp` 和 `traction.h`。
-- `kernel/js/rig/chains.js` 的 `stepChains` 供主世界 2.0 复用 1.x 的其他附属链。主动模式下主尾链与身体联合求解。被动时由 [passive-tail.h](../../kernel/lab/passive-tail.h) 以 1.x 身体为运动边界复用同一个尾链求解器。更新此入口需要重建 `solver.wasm` 与离线副本。
+- `kernel/js/rig/chains.js` 的 `stepChains` 在被动模式下处理全部附属链。主动时由 `desktop/world-map.js` 预检主尾链，`desktop/world.js` 将合格的主尾链交给 2.0，其余链继续调用经典步进。修改经典链与快照恢复需要重建 `solver.wasm` 与离线副本。
+- `desktop/park/video.js` 负责玩家视角的倒计时、画面采集、编码和下载。`hybrid/app/frame.js` 在主视口绘制前复用 WebGL 上下文绘制固定分辨率画面。
+- `desktop/baker.js` 负责采样、局部变换、骨名映射和 VMD 写入。`desktop/baker-panel.js` 负责主世界录制、停止与下载。[Baker 回归](../../tests/baker.test.cjs)检查格式、切换与后台采样。
 - `desktop/scene.js`、`desktop/studio.js` 负责注册与释放。`hybrid/app/frame.js` 协调渲染和固定步长。接口及限制见[主世界双内核](../technical/kernel.md#主世界双内核)。
 
 ### 桌面物理源码

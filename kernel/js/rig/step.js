@@ -271,7 +271,9 @@
   turn=state.turn;turnSpeed=state.turnSpeed;grip=null;
   bands=null;Object.assign(goal,state.goal);Object.assign(motion,state.motion);
   state.points.forEach((v,i)=>{
-   const q=P[i];q.p=v.slice(0,3);q.old=v.slice(3,6);q.floor=v[6];q.slide=v[7];q.inv=q.w
+   const q=P[i];q.p=v.slice(0,3);q.old=v.slice(3,6);q.floor=v[6];q.slide=v[7];
+   // Strand masses are fitted at bind time. Their picking weight is not inverse mass.
+   q.inv=q.mass>0?1/q.mass:q.w
   });
   state.frames.forEach((v,i)=>{
    const s=segments[i];s.rotation=[v.slice(0,3),v.slice(3,6),v.slice(6,9)];s.twist=v[9];s.toEye=null
