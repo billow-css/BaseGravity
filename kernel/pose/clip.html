@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BaseGravity · 动作预览</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:dark;--bg:#151719;--fg:#e5e9eb;--dim:#a2adb6;--accent:#83decf;--line:#35393e;--warn:#f2bc7c}
+body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;display:grid;grid-template:48px 1fr / 280px minmax(0,1fr);height:100dvh;overflow:hidden}
+header,.row,footer,nav,.tag{display:flex;align-items:center;gap:10px}header{grid-column:1/-1;border-bottom:1px solid var(--line);background:#1b1d20;padding:0 18px}
+header svg{color:var(--accent)}header strong{font-size:15px;letter-spacing:-.3px}header small{padding-left:14px;border-left:1px solid #494e52}
+small,.hint{color:var(--dim);font-size:12px}.right{margin-left:auto}aside{background:#1b1d20;overflow-y:auto;min-height:0;border-right:1px solid var(--line)}
+section,details{padding:16px;border-bottom:1px solid var(--line)}h2,summary{font-size:13px;font-weight:600;margin:0 0 13px}summary{cursor:pointer;margin:0}details[open] summary{margin-bottom:13px}
+button,select,.file{background:#282c30;color:var(--fg);border:1px solid #3c4146;border-radius:5px;cursor:pointer;font:inherit;padding:6px 10px;white-space:nowrap}
+button:hover:not(:disabled),.file:hover{border-color:#778187;background:#353a40}button:disabled,select:disabled{opacity:.42;cursor:default}
+button:focus-visible,.file:focus-within{outline:2px solid var(--accent)}button.on{color:var(--accent);background:#203c3b;border-color:#456b69}
+.file{display:flex;gap:8px;align-items:center;margin-bottom:9px;position:relative}.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file span{overflow:hidden;text-overflow:ellipsis;flex:1;color:#bbc6cd}.file b{font:11px monospace;color:var(--accent);width:40px}
+.file:after{content:'＋';color:#a6b0b7}.main{background:#90dfd2;color:#0a2a26;border:none;font-weight:600;flex:1}button.main:hover:not(:disabled){background:#b6ede5}
+input{accent-color:var(--accent)}input[type=checkbox]{vertical-align:middle}
+#work{min-width:0;min-height:0;display:grid;grid-template-rows:44px minmax(0,1fr) auto}
+nav{border-bottom:1px solid var(--line);padding:0 12px;gap:5px;background:#202326}nav button{padding:4px 11px}
+#stage{display:flex;position:relative;overflow:hidden;touch-action:none;cursor:grab}#stage:active{cursor:grabbing}
+.pane{position:relative;flex:1;min-width:0;background:radial-gradient(ellipse at 50% 60%,#293139,#191e22)}
+.pane+.pane{border-left:1px solid #464a50}
+canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tag{position:absolute;top:15px;left:16px;padding:4px 9px;background:#13171bc9;border-radius:4px;color:#d0d8e1;font-size:12px}.tag b,#count{color:var(--accent)}
+#badge{position:absolute;bottom:12px;left:16px;background:#13171bc9;padding:4px 8px;border-radius:4px;font-size:12px}
+#bottom{padding:14px 17px 12px;background:#1d2023;border-top:1px solid var(--line)}#rail{height:25px;position:relative;margin:2px 7px 8px}
+#rail canvas{background:#30373e;border-radius:4px}#seek{position:absolute;inset:-4px -7px;width:calc(100% + 14px);appearance:none;background:none;margin:0;cursor:ew-resize}
+#seek::-webkit-slider-thumb{appearance:none;height:34px;width:3px;background:white;box-shadow:0 0 0 1px #171b1e}
+#seek::-moz-range-thumb{height:34px;width:3px;background:white}
+output,.num{font:12px ui-monospace,monospace;font-variant-numeric:tabular-nums}
+footer{gap:7px;flex-wrap:wrap}footer button{min-width:34px;padding:5px 9px}#play{width:60px}
+#status{overflow-wrap:anywhere;margin:9px 0 0;font-size:12px;color:var(--dim)}
+progress{display:block;width:100%;height:6px;accent-color:var(--accent);margin-top:14px}
+[hidden]{display:none!important}#metrics{display:grid;grid-template-columns:1fr auto;gap:9px 6px;font-size:12px;color:var(--dim);margin:0 0 12px}
+#metrics b{font-weight:500;color:#dee7ea;text-align:right}
+.warn{color:var(--warn)!important}.hint{margin:10px 0 0;line-height:1.65}#clips{width:100%}
+#rail{height:39px;margin-left:24px}#rail:before{content:"A\A C\A D";white-space:pre;position:absolute;left:-20px;font:10px/13px monospace;color:var(--dim)}
+#seek::-webkit-slider-thumb{height:43px}#seek::-moz-range-thumb{height:43px}
+#analysis{border-left:2px solid #d99d77;padding-left:14px}#analysis h2{margin-bottom:9px}
+#analysis select{min-width:0;flex:1;padding:4px}#analysis button{padding:4px 8px}
+#reading{margin:10px 0 6px;font-variant-numeric:tabular-nums;font-size:12px}
+#causes{display:grid;gap:5px;margin-top:8px;font-size:12px}
+#causes span{padding-left:8px;border-left:3px solid var(--ink);overflow-wrap:anywhere}
+#causes small{display:block;font-size:11px}#badge{max-width:calc(100% - 32px);pointer-events:none}
+.dtag{color:#ff947d!important}#summary{color:var(--dim);font-size:11px}
+nav{overflow:auto}nav label{white-space:nowrap}
+@media(max-width:1000px){nav button{padding:4px 6px}nav{gap:3px}}
+@media(max-width:840px){body{grid-template-columns:225px minmax(0,1fr)}nav button{padding:4px 6px}nav{gap:3px}nav label,header .right{display:none}section,details{padding:12px}footer output{order:3}}
+</style></head>
+<body data-theme="dark">
+<header><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m3 7 9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5"/></svg>
+<strong>BaseGravity</strong><small>动作预览　/　VMD</small><small class="right">本机离线处理　·　不会更改原文件</small></header>
+<aside>
+<section><h2>动作与角色</h2>
+<label class="file"><b>PMX</b><span id="actorName">选择角色</span><input type="file" id="actor" accept=".pmx"></label>
+<label class="file"><b>VMD</b><span id="motionName">选择动作</span><input type="file" id="motion" accept=".vmd"></label>
+<label class="file"><b>目录</b><span id="folderName">导入角色和贴图</span><input type="file" id="folder" webkitdirectory multiple></label>
+<select id="clips" hidden aria-label="目录中的角色"></select>
+<div class="row" style="margin-top:14px"><button id="run" class="main">生成兼容轨迹</button><button id="cancel" disabled>取消</button></div>
+<progress id="progress" max="1" value="0" hidden></progress><p id="status" role="status"></p>
+</section>
+<section id="analysis" hidden>
+<h2 class="row">D　物理偏离 <small id="summary" class="right"></small></h2>
+<div class="row"><select id="probe" aria-label="检查部位"><option value="-1">自动 · 重点部位</option></select>
+<button id="lastD" title="上一处偏离" aria-label="上一处偏离">‹</button><button id="nextD" title="下一处偏离">下一处 ›</button></div>
+<div id="reading"></div><small id="change"></small><br><small id="weight"></small>
+<div id="causes"></div>
+<p class="hint"><label><input type="checkbox" id="link" checked> 标出目标与实测位置</label></p>
+<details style="padding:5px 0 0;border:none"><summary>如何读 D 轨</summary>
+<p class="hint">青圈是按当前髋中心对齐的 C 目标，实点是 D 实测。步间变化是相邻两步位移之差。偏离达到 150 mm，或 D 与偏差的步间变化均达到 4 mm，标出该时刻。自动模式只检查有驱动的部位和停驱时刻。相邻 0.22 秒内优先定位较大峰值。</p>
+<p class="hint">红色为自碰撞，金色为地面，紫色为限位，蓝色为驱动受限，青色为目标修正，灰色表示暂无明确证据。显示当前物理步朝偏离方向作用的约束，可能有多个因素共同影响。</p>
+<p class="hint">单角色平地，80% 跟随。回放第一轮物理解算。按住 Shift 再按方向键，逐个 120 Hz 样本检查。</p>
+</details></section>
+<details><summary>动作意图与缓存</summary>
+<label class="file"><b>源模型</b><span id="sourceName">可选 PMX</span><input type="file" id="source" accept=".pmx"></label>
+<label class="file"><b>标注</b><span id="annotationsName">可选 JSON</span><input type="file" id="annotations" accept=".json"></label>
+<div class="row"><button id="reset">移除标注与源模型</button><button id="purge">清缓存</button></div>
+<p class="hint">只提供目标角色时，疑似接触不会触发吸附。缓存保存在本机浏览器中。</p></details>
+<section><h2 class="row">C　轨迹复核 <small id="verdict" class="right"></small></h2>
+<div id="metrics"></div>
+<div class="row"><button id="deep" disabled>下一处深穿</button><button id="next" disabled>下一处告警</button></div>
+<p id="seam" class="hint"></p>
+<p class="hint">手臂及手指通常超过 30 mm 计深穿。上臂贴胸按体型允许最多 50 mm 局部挤压。时间轴前两行为 A 原动作、C 兼容结果。橙色表示代理超限，紫色表示其他待复核项。最下方为 D 物理偏离。</p></section>
+<section><div class="row"><button id="demo">载入扫臂示例</button><button id="save" disabled>导出报告</button></div>
+<p class="hint">拖动环绕，滚轮缩放，右键平移。空格播放或暂停，方向键逐帧，按 1–5 切换视图。</p></section>
+</aside>
+<div id="work">
+<nav><button data-view="A">A　原动作</button><button data-view="split">A / C</button><button data-view="C">C　兼容</button>
+<button data-view="compare">C / D</button><button data-view="D">D　物理</button>
+<label class="right"><input type="checkbox" id="bones">骨架</label>
+<select id="shade" aria-label="着色"><option value="2">材质</option><option value="1">实体</option><option value="0">线框</option></select>
+<button id="home">复位</button></nav>
+<div id="stage"><div class="pane" id="A"><canvas></canvas><canvas></canvas><div class="tag"><b>A</b>原动作</div></div>
+<div class="pane" id="C"><canvas></canvas><canvas></canvas><div class="tag"><b>C</b>兼容轨迹</div></div><div id="badge">等待动作</div></div>
+<div id="bottom"><div id="rail"><canvas></canvas><input type="range" id="seek" min="0" max="1" step="any" value="0" aria-label="动作时间" disabled></div>
+<footer><button id="prev" title="上一帧">◀</button><button id="play">播放</button><button id="step" title="下一帧">▶</button>
+<output id="clock">0.000 / 0.000 s</output><span id="count" class="num"></span>
+<label class="right"><input type="checkbox" id="loop" checked>循环</label>
+<select id="rate" aria-label="播放速度"><option value=".25">0.25 ×</option><option value=".5">0.5 ×</option><option selected value="1">1 ×</option><option value="1.5">1.5 ×</option><option value="2">2 ×</option></select>
+</footer></div></div>
+<script>/*BOOT*/</script>
+</body></html>

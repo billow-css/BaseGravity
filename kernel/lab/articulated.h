@@ -55,6 +55,15 @@ struct Shape {
     double wrist=0,handRadius=.057,waistHeight=0;
     bool mobile=false,tracking=false;
     double headForward=.025;
+    // Local palm frame in the elbow's shaft basis. Axial pronation is
+    // independent of the two wrist bends and creates no extra mass point.
+    Axes palm[2]{};
+    double roll[2]{};
+    bool twistBone[2]{};
+    Axes wristFrame(Axes fore,int i,double angle)const{
+        auto R=fore.turn(fore.y,-angle);
+        return {R.map(palm[i].x),R.map(palm[i].y),R.map(palm[i].z)};
+    }
     double leg()const{return thigh+shin;}
 };
 struct Point {
@@ -70,7 +79,7 @@ struct Skeleton {
     std::vector<Point> points;
     std::array<V,21> pose{};
     Axes body,chest,head;
-    std::array<Axes,2> humerus{},thighFrame{},footFrame{};
+    std::array<Axes,2> humerus{},forearm{},palmFrame{},thighFrame{},shinFrame{},footFrame{};
     bool mobile=false,tracking=false;
     bool fitted=false;
     std::array<int,2> hips{},shoulders{},wrists{};
@@ -156,7 +165,7 @@ struct Skeleton {
             point(c,.5,.048,i,j,3);
             auto foot=turn(u,c,u.x,j+3);
             foot=turn(foot,c,foot.z,j+4);
-            thighFrame[i]=t;footFrame[i]=foot;
+            thighFrame[i]=t;shinFrame[i]=u;footFrame[i]=foot;
             sole[i]=foot.y.y;
             const V d=c+foot.z*s.toe-foot.y*(s.ankle-.034);
             for(double x:{-.049,.049})for(double z:{-.078,s.toe})
@@ -178,13 +187,16 @@ struct Skeleton {
             V elbow=shoulder-arm.y*s.upper;
             point(elbow,1.5,.057,4+i,j+5,1,true,2);
             auto fore=turn(arm,elbow,arm.x*(-1),j+6);
+            forearm[i]=fore;
             V hand=elbow-fore.y*s.lower;
             wrists[i]=points.size();
             V wrist=elbow-fore.y*s.wrist;
             if(fitted)point(wrist,.65,.049,4+i,j+5,2,true,3);
             if(mobile){
-                auto palm=turn(fore,wrist,fore.x*(-1),e+3);
+                auto palm=s.wristFrame(fore,i,s.roll[i]);
+                palm=turn(palm,wrist,palm.x*(-1),e+3);
                 palm=turn(palm,wrist,palm.z*side,e+4);
+                palmFrame[i]=palm;
                 hand=wrist-palm.y*(s.lower-s.wrist);
             }
             point(hand,fitted?.35:1,s.handRadius,4+i,j+5,2,true,5);
@@ -246,8 +258,8 @@ inline int joint(int j){
     if(j>=28)return 13+(j-28)%5;
     return j==27?12:j>=25?11:j<20?(j-6)%7:std::min(10,j-13);
 }
-constexpr double lo[]={-.7,-.65,0,-1.20,-.75,-1.65,0,-.64,-.46,-.75,-.68,-.68,-1.1,-.21,-.32,-1.12,-.83,-.42,-.65};
-constexpr double hi[]={.7,2.68,2.72,1.32,.75,2.95,2.55,1.14,.46,.75,2.25,.68,1.1,.46,.50,1.12,.96,.42,.65};
+// Full structural angles. The fitted envelope scales them per region.
+#include "joint-calibration.h"
 constexpr double cap[]={155,185,170,100,80,72,52,155,85,75,45,18,10,28,22,15,9,7,60};
 } // namespace active
 #include "arm-contact.h"
@@ -257,9 +269,13 @@ constexpr double cap[]={155,185,170,100,80,72,52,155,85,75,45,18,10,28,22,15,9,7
 #include "garment-contact.h"
 namespace active {
 #include "joint-envelope.h"
+#include "vmd-servo.h"
+#include "motion-trace.h"
 struct Dynamics {
     double gravity=g;
     WorldContacts* scene=nullptr;
+    MotionServo* animation=nullptr;
+    MotionTrace* observer=nullptr;
     JointEnvelope envelope;
     ArmContacts arms;
     Tail* tail=nullptr;
@@ -315,47 +331,27 @@ struct Dynamics {
             for(int i:{0,1})mass[extra(i)+2][extra(i)+2]+=.008;
         }
     }
-    double motorBounds(const Row& freeVelocity,Row& low,Row& high)const{
-        // Fixed per-step work envelope, evaluated at the free velocity.
-        double demand=0;
-        for(int j=6;j<N;j++){
-            double bound=cap[joint(j)]*activation*strength(joint(j));
-            if(s.fitted){
-                double slew=h*(joint(j)==5||joint(j)==6||joint(j)==10?180:2200);
-                low[j]=std::clamp(motor[j]-slew,-bound,bound);
-                high[j]=std::clamp(motor[j]+slew,-bound,bound);
-            }else{low[j]=-bound;high[j]=bound;}
-            demand+=std::max({0.,low[j]*freeVelocity[j],high[j]*freeVelocity[j]});
-        }
-        return s.fitted?std::min(1.,powerBudget()/std::max(1.,demand)):1.;
-    }
-    double frictionAt(int group,double mu)const{
-        double friction=mu;
-        if(s.fitted&&group<2)
-            friction*=.12+.88*std::clamp(now.sole[group]*2.,0.,1.);
-        // A deliberately repositioned low leg can slide while
-        // the other side retains its full friction cone.
-        if(group<4)friction*=1-.91*slide[group%2];
-        return friction;
-    }
+#include "motor-gains.h"
     void step(const Row& goal,V force,double effort,double mu,int forcePoint=1,const Row* trialTorque=nullptr){
         Matrix mass{};Row rhs{};
         linearize(force,forcePoint,next,mass,rhs);
         // Passive tissue: velocity loss and a soft end stop before the hard limit.
         // No balance target or root force after motor shutdown.
         if(s.fitted&&!effort){
+            if(s.mobile)arms.swivel(now,forcePoint,force,q,rhs);
             for(int j=6;j<N;j++){
                 int i=joint(j);
                 double damping=i==11?.45:i>=7&&i<=9?1.8:i==2?8:i<=2?2.5:.22;
                 double margin=i==2?.65:.3;
                 double k=i==2?45:i<=4?12:i==11?4:7;
-                double slack=std::clamp(q[j],lo[i]+(i==2||i==6?0:margin),hi[i]-margin);
+                double slack=envelope.enabled?q[j]:std::clamp(q[j],lo[i]+(i==2||i==6?0:margin),hi[i]-margin);
                 // Local elastic recoil, not a world-space pose target.
                 double recoil=i==1?-12*(q[j]-.22):i==2?-9*(q[j]-.32):i==7?-14*q[j]:0;
                 rhs[j]+=recoil+k*(slack-q[j])-damping*v[j];
                 mass[j][j]+=h*damping;
             }
         }
+        if(animation)animation->damp(v,mass,rhs);
         const Matrix inv=inverse(mass);
         for(int i=0;i<N;i++)v[i]+=dot(inv[i],rhs)*h;
         if(scene)scene->prepare(now,inv,v);
@@ -366,58 +362,57 @@ struct Dynamics {
         if(tail)tail->prepare(now,inv);
         if(s.fitted)arms.prepare(now,s,inv);
         Row lower{},upper{};
-        envelope.prepare(q,inv,lower,upper);
+        if(observer)observer->beforeBand=v;
+        envelope.prepare(q,inv,lower,upper,v,effort);
+        if(observer)observer->afterBand=v;
         if(envelope.enabled)arms.legs(now,inv,envelope.radii);
         activation+=(effort-activation)*(1-std::exp(-h/.055));
         if(!effort)activation=0;
         Row torque{},limit{},target{},soft{},rate{};
         for(int j=6;j<N;j++){
             int i=joint(j);
-            double kp=(i==5||i==6)?410:i==3||i==4?2700:3500;
-            double kd=(i==5||i==6)?32:i==3||i==4?85:135;
-            if(s.fitted){
-                if(i==18){
-                    kp=390;kd=16;
-                }else if(i>=12){
-                    kp=i==12?8:i==13?35:i==14?20:i==15?4:5;
-                    kd=i==12?.85:i==13?3:i==14?2:i==15?.52:.45;
-                }else if(i==11){
-                    kp=55;kd=6;
-                }else if(i==5||i==6||i==10){
-                    kp=7+40*tone;kd=2.2+4*tone;
-                }else if(i>=7){
-                    kp=i==7?560:200;kd=i==7?53:21;
-                }else{
-                    double k=.20+.28*tone,d=.46+.26*tone;
-                    kp*=k+(1-k)*stance;kd*=d+(1-d)*stance;
-                }
-                if(s.mobile){
-                    double scale=(1-yield[j])*strength(i);
-                    kp*=scale;kd*=std::sqrt(scale);
-                }
+            double kp,kd;
+            gains(i,kp,kd);
+            const double w=animation?animation->weight[j]:0;
+            if(w)animation->tune(j,kp,kd);
+            if(s.fitted&&s.mobile){
+                double scale=(1-yield[j]*(1-w))*strength(i);
+                kp*=scale;kd*=std::sqrt(scale);
             }
-            target[j]=(std::clamp(goal[j],lower[j],upper[j])-q[j])*kp/(kd+kp*h);
+            double aim=goal[j],balance=unload[j],speed=0;
+            if(w){
+                aim+=w*(2-w)*(animation->angle[j]-aim);
+                speed=w*animation->speed[j];
+                balance+=w*(1-balance);
+            }
+            target[j]=((std::clamp(aim,lower[j],upper[j])-q[j])*kp+speed*kd)/(kd+kp*h);
             // Gravity compensation is a motor request, subject to the
             // same torque, slew and power constraints as the posture servo.
-            if(unload[j]){
+            if(balance){
                 double moment=0;
                 for(const auto& b:now.points)moment+=b.mass*gravity*b.J[1][j];
-                target[j]+=unload[j]*moment/(kd+kp*h);
+                target[j]+=balance*moment/(kd+kp*h);
+                if(w)animation->brake(j,target[j],motor[j]-balance*moment,mass[j][j],w);
             }
             soft[j]=1/(h*(kd+kp*h));
             rate[j]=1/(inv[j][j]+soft[j]);
         }
         Row low{},high{};
-        double scale=motorBounds(v,low,high);
+        if(observer)observer->beforeLanding=target;
+        if(animation)animation->landing(now,v,target);
+        motorImpulses(low,high,target,rate);
         for(int j=6;j<N;j++){
-            low[j]*=h*scale;high[j]*=h*scale;
             // Shadow rollouts only. Prescribe one bounded motor impulse
             // instead of adding a second motor or a predicted ground force.
             if(trialTorque)low[j]=high[j]=std::clamp(h*(*trialTorque)[j],low[j],high[j]);
         }
+        MotionServo::Stage stage;
+        const bool staged=animation&&animation->support>0;
+        if(staged)stage.prepare(*animation,q,inv,now.mass,gravity);
         double brace[2]{};
         for(int it=0;it<48;it++){
-            if(assist.x)for(int j:{4,5}){
+            if(staged)stage.solve(inv,v);
+            else if(assist.x)for(int j:{4,5}){
                 const double d=470+4200*h;
                 const double goal=(j==5?assist.z:assist.y);
                 double& torque=brace[j-4];
@@ -456,6 +451,7 @@ struct Dynamics {
 #ifdef LAB_TRACE
         const Row trialAngles=q;
 #endif
+        if(observer)observer->capture(*this,inv,limit,target,torque,soft,rate,low,high);
         envelope.finish(q,v,before,lower,upper);
         for(int j=6;j<N;j++){
             motor[j]=torque[j]/h;
@@ -489,6 +485,7 @@ struct Dynamics {
         if(!effort||!carry)sprint=0;
         peakPower=std::max(power,peakPower);
         now.build(s,q);
+        if(scene&&scene->planes.empty()&&scene->manual.stabilize(now,q))now.build(s,q);
         if(tail)tail->finish(now);
         if(garment)garment->finish(now);
         if(cloth)cloth->finish(now);

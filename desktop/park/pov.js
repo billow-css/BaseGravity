@@ -58,7 +58,8 @@ function installPovMouse(reticle,clearPanel,refresh){
  const down=stage.onpointerdown,move=stage.onpointermove,up=stage.onpointerup;
  const event=()=>{
   const box=stage.getBoundingClientRect();
-  return {clientX:box.left+x,clientY:box.top+y,button:0,target:stage,pointerType:'mouse'}
+  return {clientX:box.left+x*box.width/stage.clientWidth,clientY:box.top+y*box.height/stage.clientHeight,
+   button:0,target:stage,pointerType:'mouse'}
  };
  function grab(){
   rightTouch.stop();
@@ -133,5 +134,5 @@ function installPovMouse(reticle,clearPanel,refresh){
  for(const type of ['mouseup','auxclick'])document.addEventListener(type,e=>{
   if(e.button===4&&active&&player)e.preventDefault()
  },true);
- return {enter,leave,sync,get active(){return active}}
+ return {enter,leave,sync,resize(){if(active&&!press)centre()},get active(){return active}}
 }

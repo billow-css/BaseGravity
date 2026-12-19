@@ -81,3 +81,38 @@ for(const portable of [false,true])test('VMD anticipation and chain release '+(p
  assert.ok(clip.time>before&&a.fade>.9);
  a.clip=null;tick();assert.equal(a.compat,null)
 });
+
+test('VMD stores x1,y1,x2,y2 by rows; standard handles keep all channels linear',()=>{
+ const buf=sample(),p=54+111,d=new DataView(buf),bytes=new Uint8Array(buf);
+ [1,2,-3].forEach((x,j)=>d.setFloat32(p+19+j*4,x,true));
+ const curve=p+47;
+ for(const [j,n] of [20,20,107,107].entries())bytes.fill(n,curve+j*4,curve+4*j+4);
+ const clip=readVMD(buf);
+ for(const t of [.01,.15,.25,.5,.77,.99]){
+  const k=clip.sample(t).左腕;
+  k.v.forEach((x,i)=>assert.ok(Math.abs(x-t*(i+1))<1e-10));
+  assert.ok(Math.abs(k.q[2]-Math.sin(t*.5))<1e-6)
+ }
+ // At parameter 1/2 this asymmetric curve gives x=1/2, y=1/8.
+ for(const [j,n] of [0,0,127,0].entries())bytes[curve+j*4+1]=n;
+ const k=readVMD(buf).sample(.5).左腕;
+ assert.ok(Math.abs(k.v[1]-.25)<.001);
+ assert.equal(k.v[0],.5);assert.equal(k.v[2],1.5)
+});
+test('extended PMX sampling respects IK switches on exact frames and reverse seeks',()=>{
+ const raw=sample(),bytes=new Uint8Array(raw.byteLength+20+2*30),d=new DataView(bytes.buffer);
+ bytes.set(new Uint8Array(raw));
+ bytes.set([141,182,145,171,73,75,144,101],54); // 左足IK親
+ d.setUint32(raw.byteLength+16,2,true);
+ for(let i=0;i<2;i++){
+  const p=raw.byteLength+20+30*i;
+  d.setUint32(p,10+10*i,true);d.setUint32(p+5,1,true);
+  bytes.set([141,182,145,171,130,104,130,106],p+9);bytes[p+29]=i
+ }
+ const clip=readVMD(bytes.buffer,true);
+ assert.ok(clip.sample(0).左足IK親);
+ for(const [frame,expected] of [[0,true],[10,false],[20,true],[11,false]]){
+  assert.equal(clip.sample(frame/30).ikEnabled.左足IK,expected)
+ }
+ assert.equal(readVMD(bytes.buffer).sample(0).ikEnabled,undefined)
+});

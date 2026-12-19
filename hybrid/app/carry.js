@@ -164,7 +164,7 @@ function chooseHold() {
     return;
   }
   if (sim.pose.locks.size) {
-    msg(window.pad ? "请先解除部位锁定" : "按 R 解除锁定后再托举", 1800);
+    msg(window.pad ? "请先解除部位锁定" : "请先在场景树中解除锁定", 1800);
     return;
   }
   if (len(sub(center(), flightEye)) > 2.45) {

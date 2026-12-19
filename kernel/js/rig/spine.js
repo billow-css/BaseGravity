@@ -14,7 +14,11 @@
   const center=origin();
   return segmentFrame(lowerRest,halfFrame(L.h.p,R.h.p,pelvis.p,sub(waist.p,center),center))
  }
+ // Clavicles can move independently in the articulated world. Anchor
+ // the upper skin to the solved spine and transport its rest pitch.
+ const spineRest=frame(sub(n.r,waist.r),axes[0]);
  function torso(){
+  if(waist.chestAxis)return segmentFrame(spineRest,frame(sub(n.p,waist.p),waist.chestAxis));
   return segmentFrame(upperRest,halfFrame(L.a.p,R.a.p,waist.p,sub(mid(L.a.p,R.a.p),waist.p),chest.p))
  }
  const local=(rot,v)=>add(waist.p,applyR(rot,sub(v,waist.r)));
@@ -40,7 +44,7 @@
    }
   }
  }
- function spineStep(final=0){
+ function spineStep(final=0,softDt=0){
   const lo=hips(),hi=torso();
   keepDepth(lo,hi);
   const spin=add(add(cross(lo[0],hi[0]),cross(lo[1],hi[1])),cross(lo[2],hi[2]));
@@ -56,10 +60,11 @@
   }
   const angle=Math.atan2(mag,trace-1);
   const forward=dot(axis,lo[0]),twist=dot(axis,lo[1]),side=dot(axis,lo[2]);
-  const limit=jointProfile('躯干').range/Math.hypot(forward/(forward>0?.92:.44),twist/.54,side/.48);
+  const limit=jointProfile('躯干').range/Math.hypot(forward/jointCalibration.spine[forward>0?1:0],twist/jointCalibration.turn[1],side/jointCalibration.lean[1]);
   const spring=.00038+.0055*jointProfile('躯干').stiffness**2;
   const excess=Math.max(0,angle-limit);
-  const correction=final?excess:Math.min(.16,angle*spring+excess*.92);
+  const yieldAngle=softDt?bandReturn(angle,limit,jointProfile('躯干'),softDt):0;
+  const correction=final?excess:Math.min(.16,angle*spring+excess*.92+yieldAngle);
   if(correction<1e-8)return;
   // Use the inverse rotational inertia split. A frozen half takes no
   // jointProfile('躯干'). Compensate the net translation when the joint is free.

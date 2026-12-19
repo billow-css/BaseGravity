@@ -4,6 +4,7 @@ namespace active {
 struct Segment {
     const Point &a,&b;
     double radius;
+    int tag=0;
     V dir()const{return b.p-a.p;}
     V at(double t)const{return a.p+dir()*t;}
     double jac(int j,double t,V n)const{
@@ -14,8 +15,22 @@ struct Segment {
     }
 };
 struct ArmContacts {
+    // Near full extension a point grip loses its axial moment arm.
+    // Approximate the finite width of a grasp only while a palm is held.
+    static void swivel(const Skeleton& sk,int point,V force,const Row& q,Row& rhs){
+        for(int i:{0,1})if(point==sk.wrists[i]+1){
+            const auto& arm=sk.humerus[i];
+            const int elbow=12+7*i;
+            const double gain=std::clamp(1-q[elbow]/.7,0.,1.);
+            const double lever=(sk.points[point].p-sk.points[point-1].p).length()*gain;
+            rhs[extra(i)+2]+=std::clamp(lever*force.dot(arm.x),-3.,3.);
+            // Compression starts flexion on the allowed side of the stop.
+            rhs[elbow]+=std::clamp(lever*force.dot(arm.y),0.,1.2);
+        }
+    }
     struct Constraint {
         Row jac{},response{};
+        int pair=0;
         double bias=0,lambda=0,rate=0;
     };
     std::vector<Constraint> rows;
@@ -34,7 +49,7 @@ struct ArmContacts {
         depth=std::max(depth,-gap);
         if(!enabled||gap>.04)return;
         V n=d>1e-9?delta*(1/d):X;
-        Constraint c;
+        Constraint c;c.pair=16*a.tag+b.tag;
         // Relative normal speed: common rigid motion cancels. No root drive.
         for(int j=6;j<N;j++)c.jac[j]=a.jac(j,x,n)-b.jac(j,y,n);
         for(int j=0;j<N;j++)c.response[j]=dot(inv[j],c.jac);
@@ -49,17 +64,18 @@ struct ArmContacts {
         const auto& p=sk.points;
         auto segments=[&](int i){
             int a=sk.shoulders[i],b=sk.wrists[i];
-            return std::array<Segment,3>{{{p[a],p[a+1],.052},
-                {p[a+1],p[b],.049},{p[b],p[b+1],s.handRadius}}};
+            return std::array<Segment,3>{{{p[a],p[a+1],.052,2+3*i},
+                {p[a+1],p[b],.049,3+3*i},{p[b],p[b+1],s.handRadius,4+3*i}}};
         };
         for(int i:{0,1})for(auto a:segments(i)){
             // Avoid artificial overlap at narrow shoulder sockets.
-            pair(a,{p[0],p[1],std::min(.128,s.shoulder*.64)},inv);
+            pair(a,{p[0],p[1],std::min(.128,s.shoulder*.64),1},inv);
             pair(a,{p[2],p[2],p[2].radius},inv);
             for(int k:sk.hips){
-                pair(a,{p[k],p[k+2],.093},inv);
-                pair(a,{p[k+2],p[k+4],.064},inv);
-                pair(a,{p[k],p[k],p[k].radius},inv);
+                const int tag=k==sk.hips[0]?8:11;
+                pair(a,{p[k],p[k+2],.093,tag},inv);
+                pair(a,{p[k+2],p[k+4],.064,tag+1},inv);
+                pair(a,{p[k],p[k],p[k].radius,14+(tag==11)},inv);
             }
             if(!i)for(auto b:segments(1))pair(a,b,inv);
         }
@@ -77,8 +93,8 @@ struct ArmContacts {
                 add(toes[i].J[axis],p[k+6].J[axis],.5);
                 add(toes[i].J[axis],p[k+8].J[axis],.5);
             }
-            return std::array<Segment,3>{{{p[k],p[k+2],radii[i][0]},
-                {p[k+2],p[k+4],radii[i][1]},{p[k+4],toes[i],radii[i][2]}}};
+            return std::array<Segment,3>{{{p[k],p[k+2],radii[i][0],8+3*i},
+                {p[k+2],p[k+4],radii[i][1],9+3*i},{p[k+4],toes[i],radii[i][2],10+3*i}}};
         };
         const auto left=chain(0),right=chain(1);
         for(auto a:left)for(auto b:right)pair(a,b,inv);

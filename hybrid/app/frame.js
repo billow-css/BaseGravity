@@ -10,8 +10,8 @@ function draw() {
       el.width = Math.round(w * dpr);
       el.height = Math.round(h * dpr);
     }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  cam = camera();
+  ctx.setTransform(ov.width / w, 0, 0, ov.height / h, 0, 0);
+  cam = camera(w, h);
   if (!window.pmxPlay || document.body.classList.contains("details")) meter();
   gpu.draw(cam, $("grid").checked);
   overlay();
@@ -57,7 +57,7 @@ async function tick(t) {
     if (flightEye && drag) updateGrip(dt);
     if (flightEye && pointer && stage.clientHeight && stage.clientWidth)
       cam = camera();
-    if (!running && window.worldKernel?.config.version === 2)
+    if (!running && window.worldKernel)
       window.castScene?.prepare();
     const surf = sim.surface;
     if (pointer && !drag?.arms && (pointer.moved || running)) {
@@ -72,7 +72,7 @@ async function tick(t) {
     if (updating) {
       debt += dt * (running ? Number($("speed").value) : 1);
       const kernel = window.worldKernel;
-      if (running && kernel?.config.version === 2 && window.castScene?.actors.length) {
+      if (running && kernel && window.castScene?.actors.length) {
         // Bound catch-up. While a batch is in flight the camera and
         // pointer still render, with no second batch queued behind it.
         debt = Math.min(debt, 4 / 120);
@@ -104,20 +104,15 @@ async function tick(t) {
                   !drag
                 ),
               );
-            if (jawDrag)
-              sim.action.touch(
-                jawDrag.corner?.point?.() || surf.jaw?.point?.(),
-              );
-          }
-          if (jawDrag) {
-            driveFace(jawDrag, 1 / 120);
-            driveFace(jawDrag.second, 1 / 120);
+            // Looking at the moving lip would feed its own motion back
+            // into the neck. Keep grab priority without a self-gaze target.
+            if (jawDrag && sim.drive.enabled) sim.drive.touched = true;
           }
           liveGrip.step(
             sim,
             1 / 120,
             gravity,
-            drag,
+            drag || faceGrip(jawDrag),
             false,
             fingers,
             support,

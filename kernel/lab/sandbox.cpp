@@ -221,7 +221,7 @@ int main(){
                 std::cout<<" "<<count;
                 for(size_t j=0;j<16;j++)print(j<count?b.hull.edge[j]:V{});
                 for(const auto& candidate:plan.options)std::cout<<" "<<candidate.reject<<" "<<candidate.cost;
-                std::cout<<" "<<(a.posture.recovering?a.posture.to:0);
+                std::cout<<" "<<(a.posture.recovering?(a.posture.faceUp?1:2):0);
                 monitor.print(tick);
             }
             if(adaptive)std::cout<<" "<<a.posture.current<<" "<<a.posture.busy<<" "<<a.q[5]<<" "<<a.q[4]<<" "<<a.q[3]<<" "<<a.motion.gear<<" "<<a.motion.steps<<" "<<a.assist.x;

@@ -286,6 +286,7 @@
    const {kind,base,nodes,bones:specs}=chain;
    const soft=chain.softness??motion.softness,damping=chain.damping??1;
    const R=base?base.rotation:rot,root=nodes[0];
+   if(root===tails[0]&&extensions.tail&&extensions.tail(dt,drag,chain,soft,damping))continue;
    root.p=base?add(base.a.p,applyR(R,sub(root.r,base.a.r))):local(rot,root.r);
    const ear=kind==='耳朵'||kind==='软体',tail=kind==='尾巴',wing=kind==='翅膀';
    if(tail){stepTail(nodes,specs,R,dt,g,drag,soft,damping,chain.floorContact!==false);continue}

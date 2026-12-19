@@ -84,18 +84,8 @@ stage.onpointerdown = (e) => {
     }
     // Keep the original contact for the entire gesture, even if the body moves.
     const a = targetPart(x, y, hit, c.s);
-    const jaw = s.jaw;
-    const rotating = held.has(turnCode);
-    const selected =
-      !rotating && mouthTarget(x, y, hit, e.pointerType === "touch");
-    const centerLip = !!selected?.centerLip;
-    const lip =
-      !rotating &&
-      !selected?.corner &&
-      jaw &&
-      c.s.head &&
-      (centerLip || jaw.hits(hit) || len(sub(jaw.point(), hit.p)) < 0.027);
-    c.faceControl = !!(selected || lip);
+    const selected = !held.has(turnCode) && mouthTarget(x, y, hit);
+    c.faceControl = !!selected;
     pointer = {
       x,
       y,
@@ -107,11 +97,8 @@ stage.onpointerdown = (e) => {
       sampleY: y,
       contact: c,
       a,
-      lip,
-      centerLip,
       cam,
       digit,
-      alternate: selected?.alternate,
       corner: selected?.corner,
       lever: c.s.head ? sub(hit.p, a.p) : null,
     };
@@ -159,21 +146,9 @@ stage.onpointermove = (e) => {
       moveHeldHand(p, dx, dy, 5);
       return;
     }
-    const open =
-      !p.corner && p.lip && dy > 5 && dy > Math.abs(dx) * (player ? 0.72 : 1);
-    if (p.alternate && !open && Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy))
-      p.corner = p.alternate;
-    const smile =
-      p.centerLip &&
-      dy < -4 &&
-      -dy > Math.abs(dx) &&
-      sim.surface.corners.length === 2 &&
-      sim.surface.corners.every((c) => c.shapes.smile);
     // A small slide applies friction. Larger pulls keep that contact
     // attached while the skeletal grip takes over the external force.
     if (
-      !open &&
-      !smile &&
       Math.hypot(dx, dy) < (p.corner ? 3 : p.digit ? 5 : 12)
     ) {
       p.x = x;
@@ -182,32 +157,12 @@ stage.onpointermove = (e) => {
       dirty = true;
       return;
     }
-    if (p.corner || smile || open || p.digit) sim.surface.end();
+    if (p.corner || p.digit) sim.surface.end();
     pointer = null;
     settling = 0.85;
     if (p.corner) {
       jawDrag = faceHandle(p.corner, p.x0, p.y0, p.cam);
       stage.style.cursor = "move";
-    } else if (smile) {
-      jawDrag = {
-        both: sim.surface.corners,
-        x: p.x0,
-        y: p.y0,
-        view: p.cam,
-        span: clamp(0.032 * p.cam.project(sim.surface.jaw.point())[3], 16, 78),
-      };
-      stage.style.cursor = "ns-resize";
-    } else if (open) {
-      const jaw = sim.surface.jaw,
-        f = p.cam.project(jaw.point())[3];
-      jawDrag = {
-        x: p.x0,
-        y: p.y0,
-        view: p.cam,
-        start: jaw.x,
-        span: player ? clamp(0.06 * f, 34, 110) : clamp(0.065 * f, 46, 130),
-      };
-      stage.style.cursor = "ns-resize";
     } else if (p.digit) {
       const digit = p.digit,
         f = p.cam.project(digit.parts[0].p)[3];
@@ -222,6 +177,9 @@ stage.onpointermove = (e) => {
         y: p.y0,
         cam: p.cam,
         start: digit.curl,
+        spreadStart: digit.spread,
+        curl: digit.curl,
+        spread: digit.spread,
         side: dot(side, p.cam.rightV) < 0 ? -1 : 1,
         span: clamp(digit.length * f, 36, 94),
       };
@@ -230,14 +188,7 @@ stage.onpointermove = (e) => {
     }
   }
   if (jawDrag) {
-    const d = jawDrag;
-    if (!d.corner) tension(d, x, y);
-    if (d.both) {
-      for (const c of d.both) c.set(0, clamp((d.y - y) / d.span, 0, 1));
-    } else if (d.corner) {
-      moveFace(d, x, y);
-    } else sim.surface.jaw.target = clamp(d.start + (y - d.y) / d.span, 0, 1);
-    dirty = true;
+    moveFace(jawDrag, x, y);
     return;
   }
   if (fingerDrag) {
@@ -246,8 +197,8 @@ stage.onpointermove = (e) => {
       dy = y - d.y;
     if (d.touch) moveHeldHand(d.touch, dx, dy, Math.min(24, d.span * 0.36));
     if (d.touch || Math.hypot(dx, dy) < d.span * 1.8) {
-      d.curl = clamp(d.start + (dy * 1.25) / d.span, -0.2, 1);
-      d.spread = clamp((dx * 1.3) / d.span, -1, 1) * 0.22 * d.side;
+      d.curl = clamp(d.start + (dy * 1.56) / d.span, -0.2, 1);
+      d.spread = clamp(d.spreadStart + (dx * 0.36 * d.side) / d.span, -0.22, 0.22);
       dirty = true;
       return;
     }
@@ -396,4 +347,16 @@ stage.addEventListener(
   },
   { passive: false },
 );
-new ResizeObserver(() => (dirty = true)).observe(stage);
+// ResizeObserver runs before paint. Do not present a stretched old frame
+// while the simulation is paused or waiting for a worker.
+new ResizeObserver(() => {
+  dirty = true;
+  if (!desktopMode || !gpu || !cam || window.studio?.editing) return;
+  const w = stage.clientWidth, h = stage.clientHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (w && h && (cam.w !== w || cam.h !== h ||
+      world.width !== Math.round(w*dpr) || world.height !== Math.round(h*dpr))) {
+    draw();
+    window.povMouse?.resize();
+  }
+}).observe(stage);

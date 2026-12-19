@@ -2,7 +2,8 @@
 // #include "rig/math.js"
 // #include "rig/pose.js"
 // #include "rig/hands.js"
-function rig(model,normalized=false){
+// #include "rig/bands.js"
+function rig(model,normalized=false,geometry=null){
  const bones=model.bones,normalize=s=>s.normalize("NFKC").toLowerCase().split(/[:|]/).pop().replace(/[ _.-]/g,"").replace(/^jbip/,"");
  if(!model.nv||!bones.length)throw Error("此 PMX 没有可用的人形网格或骨骼");
  if(bones.some(b=>!b.pos.every(Number.isFinite)))throw Error("骨骼坐标无效");
@@ -31,6 +32,7 @@ function rig(model,normalized=false){
  }
  if(!Number.isFinite(y1-y0))throw Error('无效的顶点坐标');
  for(let b of bones)b.pos=mul(b.pos,scale);
+ const extensions={};
  const P=[],links=[],visible=[],limits=[],tails=[],bindings=new Map();
  function point(r,radius,weight,label){
   let a={r,p:r.slice(),old:r.slice(),radius,w:weight,inv:weight,label};P.push(a);return a
@@ -99,14 +101,16 @@ function rig(model,normalized=false){
    const sideHint=isLeg?axes[0]:axes[2];
    const side=unit(sub(sideHint,mul(axis,dot(sideHint,axis))));
    const flex=unit(cross(axis,side));
-   tip.part=endPart;tip.end={parent,axis,side,flex,length:len(rest),bend:(isLeg?34:57)*Math.PI/180,
-            lateral:(isLeg?18:26)*Math.PI/180};
+   tip.part=endPart;tip.end={parent,axis,side,flex,length:len(rest),bend:(isLeg?jointCalibration.ankle:jointCalibration.wrist)[1],
+            lateral:(isLeg?jointCalibration.ankleSide:jointCalibration.wristSide)[1]};
    const upper=bindings.get(i);
    if(!isLeg){
-    // MMD hand-twist bones span the forearm. Preserve the anatomical
-    // hinge frame for the solver and distribute axial roll only in skin.
-    const roll=[1,2,3,''].map(suffix=>find(s+'手捩'+suffix,s+'手捻'+suffix));
-    tip.rollBones=roll;
+    // MMD twist chains are deformation helpers, not extra rigid links.
+    const chain=name=>[1,2,3,''].map(v=>find(s+name+'捩'+v,s+name+'捻'+v));
+    tip.rollBones=chain('手');
+    const ids=chain('腕');
+    upper.arm={c,d};
+    if(ids.some(id=>id>=0))upper.roll={id:i,ids};
    }
    const u=unit(sub(b.r,a.r)),front=mul(axes[2],isLeg?-1:1);
    const fold=unit(sub(front,mul(u,dot(front,u))));
@@ -124,6 +128,7 @@ function rig(model,normalized=false){
  }
  const body=P.slice(),chains=[];
 // #include "rig/chains.js"
+// #include "rig/traction.js"
  const origin=()=>mid(L.h.p,R.h.p);
 // #include "rig/spine.js"
  const trunk=[waist,...lower,...upper];
@@ -152,13 +157,27 @@ function rig(model,normalized=false){
  const hands=articulateHands(model,sides,bindings,active);
 // #include "rig/skin.js"
  const goal={softness:.8},motion={},partGoals={},parts={};
+ const regionOrder=['头颈','躯干','左臂','左手掌','左腿','右臂','右手掌','右腿','左手指','右手指'];
+ let bands=null;
+ // Immutable until a profile edit. Worker frames may still own an older packet.
+ function limitSettings(){
+  if(!bands){
+   bands=[];
+   for(const name of regionOrder){
+    const p=partGoals[name];
+    bands.push(p?.range??goal.range,p?.freeRange??goal.freeRange,p?.compliance??goal.compliance)
+   }
+  }
+  return bands
+ }
  function configureParts(values){
-  for(const name of ['头颈','躯干','左臂','右臂','左腿','右腿','左手掌','右手掌','左手指','右手指']){
+  bands=null;
+  for(const name of regionOrder){
    const src=values?.[name];
    if(!src){partGoals[name]=null;parts[name]=null;continue}
    const dest={};
-   for(const key of ['range','friction','stiffness']){
-    if(Number.isFinite(src[key]))dest[key]=clamp(src[key],key==='range'?10:0,100)/100
+   for(const key of ['range','freeRange','compliance','friction','stiffness']){
+    if(Number.isFinite(src[key]))dest[key]=clamp(src[key],key==='range'||key==='freeRange'?10:0,100)/100
    }
    partGoals[name]=dest;
    if(!parts[name])parts[name]={...motion}
@@ -167,9 +186,10 @@ function rig(model,normalized=false){
  function jointProfile(name){return parts[name]??motion}
 
  function tune(values){
-  for(const id of ['stiffness','friction','range','softness']){
+  bands=null;
+  for(const id of ['stiffness','friction','range','freeRange','compliance','softness']){
    const val=values[id];
-   if(Number.isFinite(val))goal[id]=clamp(val,id==='range'?10:0,100)/100
+   if(Number.isFinite(val))goal[id]=clamp(val,id==='range'||id==='freeRange'?10:0,100)/100
   }
 
  }
@@ -210,18 +230,19 @@ function rig(model,normalized=false){
 // #include "rig/footing.js"
 // #include "rig/balance.js"
  function reset(height=0,rootX=hip[0]){
+  motionFrame=null;leaders=null;
   resetRecovery();drive.lead=null;drive.walk=null;
   drive.heading=null;drive.gain=0;drive.arms=0;drive.phase="off";drive.plan=null;drive.cool=0;drive.time=0;drive.triedHelp=false;drive.idle=0;drive.rise=null;drive.clock=0;
   statue=false;drive.legs=null;drive.footing=null;for(const q of soles)q.traction=null;wake();pose.thaw();
   turn=turnSpeed=0;
   Object.assign(motion,goal);
-  for(const spec of segments){spec.rotation=axes;spec.twist=0;spec.toEye=null}
+  for(const spec of segments){spec.rotation=axes;spec.twist=0;spec.motionRoll=0;spec.toEye=null}
   // Spawn the whole rig before hands.reset derives finger poses from the wrists.
   const offset=[rootX-hip[0],height-y0+.004,0];
   for(let a of P){a.floor=a.radius;a.p=add(a.r,offset);a.old=a.p.slice()}
   for(const chain of chains)if(chain.kind==='尾巴')chain.nodes[0].slide=0;
   stopPreview();action.petting=false;action.bow=action.petTime=0;
-  action.idleHead=null;action.yaw=action.pitch=action.tilt=action.headKey=action.attention=action.fade=0;
+  action.reach=null;action.idleHead=null;action.yaw=action.pitch=action.tilt=action.headKey=action.attention=action.fade=0;
   action.flare=0;action.weights=[0,0,0,0];
   if(action.clip){action.clip.rebase=false;action.clip.time=0;action.clip.anchor=origin().slice()}
   hands.reset()
@@ -234,5 +255,5 @@ function rig(model,normalized=false){
  const project=typeof createRigKernel==='function'&&
   createRigKernel(body,springs,stops,links,contacts,limits,handPoints,n,top,trunk);
 // #include "rig/step.js"
- return {configureParts,action,drive,cranium,trunk:{waist,pelvis,chest,lower,upper,hips,torso},backend:project?"wasm":"portable",snapshot,restore,P,pose,setStatue,get statue(){return statue},active,links,visible,hands,cameraRadius,outsideEye,blockEye,poseFingers,skin,step,stepChains,tune,reset,push,wake,body,chains,capsules,limits,origin,top,turnHead,pullFace,scale,height:y1-y0,tails}
+ return {extensions,traceMotion,get motionFrame(){return motionFrame},configureParts,limitSettings,action,drive,cranium,trunk:{waist,pelvis,chest,lower,upper,hips,torso},backend:project?"wasm":"portable",snapshot,restore,P,pose,setStatue,get statue(){return statue},active,links,visible,hands,cameraRadius,outsideEye,blockEye,poseFingers,skin,orientPalms,step,stepChains,tune,reset,push,wake,body,chains,capsules,limits,origin,top,turnHead,pullFace,attachment,scale,height:y1-y0,tails}
 }

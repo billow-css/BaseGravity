@@ -2,15 +2,16 @@
 
 [项目首页](../README.md) · [接入说明](../doc/technical/kernel.md) · [源码结构](../doc/development/source-layout.md) · [技术文档](../doc/technical/physics.md)
 
-更新于 2026-12-19。本目录包含通用求解器的 JavaScript 源码、C++ 批量内核及编译工具，使用根目录的 Apache 2.0 许可。
+更新于 2026-12-20。本目录包含通用求解器的 JavaScript 源码、C++ 批量内核及编译工具，使用根目录的 Apache 2.0 许可。
 
 ## 目录职责
 
 | 位置 | 内容 |
 | --- | --- |
 | `js/rig.js`、`js/rig/` | 人形初始化、关节、平衡、起身、注视、动画兼容、附属链和步进。 |
-| `js/surface.js`、`js/surface/` | 表面初始化、形态键、按压、布料、层间接触和显示合成。 |
+| `js/surface.js`、`js/surface/` | 表面初始化、[表情控制器](../doc/technical/expressions.md)、按压、布料、层间接触和显示合成。 |
 | `js/player.js`、`js/scene.js`、`js/ball.js` | 交互支撑、场景查询和测试球。 |
+| `pose/` | [姿态优化实验](../doc/technical/pose-lab.md)。在仓库根目录执行 `npm run lab:pose`，追加 `-- --window` 检查单个短窗，`-- --girdle` 比较锁骨固定与协同让位，`-- --torso` 在此基础上检查胸腰协同。`npm run lab:intent` 独立比较三类动作的跨体型关系，抱胸按需启用双侧锁骨，追加 `-- --fixed` 可复现固定肩对照。记录入口编入通用内核。`npm run lab:clip` 用本地 esbuild 生成独立预览页，几何求解运行在浏览器 Worker 中。修改求解模块后重新生成页面，主世界与内核构建不依赖该页。 |
 | `native/` | C++ 批量求解、蒙皮、碰撞查询和内存接口。 |
 | `tools/source.cjs` | 展开源文件，选择编译片段，提供语法解析。 |
 | `tools/compile.cjs` | 将同步 JavaScript 子集编译为引用类型 WebAssembly。 |
@@ -39,11 +40,39 @@ npm test
 
 `kernel/` 下的中间产物由 `.gitignore` 排除，源码及桌面运行时产物保留在版本管理中。构建不会重写桌面界面或场景源码。仅替换二进制后可运行 `npm run pack:physics`，此命令不会重新编译。
 
+## 关节标定构建
+
+构建 36 起，角度的唯一维护位置为 [calibration.cjs](pose/calibration.cjs)。修改后依次运行 `npm run build:kernel`、`npm run build:world`、`npm run build:motion` 和 `npm run lab:clip`。前两条命令均会通过[生成器](../tools/joint-header.cjs)更新 `lab/joint-calibration.h`，通用构建还会把常量写到宿主桥接。原生 C++ 直接包含生成的头文件。提交时需保留该头文件。运行 `node --test tests/joint-calibration.test.cjs tests/world-motion.test.cjs` 检查角度表、捩骨与抓取交接。更新[校验清单](../platforms/versions.json)后再跑完整测试。
+
+构建 43 按主动状态分配身体求解器。[被动尾链](lab/passive-tail.h)增加 `tailSetup`、`tailStep` 两个导出。通用运行时增加主尾链和手指入口。按上面的四条命令构建，成套更新宿主、线程池与离线产物。用 `node --test tests/world-auto.test.cjs tests/soft-grip.test.cjs` 检查角色交接、主尾链、手指、表情与起身后的动作时钟。
+
+构建 42 将身体旋转和冻结放入[主世界约束](lab/world-manipulation.h)，更新被动头颈牵引、胸廓蒙皮与 VMD 局部让位。新增控制位 1024，需配套更新 `desktop/world.js`、`desktop/world-map.js` 与生成产物。运行 `npm run build:kernel`、`npm run build:world`、`npm run build:motion`，再运行 `node --test tests/world-*.test.cjs`。协议见[双内核接入](../doc/technical/kernel.md#主世界双内核)。
+
+构建 41 增加[姿势交接](lab/world-handoff.h)和[主世界 D 警告](pose/live-strip.cjs)。返回帧在左右前臂轴转前加入一个朝向值。请配套更新 `desktop/world.js`、`desktop/world-map.js` 与生成产物。依次运行 `npm run build:world`、`npm run build:motion`、`npm run lab:clip`。用 `node --test tests/world-*.test.cjs` 检查交接及实际动作采样。发布清单校验见下文。
+
+构建 40 将主世界和独立预览的整段规划合并到 `pose/plan-track.cjs`。修改共享入口或其依赖后，依次运行 `npm run build:motion` 和 `npm run lab:clip`。桌面打包校验清单已包含 `desktop/motion-data.js`。用 `node --test tests/pose-execution.test.cjs tests/pose-clip.test.cjs tests/world-motion.test.cjs tests/buttons.test.cjs` 核对输入一致性、首次播放、取消、重算和定位。
+
+构建 39 的逐指节驱动更新了 `js/rig/hands.js`、快照、标定表和 `desktop/world.js` 的手势输入。手指运行时与宿主应一起更新，D 层独立预览也要重新生成。原生世界模块的通信布局延续构建 38。
+
+构建 38 新增上身参考和手指分指输入。修改 `pose/upper-frame.cjs`、`pose/calibration.cjs`、`js/rig/hands.js` 或对应原生驱动后，依次运行 `npm run build:kernel`、`npm run build:world`、`npm run build:motion` 和 `npm run lab:clip`。宿主、手指运行时、动作包和世界模块需配套更新。用 `node --test tests/world-motion.test.cjs tests/finger-motion.test.cjs tests/world-kernel.test.cjs` 检查上身跟随、分指和交互优先级。
+
+构建 37 增加[按侧发送的摆腿参考](../doc/technical/kernel.md#vmd-原生驱动)。修改 `pose/landing.cjs` 或 `lab/vmd-motion.h` 后配套运行 `npm run build:world`、`npm run build:motion` 和 `npm run lab:clip`。桌面端需一起更新 `desktop/world-data.js` 和 `desktop/motion-data.js`。旧世界模块无法读取扩展的动作包。
+
 ## 主世界实验内核
 
 从项目根目录执行 `npm run build:world`。已验证 Zig 0.14.1，可用 `ZIG` 指向可执行文件。[`tools/build-world.cjs`](../tools/build-world.cjs) 将 [world.cpp](lab/world.cpp) 及所引用的 K6 头文件编译为 C++17、WASM SIMD、WASI reactor 模块，检查导入和导出后生成 `desktop/world-data.js`。浏览器直接读取离线字节，无需启动互动台服务或安装编译器。三个文件描述符接口均返回不可用，不访问本机文件。
 
-修改共享头文件后重建此模块，并复测原生实验。只修改 1.x 通用或批量模块时沿用 `npm run build:kernel`。同时维护 [桌面校验清单](../platforms/versions.json) 及[工具链许可](../licenses/world-runtime.txt)。`node --test tests/world-kernel.test.cjs` 检查切换、线程交接、换姿请求、场景接触、1.x 附属链兼容与回退。主尾链随 `build:world` 编译。其他附属链的兼容入口位于 `solver.wasm`，修改 `js/rig/chains.js` 后须同时更新其离线副本。
+修改共享头文件后重建此模块，并复测原生实验。只修改 1.x 通用或批量模块时沿用 `npm run build:kernel`。同时维护 [桌面校验清单](../platforms/versions.json) 及[工具链许可](../licenses/world-runtime.txt)。`node --test tests/world-kernel.test.cjs` 检查切换、线程交接、换姿请求、场景接触、掌部载荷与手指响应、起身打断和重试、1.x 附属链兼容与回退。[主世界帧与手指](../doc/technical/kernel.md#主世界双内核)说明本地开发版与预览包 1 的帧长度差异。主尾链随 `build:world` 编译。其他附属链的兼容入口位于 `solver.wasm`，修改 `js/rig/chains.js` 或 `js/rig/traction.js` 后须同时更新其离线副本。局部抓取的输入包和主体反力涉及两套产物，配套重建后用 `node --test tests/soft-grip.test.cjs tests/world-kernel.test.cjs` 验证。
+
+本地构建 35 的 [D 层执行诊断](../doc/technical/pose-lab.md#d-层物理执行)复用主世界模块。修改 `lab/motion-trace.h` 或相关解算代码后依次运行 `npm run build:world` 和 `npm run lab:clip`。修改主世界采样器时也要在生成预览前执行 `npm run build:motion`。用 `node --test tests/pose-execution.test.cjs tests/world-motion.test.cjs` 比较观察开启与关闭时的身体节点、蒙皮和回退行为。观察器默认关闭。常规的输入包和输出行长度不变。
+
+本地构建 34 的 [2.0 原生 VMD](../doc/technical/kernel.md#vmd-原生驱动)使用新的输入标志和返回布局。修改 `lab/vmd-motion.h`、`lab/vmd-servo.h` 或 `lab/motor-gains.h` 后运行 `npm run build:world`。修改 `pose/world-frame.cjs`、`pose/forward.cjs` 或其依赖后运行 `npm run build:motion`，共享预览逻辑有改动时同步运行 `npm run lab:clip`。更新主页面时同时部署两份生成脚本、`desktop/world.js` 和动作面板。
+
+本地构建 33 增加[主世界动作适配](../doc/technical/pose-lab.md#主世界兼容轨迹)。修改 `js/rig/` 后运行 `npm run build:kernel`。修改 `pose/world-worker.cjs` 或其求解依赖后运行 `npm run build:motion`，用 [生成器](../tools/build-motion.cjs) 更新 `desktop/motion-data.js`。主页面在本地组装 Worker 并共用内核和 VMD 读取器。独立预览仍要单独执行 `npm run lab:clip`。用 `node --test tests/world-motion.test.cjs` 检查生成脚本、播放、打断和回退。
+
+本地构建 32 的[三段式限位](../doc/technical/kernel.md#主世界双内核)同时涉及通用模块、2.0 模块和宿主输入。依次运行 `npm run build:kernel`、`npm run build:world` 和 `npm run lab:clip`，使独立预览也使用更新后的参考角与绕行判据。用 `node --test tests/joint-bands.test.cjs tests/arm-swivel.test.cjs tests/world-kernel.test.cjs tests/pose-clearance.test.cjs tests/pose-clip.test.cjs` 验证配置、运行中调整、手指和绕行。原生拟合检查可运行 `node kernel/lab/joint-check.cjs "角色.pmx"`。
+
+构建 31 同时改动通用手臂蒙皮和 2.0 的关节求解，需要运行以上两个构建命令。用 `node --test tests/arm-swivel.test.cjs` 检查双臂仰躺摆姿、反向受力、捩骨权重、掌面与冻结，以及 2.0 依次拖动双手。真实模型的原生限位复测见[联合限位](../doc/technical/kernel-lab.md#联合限位)。
 
 ## 片段组合与维护
 

@@ -1,5 +1,6 @@
  function step(dt,g,drag,fingerDrag,carry,eye,palms,environment){
-  if(!drive.enabled||statue)stopPreview();
+  if(tracing)motionFrame=null;
+  if(!drive.enabled||statue){stopPreview();action.reach=null}
   if(statue)resetRecovery();
   if(!drive.enabled||statue){action.idleHead=null;action.petting=false;action.pitch=action.tilt=action.bow=action.petTime=0}
   if(statue){drive.legs=null;drive.armSample=null;drive.footing=null;for(const q of soles)q.traction=null}
@@ -8,6 +9,9 @@
   // Solver inverse mass is zero for pinned endpoints. Keep the original
   // weight for picking, unlocking and the material properties of the rig.
   for(const q of body)q.inv=pose.fixed.has(q)?0:q.w;
+  const load=attachment(drag);
+  const lead=load&&transmit(load,dt);
+  if(drag?.faceLocal&&drag.a===top)drag=null;
   beginFooting(g,carry);
   if(drive.footing&&!drive.adaptive)drive.footing.pace=null;
   recoveryInput(dt,drag,fingerDrag);
@@ -17,15 +21,15 @@
   if(regulating)for(const [q,v] of motorNodes){
    v[0]=q.old[0];v[1]=q.old[1];v[2]=q.old[2]
   }
-  if(!useSupport(probe,dt,g,drag)){
-   balance(dt,g,drag,carry,eye);
+  if(!motionSupport(g,carry)&&!useSupport(probe,dt,g,drag)){
+   balance(dt,g,lead?load:drag,carry,eye);
    braceNearby(probe,dt,g,drag)
   }
   if(drive.legs&&(!drive.legTrial||!drive.footing||drive.rise||!['stand','recover','step','follow'].includes(drive.phase)))drive.legs=null;
   if(regulating&&drive.phase!=='air'&&drive.phase!=='fallen')limitMotors(dt);
   updateJoints(dt);
   if(drive.enabled){
-   animation(dt,g,drag,carry);
+   animation(dt,g,lead?load:drag,carry,palms);
    look(dt,drag,carry,eye,fingerDrag||palms?.size||drive.recovery?.busy);
   }
   sideRest(dt,g,carry,drag||fingerDrag||palms?.size);
@@ -135,6 +139,12 @@
   const contact=environment?.();
   const yawBefore=suspension&&!contact?yawMomentum(suspension):0;
   let rot=torso();
+  swivelArms(rot,dt);
+  // Sample the elastic band once, before the shared 12 hard projections.
+  for(const t of limits){
+   hinge(t,dt);
+   solveTip(t,dt)
+  }
   const pullPoint=drag?.pull&&drag.a.soft?drag.a:null;
   const pins=pose.fixed.size||pullPoint?strandPins(pullPoint):[];
   function interact(j){
@@ -150,9 +160,9 @@
    if(carry&&j%3===1)carry.solve();
   }
   function neckStep(j){
-   if(j%3===2){spineStep();rot=torso()}
+   if(j%3===2){spineStep(0,j===2?dt:0);rot=torso()}
    if(support)steadyNeck(rot,support,dt);
-   constrainNeck(rot);
+   constrainNeck(rot,j===0?dt:0);
   }
   function environmentStep(j){
    for(const pin of pins)supportStrand(pin,rot);
@@ -202,21 +212,23 @@
   spineStep(5);
   const rootRotation=torso();
   orient(rootRotation,dt);
+  orientPalms(dt);
   const grasping=drive.rise?.help?.grasp?sides[drive.rise.help.index].palm:null;
-  if(grasping||action.clip||action.fingers||hands.digits.some(f=>f.bend)){
+  if(grasping||action.clip||action.fingers||hands.digits.some(f=>f.track||f.bend||f.splay)){
    for(const f of hands.digits){
     const rows=drive.enabled&&action.clip&&action.fade?action.fingers:null;
-    let amount=0;
-    if(rows)for(let j=1;j<=3;j++){
-     const key=rows[f.channel+j];
-     if(key)amount+=Math.acos(clamp(Math.abs(key.q[3]),0,1))*.62
-    }
-    f.bend=drive.enabled?Math.max(clamp(amount,0,.93)*action.fade*(action.clip?.weight||0),grasping===f.hand ? .54 : 0):0
+    const ref=hands.reference(f,rows,rows?action.fade*action.clip.weight:0);
+    f.bend=grasping===f.hand?Math.max(.54,ref.bend):ref.bend;
+    f.splay=grasping===f.hand?0:ref.fan;
+    f.track=grasping!==f.hand&&ref.turns?ref:null
    }
    if(!action.clip)action.fingers=null
   }
-  if(hands.digits.length)hands.idle(dt,drive,action.clip);
-  hands.step(dt,g,motion,fingerDrag,true,drive.enabled?drag?.arms:null,parts);
+  if(!drive.enabled&&extensions.hands)extensions.hands(dt,fingerDrag,drag);
+  else{
+   if(hands.digits.length)hands.idle(dt,drive,action.clip);
+   hands.step(dt,g,motion,fingerDrag,true,drive.enabled?drag?.arms:null,parts)
+  }
   secondary(dt,g,rootRotation,drag);
   for(const pin of pins)if(!pin.pull)alignStrand(pin);
  }
@@ -225,7 +237,12 @@
   wake();
   for(let a of P)if(a.w)a.old=sub(a.old,mul(v,clamp((a.p[1]-origin()[1])+.62,.15,1.3)/120))
  }
- function poseFingers(dt,drag){hands.step(dt,0,goal,drag,false,parts)}
+ function poseFingers(dt,drag){
+  // Paused editing has no body ticks to interpolate per-hand settings.
+  const overrides={};
+  for(const key of ['左手指','右手指'])if(partGoals[key])overrides[key]={...goal,...partGoals[key]};
+  hands.step(dt,0,goal,drag,false,null,overrides)
+ }
  // Only dynamic values cross the worker boundary. Keep the original point
  // and segment identities used by picking, locks and skinning.
  function snapshot(){
@@ -233,9 +250,11 @@
    partGoals:{...partGoals},parts:{...parts},chainSettings:chains.map(c=>[c.softness,c.damping,c.floorContact]),
    points:P.map(q=>[...q.p,...q.old,q.floor,q.slide]),
    frames:segments.map(s=>[...s.rotation.flat(),s.twist]),
-   fingers:hands.digits.map(f=>[f.curl,f.spread,f.v,f.lateral,f.relax])}
+   fingers:hands.digits.map(f=>[f.curl,f.spread,f.v,f.lateral,f.relax,
+    f.play?{weight:f.play.weight,angles:f.play.angles.map(v=>v.slice())}:null])}
  }
  function restore(state){
+  motionFrame=null;leaders=null;
   resetRecovery();
   drive.legs=null;drive.legTrial=false;drive.coordinate=false;drive.adaptive=false;drive.footing=null;drive.predictSteps=false;for(const q of soles)q.traction=null;
   drive.armSample=null;drive.armTrial=false;drive.lead=null;drive.heading=null;drive.walk=null;
@@ -250,7 +269,7 @@
    c.floorContact=typeof v?.[2]==='boolean'?v[2]:null
   });
   turn=state.turn;turnSpeed=state.turnSpeed;grip=null;
-  Object.assign(goal,state.goal);Object.assign(motion,state.motion);
+  bands=null;Object.assign(goal,state.goal);Object.assign(motion,state.motion);
   state.points.forEach((v,i)=>{
    const q=P[i];q.p=v.slice(0,3);q.old=v.slice(3,6);q.floor=v[6];q.slide=v[7];q.inv=q.w
   });
@@ -258,6 +277,8 @@
    const s=segments[i];s.rotation=[v.slice(0,3),v.slice(3,6),v.slice(6,9)];s.twist=v[9];s.toEye=null
   });
   state.fingers.forEach((v,i)=>{
-   const f=hands.digits[i];[f.curl,f.spread,f.v,f.lateral,f.relax]=v;f.paused=null;hands.pose(f)
+   const f=hands.digits[i];[f.curl,f.spread,f.v,f.lateral,f.relax]=v;
+   f.paused=f.track=null;f.play=v[5]?{weight:v[5].weight,angles:v[5].angles.map(x=>x.slice())}:null;
+   hands.pose(f)
   })
  }

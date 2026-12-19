@@ -87,6 +87,8 @@
   return last<0?null:[4*first,4*(last-first+1)]
  }
  function reset(){
+  for(const channel of localChannels)channel.requests.clear();
+  for(const channel of lipChannels)channel.requests.clear();
   for(const shape of morphs)shape.target=shape.v=shape.x=0;
   if(kernel){
    kernel.cloth.fill(0);kernel.targets.fill(0);

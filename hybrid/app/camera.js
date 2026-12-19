@@ -1,11 +1,9 @@
 "use strict";
 // camera: functions share the classic-script application scope.
-function camera() {
-  const w = stage.clientWidth,
-    h = stage.clientHeight,
-    aspect = w / h;
+function camera(w = stage.clientWidth, h = stage.clientHeight) {
+  const aspect = w / h;
   const s = Math.max(1, sim.height / 2),
-    dist = 3.67 * s * zoom * Math.max(1, 0.89 / aspect);
+    dist = 3.67 * s * zoom * (desktopMode ? 1 : Math.max(1, 0.89 / aspect));
   const heading = yaw - (carry?.look || 0);
   let ray = [
     Math.sin(heading) * Math.cos(pitch),
@@ -38,10 +36,13 @@ function camera() {
   function move(x, y, d) {
     return mul(add(mul(rightV, x), mul(upV, -y)), (2 * d) / (h * scaleV[1]));
   }
-  return { eye, forwardV, rightV, upV, scaleV, project, move, dist };
+  return { eye, forwardV, rightV, upV, scaleV, project, move, dist, w, h };
 }
 
 function xy(e) {
-  let b = stage.getBoundingClientRect();
-  return [e.clientX - b.left, e.clientY - b.top];
+  const b = stage.getBoundingClientRect();
+  // The grid may occupy fractional CSS pixels at browser zoom levels.
+  // Use the projection that produced the visible frame, even between resizes.
+  const w = cam?.w || stage.clientWidth, h = cam?.h || stage.clientHeight;
+  return [(e.clientX - b.left) * w / (b.width || w), (e.clientY - b.top) * h / (b.height || h)];
 }

@@ -1,8 +1,8 @@
 // Host bindings for the compiled solver. Objects stay in the same JS realm
 // as the renderer and input handlers. Wasm holds references, not copies.
 function instantiateSolver(solverBytes,native){
- const globals={add,sub,mul,dot,len,unit,cross,mix,mid,clamp,applyR,frame,axes,neckLimits,jointPresets,
-  Math,Number,Map,Set,Object,Error,Boolean,Infinity,undefined,NaN,
+ const globals={add,sub,mul,dot,len,unit,cross,mix,mid,clamp,applyR,frame,axes,neckLimits,jointPresets,jointCalibration,
+  Math,Number,Map,Set,Array,Object,Error,Boolean,Infinity,undefined,NaN,
   Float32Array,Int32Array,Float64Array,Uint8Array,Uint32Array,
   document:globalThis.document,meshPicker,carryBlend,...native};
  let values,functions;

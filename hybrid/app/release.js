@@ -7,6 +7,7 @@ function releaseTouch() {
   if (jawDrag?.both) for (const c of jawDrag.both) c.set(0, 0);
   else if (jawDrag?.corner) jawDrag.corner.set(0, 0);
   else if (jawDrag) sim.surface.jaw.target = 0;
+  if (jawDrag) sim.surface.jaw?.release?.();
   jawDrag = null;
   if (pointer) {
     sim.surface.end();

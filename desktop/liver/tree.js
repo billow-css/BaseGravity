@@ -30,11 +30,12 @@ function reveal(row){
 function renderParts(){
   state.partData=physicalGroups(state.session.model,state.session.r,state.session.custom);
   const {groups}=state.partData,bones=state.session.model.bones;
-  state.search.placeholder=['搜索部件或骨骼','搜索骨骼','搜索物理类型','搜索材质区域'][state.tab];
+  state.search.placeholder=['搜索部件或骨骼','搜索骨骼','搜索物理类型','搜索材质区域','搜索表情、通道或编号'][state.tab];
   state.search.setAttribute('aria-label',state.search.placeholder);
   const query=state.search.value.trim().toLowerCase();
   state.redraw=true;state.tabButtons.forEach((b,i)=>b.setAttribute('aria-pressed',i===state.tab));
   state.list.replaceChildren();state.rows=[];
+  if(state.tab===4)return liverExpressionList(state,button,query);
   function addRow(title,ids,type='',parent=null,child=false){
    const row=button(title,e=>choose(ids,e.shiftKey,parent));
    const glyph=state.tab===state.meshTab?'mesh':!ids.length?'character':state.tab===1?'bone':({'链条':'chain','软体':'soft','刚体关联':'bone','待绑定':'info','跟随':'link','我的部件':'part','刚性跟随':'lock'}[type]||'part');
@@ -47,8 +48,9 @@ function renderParts(){
   if(state.tab===state.meshTab){
    addRow('清空选择',[]);
    for(const {id,title,material:m} of state.session.surfaces.regions.values()){
-    if(!`${title} ${m.english||''} #${id+1}`.toLowerCase().includes(query))continue;
-    addRow(title,[id],m.hidden?'已隐藏':'#'+(id+1))
+    const tag=m.defaultHidden?(m.hidden?'透明 · 隐藏':'透明 · 显示'):m.hidden?'已隐藏':'#'+(id+1);
+    if(!`${title} ${m.english||''} #${id+1} ${tag}`.toLowerCase().includes(query))continue;
+    addRow(title,[id],tag)
    }
    reflect();return
   }
@@ -98,6 +100,10 @@ function renderParts(){
  }
 
 function reflect(){
+  if(state.tab===4){
+   for(const {row,expression} of state.rows)row.setAttribute('aria-selected',expression===state.session.expression);
+   return
+  }
   state.list.classList.toggle('lvEmpty',state.rows.length===1&&!!state.search.value.trim());
   const target=state.tab===state.meshTab?state.meshSelection:state.selected;
   for(const {row,ids,part} of state.rows)row.setAttribute('aria-selected',part||state.activePart?part===state.activePart:ids.length?(ids.length===1||ids.length===target.size)&&ids.every(i=>target.has(i)):!target.size)
@@ -117,11 +123,24 @@ function inspectMesh(){
   title.id='lvSelected';title.textContent=items.length===1?items[0].title:items.length?`已选 ${items.length} 个区域`:'网格区域';
   state.settings.append(title,info);
   if(!items.length){
-   info.textContent='点击模型表面或左侧材质区域。按住 Shift 可多选，选区不会改变骨骼绑定。';
+   info.textContent='点击表面或材质名称，按住 Shift 多选。搜索「透明」可找到默认隐藏的网格。';
    state.accessoryListPanel();state.settings.append(button('返回角色参数',()=>state.navigate(0)));return
   }
   const bones=new Set(items.flatMap(item=>item.ids));
   info.textContent=items.reduce((n,item)=>n+item.material.size/3,0).toLocaleString()+' 个三角面 · '+bones.size+' 根关联骨骼';
+  const hidden=items.some(r=>r.material.hidden);
+  if(items.some(r=>r.material.defaultHidden)){
+   const note=document.createElement('small');
+   note.textContent='包含默认透明的网格。显示时保留贴图镂空，保存后记住显隐状态。';
+   state.settings.append(note)
+  }
+  function visibility(restore){
+   for(const {material:m} of items)m.hidden=restore?!!m.defaultHidden:!hidden;
+   state.redraw=true;state.record();renderParts();state.inspect()
+  }
+  state.settings.append(button(hidden?'显示选区':'隐藏选区',()=>visibility(false)));
+  if(items.some(({material:m})=>!!m.hidden!==!!m.defaultHidden))
+   state.settings.append(button('恢复模型默认显隐',()=>visibility(true)));
   const current=state.session.accessories.find(item=>items.every(region=>item.ids.includes(region.id)));
   if(current){
    state.settings.append(button('编辑配件 · '+current.name,()=>state.startAccessory(current)),state.deleteAccessoryButton(current));

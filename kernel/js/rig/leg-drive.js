@@ -66,7 +66,7 @@
    const swing=Math.sin(Math.PI*clamp(u,0,1));
    const load=leg.load,weight=leg.held?0:strength;
    const impact=clamp((a.old[1]-a.p[1])/dt,0,1.4)*load;
-   const bend=clamp(.055+.53*swing+.12*impact,0,2.36*range);
+   const bend=clamp(.055+.53*swing+.12*impact,0,jointCalibration.knee[1]*range);
    const stride=plan?clamp(dot(plan.delta,[-Math.sin(plan.angle),0,Math.cos(plan.angle)])/(part.t.l1+part.t.l2),-.5,.5):0;
    legJoint(waist,pelvis,a,b,side,leg.hip,part.hip-swing*stride-.35*bend,dt,weight*(.18+.5*load+.22*swing),58,5,10,30);
    legJoint(a,b,b,c,side,leg.knee,bend,dt,weight*(.22+.7*load+.2*swing),92,6,14,42);

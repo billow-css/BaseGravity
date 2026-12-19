@@ -1,9 +1,9 @@
 #pragma once
-#include "articulated.h"
+#include "support-sense.h"
 namespace active {
 struct Balance {
     double sprint=0,pace=0,rest=0,axis=0;
-    bool shuffle=false;
+    bool shuffle=false,armLead=false;
     V brake{};
     double landing=0;
     V disturbance{};
@@ -28,7 +28,8 @@ struct Balance {
         return lo<=hi;
     }
     template<class Gait>
-    void update(Dynamics& a,Row& q,Gait& m,bool stable,bool leading,V diff,V force,int point,bool brace,V target,V want,V speed,bool walk){
+    void update(Dynamics& a,Row& q,Gait& m,bool stable,SupportSense::Lead lead,V diff,V force,int point,bool brace,V target,V want,V speed,bool walk){
+        const bool leading=lead!=SupportSense::Lead::None;
         auto& sk=a.now;const auto& s=a.s;
         const double L=s.leg(),w=s.width;
         a.sprint=a.carry=0;
@@ -60,20 +61,30 @@ struct Balance {
         if(leading||m.recoveryFoot>=0)engaged=true;
         if(!engaged)return;
         if(leading)guided=true;
+        if(!leading&&armLead&&brace){
+            // A short-lever pull can leave forward momentum even
+            // below the commanded sprint speed. Seed the existing brake once.
+            sprint=std::max(sprint,Gait::ease((local(v).z-.48)/.76));
+        }
+        armLead=lead==SupportSense::Lead::UpperArm;
         brace=brace&&guided;
         const double risk=std::max(std::abs(d.x)/(w+.049),std::abs(d.z)/(.128*L));
         // Retain fast gait through a loaded deceleration. Once released
         // only measured momentum can ask for another catch step.
         const double intentSpeed=local(m.velocity).z;
+        const double reverse=armLead&&brace?Gait::ease((-intentSpeed-.85)/.75):0.;
         const double catchUp=Gait::ease((local(diff).z-.74*L)/(.68*L));
-        const double requested=brace&&leading?std::max(Gait::ease((intentSpeed-1.35)/.44),
-            sprint*catchUp):0;
+        // A shoulder or elbow grip has little free reach. Anticipate the
+        // extra support demand from forward and lateral travel.
+        const double demandSpeed=armLead?Gait::ease((std::hypot(local(m.velocity).x,std::max(0.,intentSpeed))-.85)/.75):0.;
+        const double requested=brace&&leading?std::max({Gait::ease((intentSpeed-1.35)/.44),
+            demandSpeed,sprint*catchUp}):0;
         sprint+=(requested-sprint)*(-std::expm1(-h/(requested>sprint?.08:leading?.79:.58)));
         const double run=a.sprint=brace?sprint:0;
         a.carry=.05;
         // If the pointer has slowed within reach, the arm can absorb the
         // remaining extension. Do not walk the pelvis all the way to the wrist.
-        const bool hand=point==sk.wrists[0]+1||point==sk.wrists[1]+1;
+        const bool hand=lead==SupportSense::Lead::Hand;
         const V gap=local(target-lever);
         const double stop=leading&&hand&&brace?Gait::ease((.55-local(m.velocity).length())/.40)*
             Gait::ease((.48*L-gap.length())/(.38*L))*Gait::ease(run/.06)*.60:0;
@@ -91,9 +102,12 @@ struct Balance {
         // heading. A one-sided load can yaw the pelvis even on a straight path.
         const double distance=std::hypot(path.x,path.z);
         if(!shuffle&&distance<.1*L)axis=a.q[3];
-        const bool reachOnly=m.quickReach&&distance<=s.upper+s.lower;
+        const bool reachOnly=lead!=SupportSense::Lead::UpperArm&&m.quickReach&&distance<=s.upper+s.lower;
         const double sideways=path.dot(spin(X,Y,axis)),depth=path.dot(spin(Z,Y,axis));
-        const bool across=hand&&!reachOnly&&std::abs(sideways)>std::abs(depth);
+        // A lateral upper-arm pull needs the same lead/trailing foot order
+        // as a hand pull, without the hand's free reaching distance.
+        const bool across=(lead==SupportSense::Lead::UpperArm||(hand&&!reachOnly))&&
+            std::abs(sideways)>std::abs(depth);
         const double armLength=s.upper+s.lower;
         const double track=hand&&!across?Gait::ease((std::abs(depth)-s.upper-s.lower)/L):0;
         const bool sidestep=across&&std::abs(offset.x)>.22*L;
@@ -174,11 +188,14 @@ struct Balance {
             // separation, then compensate for pelvis tilt and the yaw offset.
             if(leading&&stepping&&brace){
                 const V comSpeed=local(v);
-                const double command=std::clamp(intent.z+.48*reachOffset.z,-1.4*L,(1.4+1.42*run)*L);
+                // For a fast rear pull, leave room for a catch step behind
+                // the hips instead of saturating at the walking stride.
+                const double command=std::clamp(intent.z+.48*reachOffset.z,
+                    -(1.4+reverse)*L,(1.4+1.42*run)*L);
                 const double stride=(.5+.02*run)*m.duration*command+
                     .21*tau*(comSpeed.z-command)+.20*local(disturbance).z+
                     L*(.58*(a.q[5]-.03)+.070*a.v[5]);
-                goal.z=side*std::clamp(stride,-.265*L,(.30+.045*run)*L)+
+                goal.z=side*std::clamp(stride,-(.265+.08*reverse)*L,(.30+.045*run)*L)+
                     w*std::clamp(.68*steer-.14*a.v[3],-.33,.33);
                 const double lateral=(.48*m.duration*intent.x+.1*reachOffset.x)*(1.-.47*run);
                 goal.x=side*std::clamp(lateral+.25*tau*(comSpeed.x-intent.x)-
@@ -270,8 +287,8 @@ struct Balance {
         const double rescue=Gait::ease((tilt-.045)/.23);
         // Optional pelvis couple, never a force on the grip. Drop it as
         // the stance settles and let reach-only gestures stay compliant.
-        const double gain=std::min(1.,.09+.15*urgency+.24*rescue+.39*run+.15*coast+.3*buckle);
-        const double pitchGoal=.03+std::clamp(.04*cv.z,-.045,.045)-.052*run-.025*coast-.105*buckle;
+        const double gain=std::min(1.,.09+.15*urgency+.24*rescue+.39*std::max(run,reverse)+.15*coast+.3*buckle);
+        const double pitchGoal=.03+std::clamp(.04*cv.z,-.045,.045)-.052*(run-reverse)-.025*coast-.105*buckle;
         a.assist={brace?m.blend*gain:0,std::clamp(-.045*cv.x,-.04,.04),pitchGoal};
         V lean=local(disturbance);
         // Project the target onto the arm sphere. Yield at the knees for vertical shortfall.
@@ -322,7 +339,9 @@ struct Balance {
                 const double rate=std::clamp(3*height/L+.25*a.v[1],-.16,.20);
                 flex+=std::max(track,coast)*rate;
             }
-            if(across){
+            // During a backward shoulder or elbow pull the off-centre
+            // load can turn the body sideways before the next foot lands.
+            if(across||(armLead&&depth<0)){
                 // Aim ahead of lateral momentum and compensate for unequal hip heights.
                 if(following)roll+=std::clamp(local(v).x*tau*.24/L-.25*a.q[4],-.14,.14);
                 if(i==m.swing){

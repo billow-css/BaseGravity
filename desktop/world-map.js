@@ -33,7 +33,7 @@ function chainInput(r,g){
 }
 // Direct mapping of the fitted, symmetric joint centres. Only auxiliary
 // trunk markers and tail offsets use the local segment basis.
-function frame(r,g,p,tails=r.tails){
+function frame(r,g,p,tails=r.tails,chestAxis){
  const {waist,chest,pelvis,upper}=r.trunk;
  const map=new Map([[waist,p[20]],[upper[3],p[2]],[r.top,p[3]]]);
  const hip=mul(add(g.legs[0].a.r,g.legs[1].a.r),.5);
@@ -44,7 +44,7 @@ function frame(r,g,p,tails=r.tails){
   map.set(q,add(origin,add(mul(x,d[0]),add(mul(y,d[1]),mul(z,d[2])))));
  }
  for(const q of [pelvis,...tails])marker(q,p[0],hip,sub(p[4],p[12]),sub(p[20],p[0]));
- marker(chest,p[20],waist.r,sub(p[8],p[16]),sub(p[1],p[20]));
+ marker(chest,p[20],waist.r,chestAxis||sub(p[8],p[16]),sub(p[1],p[20]));
  for(let i=0;i<2;i++){
   const k=4+i*8;
   for(const [j,key] of ['a','b','c','d'].entries()){
@@ -53,6 +53,22 @@ function frame(r,g,p,tails=r.tails){
   }
  }
  return g.nodes.map(q=>map.get(q));
+}
+// Optional create-packet suffix. The 1.x particles store their previous
+// 120 Hz sample in old. Encode velocities in metres per second.
+function handoff(r,g,chestHeight,dt){
+ const out=[],{waist,upper}=r.trunk;
+ function mark(q){out.push(...q.p,...mul(sub(q.p,q.old),1/dt))}
+ function chest(k){
+  const up=sub(upper[3][k],waist[k]);
+  return add(waist[k],mul(up,chestHeight/Math.max(1e-8,len(up))))
+ }
+ mark(waist);mark({p:chest('p'),old:chest('old')});mark(r.top);
+ for(const i of [0,1])for(const limb of [g.legs[i],g.arms[i]])
+  for(const k of ['a','b','c','d'])mark(limb[k]);
+ out.push(...r.limitSettings().slice(0,24));
+ for(const q of r.tails)mark(q);
+ return out
 }
 function rotations(r,g,basis){
  const [chest,head,up,...arms]=basis,rot=new Map();
@@ -63,14 +79,18 @@ function rotations(r,g,basis){
   return [x,cross(z,x),z];
  }
  const {waist,upper}=r.trunk,neck=upper[3];
- rot.set(waist,frame(chest,sub(neck.p,waist.p)));
+ if(!waist.chestAxis)rot.set(waist,frame(chest,sub(neck.p,waist.p)));
  rot.set(neck,frame(head,up));
  for(const [i,{a,b,c,d}] of g.arms.entries()){
   const shoulder=frame(arms[i],sub(a.p,b.p));
   const upper=swing(axes,sub(b.r,a.r),[0,-1,0]).map(v=>applyR(shoulder,v));
   const fore=swing(upper,sub(c.r,b.r),sub(c.p,b.p));
   rot.set(a,upper);rot.set(b,fore);
-  rot.set(c,swing(fore,sub(d.r,c.r),sub(d.p,c.p)));
+  const angle=g.arms[i].tip.motionRoll;
+  const axis=unit(sub(c.p,b.p)),co=Math.cos(angle),si=Math.sin(angle);
+  const rolled=angle?fore.map(v=>add(add(mul(v,co),mul(cross(axis,v),si)),
+   mul(axis,(1-co)*v.reduce((x,a,j)=>x+a*axis[j],0)))):fore;
+  rot.set(c,swing(rolled,sub(d.r,c.r),sub(d.p,c.p)));
  }
  // Transport the lower limb frame through a turn. Rebuilding each bone
  // from world axes loses twist and flips the foot at a half turn.
@@ -188,6 +208,163 @@ function extract(m,r){
 }
 
  const setup=(...args)=>packet(...args).join(' ');
- return {fit,chainInput,frame,rotations,packet,setup,rigLimits,extract};
+ const fingerMotion={range:1,freeRange:.94,compliance:.6,stiffness:.32,friction:.32};
+ function stepHands(s,dt,fingers,drag,active,digits){
+  const {r,info,parts}=s;
+  if(!r.hands.digits.length)return;
+  for(const [i,f] of r.hands.digits.entries()){
+   const ref=active&&digits&&info.motion?digits[i]:null;
+   f.bend=ref?.bend||0;f.splay=ref?.fan||0;f.track=ref?.turns?ref:null
+  }
+  const resting=active&&['stand','seat','kneel','step','follow'].includes(r.drive.phase);
+  const amount=resting?clamp(r.drive.strength,0,1):0;
+  s.fingerTime+=dt;
+  const relax=-Math.expm1(-dt/.22);
+  for(const [i,key] of ['左手指','右手指'].entries()){
+   const hand=s.g.arms[i].d,part=parts[key];
+   const speed=clamp(len(sub(hand.p,hand.old))/dt,0,2.5);
+   part.speed+=(speed-part.speed)*(-Math.expm1(-dt/.13));
+   const load=active?clamp(info.palms[i]/34,0,1):0;
+   part.support+=(load-part.support)*(-Math.expm1(-dt/(load>part.support?.042:.18)));
+   for(const f of r.hands.digits)if(f.hand===hand){
+    const wave=.018*Math.sin(2.15*s.fingerTime+f.index*.6+i*1.8);
+    const natural=[.045,.062,.094,.125,.155][f.index]+wave+.022*part.speed;
+    const previous=f.idle||0;
+    f.idle=previous+(amount*natural-previous)*relax;
+   }
+  }
+  r.hands.step(dt,0,fingerMotion,fingers,true,active?drag?.arms:null,parts)
+ }
+ function handState(){
+  const part=()=>({...fingerMotion,speed:0,support:0});
+  return {parts:{左手指:part(),右手指:part()},fingerTime:0}
+ }
+ function handLimits(s,next){
+  for(const [i,key] of ['左手指','右手指'].entries()){
+   const [range,freeRange,compliance]=next.slice(24+3*i,27+3*i);
+   Object.assign(s.parts[key],{range,freeRange,compliance})
+  }
+ }
+// Shared by the main scene, Liver and the background classic worker.
+// Only the body integrates here. The native chain reads its solved markers.
+function installParts(r,reactor,input,config){
+ const arms=r.limits.filter(l=>!l.isLeg),legs=r.limits.filter(l=>l.isLeg);
+ const g={arms,legs};
+ if(r.hands.digits.length){
+  const hands={r,g,...handState()};
+  r.extensions.hands=(dt,fingers,drag)=>{
+   const next=r.limitSettings();
+   if(next!==hands.bands){handLimits(hands,next);hands.bands=next}
+   stepHands(hands,dt,fingers,drag,false,null)
+  }
+ }
+ const nodes=r.tails;
+ if(!nodes.length)return;
+ const body=[r.trunk.waist,r.trunk.chest,r.top];
+ for(const i of [0,1]){
+  const a=arms[i],l=legs[i];
+  body.push(l.a,l.a,l.b,l.b,l.c,a.a,a.b,a.c,a.d)
+ }
+ let api=null,failed=false;
+ function start(){
+  const shape=chainInput(r,g);
+  check(nodes.length>=2&&nodes.length<=128&&nodes.slice(1).every(q=>q.l>.001),'尾链尺寸');
+  api=reactor();
+  const data=[mean(legs,l=>l.l1+l.l2),r.top.radius,arms[0].d.radius,arms[1].d.radius,
+   nodes.length,...shape.flat()];
+  check(api.tailSetup(input(api,data))===nodes.length,'尾链初始化')
+ }
+ r.extensions.tail=(dt,drag,chain,soft,damping)=>{
+  const held=[drag,drag?.pair].find(d=>d&&nodes.includes(d.a));
+  const id=held?nodes.indexOf(held.a):0;
+  if(failed||Math.abs(dt-1/120)>1e-8||held?.rotation||held?.turning||
+     r.pose.fixed.size&&nodes.some(q=>r.pose.fixed.has(q))){
+   r.extensions.tailNative=false;return false
+  }
+  try{
+   if(!api)start();
+   const rotation=r.trunk.hips();
+   const data=[id,config.gain,...(held?.target||[0,0,0]),+(chain.floorContact!==false),
+    soft,damping,...rotation[0],...rotation[1],...rotation[2]];
+   for(const q of body)data.push(...q.p,...q.old);
+   for(const q of nodes)data.push(...q.p,...q.old);
+   const n=api.tailStep(input(api,data));
+   check(n===6*nodes.length+3,'尾链输出');
+   const values=new Float64Array(api.memory.buffer,api.result(),n);
+   check(values.every(Number.isFinite),'尾链数值');
+   for(const [i,q] of nodes.entries()){
+    const j=i*6,p=[values[j],values[j+1],values[j+2]];
+    q.old=i?p.map((x,k)=>x-dt*values[j+3+k]):q.p;
+    q.p=p
+   }
+   let parent=rotation;
+   for(const bone of chain.bones){
+    const {a,b}=bone;
+    bone.rotation=parent=swing(parent,b.delta,sub(b.p,a.p))
+   }
+   // A taut strand already has a classic reach constraint. For a free
+   // grab, pass the bounded native socket impulse to the next body step.
+   if(id&&!held.pull){
+    const impulse=[values[n-3],values[n-2],values[n-1]];
+    for(const {a} of legs)if(a.inv)a.old=sub(a.old,mul(impulse,.5*dt*a.inv))
+   }
+   r.extensions.tailNative=true;
+   return true
+  }catch(error){
+   failed=true;r.extensions.tailNative=false;
+   console.warn('尾链沿用兼容求解',error);
+   return false
+  }
+ }
+}
+// Use distinct landmarks for the wrist, palm, ankle and toe. A drag
+// handle alone cannot describe both ends of a frozen segment.
+function controls(s,drag,dt){
+ const {r,g}=s,turn=drag?.rotation,first=s.turn!==turn;
+ s.turn=turn;
+ if(!turn&&!r.pose.fixed.size)return null;
+ const {waist,upper,chest,pelvis}=r.trunk;
+ if(!s.markers){
+  const nodes=[pelvis,chest,upper[3],r.top];
+  for(const i of [0,1]){
+   const l=g.legs[i],a=g.arms[i];
+   nodes.push(l.a,l.b,l.c,l.d,a.a,a.b,a.d,null)
+  }
+  nodes.push(waist,g.arms[0].c,g.arms[1].c);
+  s.markers=new Map(nodes.map((q,i)=>[q,i]))
+ }
+ // Mute only the authored channel owned by each lock. Shared endpoints
+ // such as elbow and wrist do not claim another independent chain.
+ let frozen=0;
+ for(const q of r.pose.locks.keys()){
+  const id=s.ids.get(q);
+  if(id<2||q===upper[3])frozen|=2;
+  else if(id===2)frozen|=1;
+  else frozen|=((id-3)%6<3?12:16)<<(id>=9?3:0)
+ }
+ const packet=[r.pose.fixed.size,+!!turn,frozen];
+ function mark(q,p){
+  const id=s.markers.get(q);
+  check(Number.isInteger(id),'当前部件没有 2.0 锚点');
+  packet.push(id,...p);
+  if(id===0)packet.push(...sub(q.r,mul(add(g.legs[0].a.r,g.legs[1].a.r),.5)));
+  if(id===1)packet.push(...sub(q.r,waist.r))
+ }
+ for(const [q,p] of r.pose.fixed)mark(q,p);
+ if(turn){
+  r.pose.prepare(drag,dt);
+  mark(drag.a,drag.target);
+  packet.push(+first,...turn.frame[0],...turn.frame[1])
+ }
+ return packet
+}
+function blocked(r,drag,support,palms){
+ if(r.statue)return '雕像';
+ for(const q of r.pose.fixed.keys())if(!r.body.includes(q))return '附属链冻结';
+ if(support||palms?.size||drag?.pair)return '多点约束';
+ if((drag?.rotation||drag?.turning)&&!r.body.includes(drag.a))return '附属链旋转';
+ return ''
+}
+ return {fit,chainInput,frame,handoff,rotations,packet,setup,rigLimits,extract,controls,blocked,handState,stepHands,handLimits,installParts};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=worldMapping;

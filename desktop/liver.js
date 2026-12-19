@@ -66,7 +66,7 @@ function liverFrame(points,w,h,height){
  return {target,d:Math.max(.25,height*.15,radius*3.15*Math.max(1,h/w))}
 }
 function liverPreview(win,panel){
- const {startPart,finishPart,partEditor,draftChanged,startAccessory,exitDraft,finishDraft,syncAccessoryVisibility,deleteAccessoryButton,accessoryEditor,accessoryListPanel,navigate}=createLiverParts({
+ const {startPart,finishPart,partEditor,draftChanged,startAccessory,exitDraft,finishDraft,deleteAccessoryButton,accessoryEditor,accessoryListPanel,navigate}=createLiverParts({
   get button(){return button},
   get choose(){return choose},
   get draft(){return draft},
@@ -81,17 +81,18 @@ function liverPreview(win,panel){
   get renderParts(){return renderParts},
   get reveal(){return reveal},
   get run(){return run},
-  get scope(){return scope},
-  get search(){return search},
-  get selected(){return selected},
-  get session(){return session},
+  get scope(){return scope},get search(){return search},
+  get selected(){return selected},get session(){return session},
   get settings(){return settings},
   get showHint(){return showHint},
   get tab(){return tab},
   get updateCaption(){return updateCaption},
   set draft(value){draft=value},
   set redraw(value){redraw=value},
-  set tab(value){tab=value},
+  set tab(value){
+   if(tab===4&&value!==4){session.r.surface.setPreset('');view=session.prevView}
+   tab=value
+  },
   set scope(value){scope=value}
  });
  const {button,choose,select,reveal,renderParts,reflect,related,inspectMesh}=createLiverTree({
@@ -103,16 +104,14 @@ function liverPreview(win,panel){
   get inspect(){return inspect},
   get list(){return list},
   get meshSelection(){return meshSelection},
-  get meshTab(){return meshTab},
+  get meshTab(){return meshTab},get record(){return record},
   get navigate(){return navigate},
   get panel(){return panel},
   get partData(){return partData},
   get redraw(){return redraw},
   get rows(){return rows},
-  get scope(){return scope},
-  get search(){return search},
-  get selected(){return selected},
-  get session(){return session},
+  get scope(){return scope},get search(){return search},
+  get selected(){return selected},get session(){return session},
   get settings(){return settings},
   get startAccessory(){return startAccessory},
   get tab(){return tab},
@@ -149,11 +148,9 @@ function liverPreview(win,panel){
   get reflect(){return reflect},
   get related(){return related},
   get renderParts(){return renderParts},
-  get scope(){return scope},
-  get search(){return search},
+  get scope(){return scope},get search(){return search},
   get select(){return select},
-  get selected(){return selected},
-  get session(){return session},
+  get selected(){return selected},get session(){return session},
   get settings(){return settings},
   get startPart(){return startPart},
   get step(){return step},
@@ -178,8 +175,9 @@ function liverPreview(win,panel){
  inspector.open=true;
  const params=document.createElement('div');inspector.after(params);
  const controls={};
- for(const [name,items] of [['关节与驱动',['stiffness','friction','range','musclePower','autoRise']],['表面与衣物',['spring','dragF','cloth','softness']]]){
-  const group=document.createElement('details');group.open=items[0]==='stiffness';group.innerHTML='<summary>'+name+'</summary>';group.firstChild.prepend(lvIcon(items[0]==='stiffness'?'physics':'mesh'));params.append(group);
+ for(const [name,items] of [['关节与驱动',['stiffness','friction','musclePower','autoRise']],['三段式限位',['freeRange','compliance','range']],['表面与衣物',['spring','dragF','cloth','softness']]]){
+  const group=document.createElement('details');group.open=items[0]!=='spring';group.innerHTML='<summary>'+name+'</summary>';group.firstChild.prepend(lvIcon(items[0]==='spring'?'mesh':'physics'));params.append(group);
+  const band=items.includes('range')?liverBand(group,()=>session.values):null;
   for(const key of items){
    const src=$(key),row=document.createElement('label'),input=src.cloneNode(false),out=document.createElement('output');
    input.id='lv-'+key;input.disabled=false;input.hidden=false;
@@ -187,7 +185,7 @@ function liverPreview(win,panel){
    input.oninput=()=>{
     const value=input.type==='checkbox'?input.checked:+input.value;
     session.values[key]=value;out.textContent=input.type==='checkbox'?'':value+(key==='spring'?' N/m':'%');
-    tuneActor(session.r,session.values);redraw=true
+    band?.();tuneActor(session.r,session.values);redraw=true
    }
   }
  }
@@ -213,6 +211,7 @@ function liverPreview(win,panel){
   const r=next.r;r.surface.settings.g=session.r.surface.settings.g;
   applyChainSettings(r,session.chainConfig);tuneActor(r,session.values);
   r.drive.enabled=$('autoDrive').checked;
+  window.worldKernel?.dispose(session.r);window.worldKernel?.bind(next);
   gpu.upload(next.model,r,session.images);
   Object.assign(session,next,{manualParts:entries,surfaces:liverRegions(next.model)});run(false);steps=0;
   projected=[];redraw=true
@@ -222,7 +221,7 @@ function liverPreview(win,panel){
  function snapshot(){
   const chainConfig={...session.chainConfig};
   if(!Object.keys(chainConfig.joints||{}).length)delete chainConfig.joints;
-  return JSON.stringify({title:$('assetTitle').value,accessories:session.accessories,namedParts:session.namedParts,manualParts:session.manualParts,chainConfig,custom:session.custom,values:session.values,active:$('autoDrive').checked})
+  return JSON.stringify({...meshVisibility(session.model.mats),favorites:session.favorites,faceBindings:session.faceBindings,title:$('assetTitle').value,accessories:session.accessories,namedParts:session.namedParts,manualParts:session.manualParts,chainConfig,custom:session.custom,values:session.values,active:$('autoDrive').checked})
  }
  function modified(){return !!session&&(snapshot()!==baseline||draftChanged())}
  function updateCaption(){
@@ -242,7 +241,7 @@ function liverPreview(win,panel){
   if(draft||!history[index])return;
   const item=JSON.parse(history[cursor=index]);
   $('assetTitle').value=item.title;
-  session.accessories=item.accessories;syncAccessoryVisibility();session.namedParts=item.namedParts;activePart=null;
+  session.faceBindings=item.faceBindings;session.favorites=item.favorites;session.accessories=item.accessories;applyMeshVisibility(session.model.mats,item);session.namedParts=item.namedParts;activePart=null;
   if(JSON.stringify(item.manualParts)!==JSON.stringify(session.manualParts))rebind(item.manualParts);
   session.chainConfig=item.chainConfig;session.custom=item.custom;
   applyChainSettings(session.r,session.chainConfig);renderParts();
@@ -262,7 +261,7 @@ function liverPreview(win,panel){
  const tabs=document.createElement('div');tabs.className='lvTabs';
  tree.firstElementChild.replaceWith(tabs);
  const search=tree.querySelector('input');search.placeholder='搜索部件或骨骼';
- const labels=['部件','骨骼','物理','网格'],meshTab=3;
+ const labels=['部件','骨骼','物理','网格','表情'],meshTab=3;
  const meshSelection=new Set(),collapsed=new Set();
  let draft=null,activePart=null;
  const addPart=button('＋ 添加部件',()=>startPart());addPart.id='lvAddPart';
@@ -274,8 +273,10 @@ function liverPreview(win,panel){
  const searchBar=document.createElement('div');searchBar.className='lvSearch';search.before(searchBar);searchBar.append(lvIcon('search'),search);
  let tab=0,partData,scope=null;
  const tabButtons=labels.map((label,i)=>{
-  const b=lvTool(document.createElement('button'),['part','bone','physics','mesh'][i],label,label);tabs.append(b);
-  b.onclick=()=>{if(tab!==i)navigate(i,tab===meshTab||i===meshTab?[]:[...selected])};return b
+  const b=lvTool(document.createElement('button'),['part','bone','physics','mesh','expression'][i],label,label);tabs.append(b);
+  b.onclick=()=>{if(tab===i)return;
+   if(i===4){session.prevView=view;view={az:0,el:0,d:Math.max(.85,session.r.top.radius*6),target:session.r.top.p.slice()}}
+   navigate(i,tab>=meshTab||i>=meshTab?[]:[...selected])};return b
  });
  const settings=document.createElement('div');settings.id='lvParts';
  inspector.replaceWith(settings);
@@ -325,14 +326,14 @@ function liverPreview(win,panel){
    if(!a||!b||Math.min(a[2],b[2])<.04)return;
    ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0]+.01,b[1]);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()
   }
-  density.hidden=!flags[0]||tab===1||tab===meshTab;
-  if(flags[1])for(const cap of r.capsules){
+  density.hidden=!flags[0]||tab===1||tab>=meshTab;
+  if(flags[1]&&tab!==4)for(const cap of r.capsules){
    const a=c.project(cap.a.p),b=c.project(cap.b.p),width=cap.r*(a[3]+b[3]);
    line(a,b,'#30afc777',width+2);line(a,b,'#aecedf66',width)
   }
   projected=model.bones.map((_,i)=>c.project(bonePoint(i)));
   focus.disabled=!selected.size&&!meshSelection.size;
-  if(flags[0]&&tab!==meshTab)for(const highlight of [false,true])projected.forEach((p,i)=>{
+  if(flags[0]&&tab<meshTab)for(const highlight of [false,true])projected.forEach((p,i)=>{
    if(selected.has(i)!==highlight||p[2]<.04||!visibleBone(i))return;
    const group=partData.byBone[i];
    const color=highlight?'#ff962f':hover===group?'#fff':tab===2?({'软体':'#31dd9a','链条':'#bc89ff','刚体关联':'#57a3ff','待绑定':'#ff6464'}[group.type]||'#b7c2ce'):'#86e3f2aa',parentId=model.bones[i].parent,parent=projected[parentId]&&visibleBone(parentId)?projected[parentId]:null;
@@ -372,8 +373,8 @@ function liverPreview(win,panel){
   for(let i=0;i<n;i++){
    const grip=demo?demo():grab;
    if(grip===false){run(false);break}
-   s.advance(1/120,true);
-   previewGrip.step(r,1/120,s.settings.g,grip,assist.checked);
+   if(window.worldKernel)window.worldKernel.preview(r,grip,previewGrip,assist.checked);
+   else{s.advance(1/120,true);previewGrip.step(r,1/120,s.settings.g,grip,assist.checked)}
    steps++
   }
   s.sync();s.floorContacts(n/120);s.display(true);redraw=true
@@ -408,6 +409,7 @@ function liverPreview(win,panel){
  const hint=document.createElement('span');hint.className='lvHint';hint.hidden=true;viewport.append(hint);
  let hover=null,pendingHover=null;
  function pickPart(x,y){
+  if(tab===4)return -1;
   if(tab!==1){
    const c=view.cam,w=viewport.clientWidth,h=viewport.clientHeight;
    const dir=unit(add(c.forwardV,add(mul(c.rightV,(x-w/2)/(h*1.25)),mul(c.upV,(h/2-y)/(h*1.25)))));
@@ -486,14 +488,13 @@ function liverPreview(win,panel){
   const r=rig(model,true);r.scale=a.r.scale;r.surface=hybridSurface(model,r,a.args[2]);
   r.surface.settings.g=a.r.noGravity?0:+$('grav').value;
   gpu.upload(model,r,a.args[2]);selected=new Set();meshSelection.clear();
-  draft=null;activePart=null;session={r,model,namedParts:liverNamedParts(a.profile.namedParts,model.bones),accessories:accessoryList(model.mats,parts,a.profile.accessoryGroups),surfaces:liverRegions(model),roles,images:a.args[2],manualParts:model.manualParts||[],values:liverSettings(a.profile),custom:structuredClone(a.profile.customGroups||{}),chainConfig:structuredClone(a.profile.chainConfig||{})};
-  experiments.setStage(session.values.driveStage);
-  session.hiddenAccessories=new Set(session.accessories.flatMap(item=>item.ids).filter(id=>model.mats[id].hidden));
+  draft=null;activePart=null;session={r,model,faceBindings:Array.isArray(a.profile.faceBindings)?a.profile.faceBindings.slice(0,24):[],favorites:Array.isArray(a.profile.favorites)?a.profile.favorites.filter(k=>model.presets?.has(k)):[],namedParts:liverNamedParts(a.profile.namedParts,model.bones),accessories:accessoryList(model.mats,parts,a.profile.accessoryGroups),surfaces:liverRegions(model),roles,images:a.args[2],manualParts:model.manualParts||[],values:liverSettings(a.profile),custom:structuredClone(a.profile.customGroups||{}),chainConfig:structuredClone(a.profile.chainConfig||{})};
+  window.worldKernel?.bind({r,model});experiments.setStage(session.values.driveStage);
   applyChainSettings(r,session.chainConfig);
   for(const [key,input] of Object.entries(controls)){
    if(input.type==='checkbox')input.checked=session.values[key];else input.value=session.values[key];input.oninput()
   }
   history=[];cursor=0;baseline=snapshot();record();tab=0;search.value="";scope=null;renderParts();reset.click();choose([]);overlay.focus();raf=requestAnimationFrame(frame);
   return session
- },close(){draft=null;canvas.liverHighlight=null;showHint(null);cancelAnimationFrame(raf);if(session)gpu.remove(session.r);session=pointer=grab=rows=projected=null;list.replaceChildren()}}
+ },close(){draft=null;canvas.liverHighlight=null;showHint(null);cancelAnimationFrame(raf);if(session){window.worldKernel?.dispose(session.r);gpu.remove(session.r)}session=pointer=grab=rows=projected=null;list.replaceChildren()}}
 }

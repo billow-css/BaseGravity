@@ -73,10 +73,9 @@ function poseControls(group,reference=()=>null){
  return {locks,fixed,freeze,thaw,hold,begin,rotate,prepare,steer}
 }
 const jointPresets={
- loose:{stiffness:8,friction:12,range:100},
- natural:{stiffness:28,friction:32,range:94},
- firm:{stiffness:78,friction:68,range:58}
+ loose:{stiffness:8,friction:12,range:100,freeRange:88,compliance:85},
+ natural:{stiffness:28,friction:32,range:100,freeRange:94,compliance:60},
+ firm:{stiffness:78,friction:68,range:58,freeRange:96,compliance:18}
 };
-const neckLimits={turn:65,side:36,forward:48,back:40};
 // Massless finger joints inherit the animated wrist. Their transforms are
 // shared by CPU contact queries, gloves, pads and the rendered mesh.

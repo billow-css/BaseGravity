@@ -31,7 +31,7 @@ struct FallRecovery {
         return impulse>.2*h*a.now.mass*g;
     }
     double back=0,front=0,side=0;
-    int route=0;
+    enum Direction {Unknown,Back,Front} direction=Unknown;
     bool interrupted=false;
     void sample(const Dynamics& a,bool grounded){
         const auto& sk=a.now;
@@ -45,7 +45,7 @@ struct FallRecovery {
         back=bearing&&up>.24?back+h:0;
         front=grounded&&(bearing||knees)&&up<-.24?front+h:0;
         side=bearing&&std::abs(up)<=.24?side+h:0;
-        route=back>.12?1:front>.12?2:side>.25?(knees?2:1):0;
+        direction=back>.12?Back:front>.12?Front:side>.25?(knees?Front:Back):Unknown;
     }
 };
 }

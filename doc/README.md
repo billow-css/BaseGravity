@@ -9,14 +9,18 @@
 | 目录 | 文档 | 内容边界 |
 | --- | --- | --- |
 | `technical/` | [PARS 2.0 验收规范](technical/pars-2.0.md) | 16 项实验、逐手评分、独立的高速判定和能力档案 |
+| `technical/` | [VMD 姿态优化与主世界接入](technical/pose-lab.md) | 阶段 0–4 的复现命令、短窗检查、肩带与胸腰协同、动作标注、主世界兼容轨迹、2.0 原生驱动和 D 层执行诊断 |
+| `technical/` | [表情控制器 2.0](technical/expressions.md) | PMX 基准表、拖动求解、收藏和自定义拖动区域 |
 | `technical/` | [物理体系](technical/physics.md) | 当前求解机制、近似、局限和复现实验 |
 | `technical/` | [Kernel 2.0 架构审计](technical/kernel-audit.md) | 桌面与沙盒的区别、牵引手感、辅助力矩和测试盲区 |
 | `technical/` | [支撑协同互动台](technical/support-planner.md) | K6.4 与 K6.5 的规划、诊断、换姿交接和四向跌倒对照 |
 | `technical/` | [独立实验与编号对照](technical/kernel-lab.md#k6-目录与旧编号) | [K0–K5 基线](technical/kernel-lab.md#复现)、K6 七项职责、复现命令与测量结果 |
-| `technical/` | [内核接入](technical/kernel.md) | 主世界内核切换、运行时依赖及最小示例。编译见[内核构建](../kernel/README.md) |
+| `technical/` | [内核接入](technical/kernel.md) | 按角色分配求解器、运行时依赖及最小示例。编译见[内核构建](../kernel/README.md) |
 | `development/` | [源码结构](development/source-layout.md) | 函数拆分、加载顺序、构建与维护规则 |
 | `development/` | [开发路线图](development/roadmap.md) | 唯一的任务与优先级清单，含待验收和暂缓项 |
 | `development/` | [完成记录](development/completed.md) | 原有实现及历史验证记录，不代表本次重新验收或发布 |
+| `design/` | [姿态优化求解器](design/pose-optimization.md) | VMD 跨体型让位、动作意图、有限肌力、连续轨迹与原型验证路线，理论稿 |
+| `design/` | [桌面工作区与快捷键](design/workspace.md) | Work 与 Explore、侧边抽屉、快捷键与 Liver 首版布局，已本地实施 |
 | `design/` | [动作创作提案](design/animation-workflow.md) | 姿势库、摄影、录制、约束和动画导出的候选方案 |
 | `design/` | [主动控制设计](design/active-control.md) | 单臂、足底接触、预测迈步、下肢驱动、全身协调、连续步态实验及自行与引领设计草案 |
 | `design/` | [统一柔性代理提案](design/flexible-proxy.md) | 第二代刚体—软体统一拓扑与多层服装传力方案，尚未实现或验收 |

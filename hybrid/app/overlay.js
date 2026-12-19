@@ -7,7 +7,6 @@ function overlay() {
       $("colliders").checked ||
       $("support").checked ||
       $("skeleton").checked ||
-      mouthHover ||
       pointer ||
       jawDrag?.second ||
       sim.pose.locks.size ||
@@ -93,22 +92,7 @@ function overlay() {
         "#ee7930",
       );
     }
-  if (mouthHover || pointer?.corner || pointer?.centerLip || jawDrag?.second) {
-    for (const corner of sim.surface.handles) {
-      const active =
-        corner === (pointer?.corner || mouthHover?.corner) ||
-        corner === jawDrag?.corner ||
-        corner === jawDrag?.second?.corner;
-      spot(
-        { p: corner.point() },
-        active ? 4 : 2.5,
-        active ? "#0fa980" : "#385df1",
-        "white",
-      );
-    }
-    if (sim.surface.jaw)
-      spot({ p: sim.surface.jaw.point() }, 2.5, "#385df1", "white");
-  } else if (pointer) {
+  if (pointer && !pointer.corner) {
     const { x, y } = pointer,
       d = sim.surface.hook?.hit.d || cam.dist;
     const rad =

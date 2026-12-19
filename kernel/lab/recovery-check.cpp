@@ -23,12 +23,28 @@ static void equivalentAngles(Shape s){
         }
     }
 }
+static void sideRoll(Shape s){
+    Support b(s,"idle");
+    auto& plan=b.planner;
+    plan.mode=2;
+    b.posture.busy=b.posture.recovering=true;
+    // The side roll used to pass the entry check, then cancel itself
+    // because hypot(roll,pitch) overstates inclination in this chart.
+    b.q[4]=-1.24;b.q[5]=-2.27;
+    b.now.build(s,b.q);
+    plan.observe(b,-1,{},{},true);
+    require(plan.action==Rise,"side roll cancelled a direct rise");
+    b.q[4]=0;b.q[5]=3.1;
+    b.now.build(s,b.q);
+    plan.observe(b,-1,{},{},true);
+    require(plan.guarding(),"inversion should still trigger protection");
+}
 int main(){
     Shape s{};s.fitted=s.mobile=s.tracking=true;
     bool t,p;
     if(!(std::cin>>s.width>>s.shoulder>>s.back>>s.neck>>s.head>>s.upper>>s.lower
          >>s.thigh>>s.shin>>s.ankle>>s.toe>>s.wrist>>s.handRadius>>s.waistHeight>>t>>p))return 2;
-    equivalentAngles(s);
+    equivalentAngles(s);sideRoll(s);
     Support a(s,"idle");
     a.predictive=a.adaptive=a.responsive=true;a.braceEnabled=false;
     Tail tail;Cloth cloth;Garment patch;

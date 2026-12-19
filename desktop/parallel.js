@@ -1,21 +1,27 @@
 "use strict";
 // Classic file:// scripts cannot rely on fetch, cross-origin isolation or a
 // build step. Bind the same two binary modules in each worker.
-function rigWorkerSource(){
+function rigWorkerBindings(){
  const deps={add,sub,mul,dot,len,unit,cross,mix,mid,clamp,applyR};
  return ['"use strict";',
   ...Object.entries(deps).map(([name,f])=>'const '+name+'='+f+';'),
-  ...Object.entries({axes,jointPresets,neckLimits}).map(([name,v])=>'const '+name+'='+JSON.stringify(v)+';'),
+  ...Object.entries({axes,jointPresets,neckLimits,jointCalibration}).map(([name,v])=>'const '+name+'='+JSON.stringify(v)+';'),
   'const solverBytes='+JSON.stringify(solverBytes)+';',
   typeof createSurfaceKernel==='function'&&typeof physicsBytes==='string'
    ?'const physicsBytes='+JSON.stringify(physicsBytes)+';'+[physicsInstance,createSurfaceKernel,createRigKernel,createBVHKernel].join('\n')+'\ncreateSurfaceKernel.bindLayers='+createSurfaceKernel.bindLayers+';'
    :'const createRigKernel=undefined,createSurfaceKernel=undefined,createBVHKernel=undefined;',
   frame,carryBlend,meshPicker,instantiateSolver,
   'const {rig,hybridSurface,collisionMesh,contactPlanes}=instantiateSolver(solverBytes,{createRigKernel,createSurfaceKernel,createBVHKernel});',
-  '('+rigWorkerMain+')();'].join('\n')
+ ].join('\n')
+}
+function rigWorkerSource(){
+ const auto=typeof createWorldKernel==='function'&&typeof worldModuleData==='string';
+ const parts=auto?[worldMapping,createWorldKernel,'const worldModuleData='+JSON.stringify(worldModuleData)+';']:[];
+ return [rigWorkerBindings(),...parts,'('+rigWorkerMain+')();'].join('\n')
 }
 function rigWorkerMain(){
  const rigs=new Map(),meshes=new Map();
+ const kernel=typeof createWorldKernel==='function'?createWorldKernel(true):null;
  function mesh(item){
   let m=meshes.get(item.id);
   if(item.model){
@@ -33,6 +39,7 @@ function rigWorkerMain(){
     r.scale=job.scale;
     r.surface=hybridSurface(job.model,r,[],job.mask);
     r.materials=job.model.mats;r.shapes=job.model.presets;
+    if(job.automatic)kernel?.bind({r,model:job.model});
     rigs.set(job.id,r)
    }
    const r=rigs.get(job.id);
@@ -40,9 +47,12 @@ function rigWorkerMain(){
    const s=r.surface;
    Object.assign(s.settings,job.settings,{g:job.noGravity?0:g});
    r.materials.forEach((m,i)=>m.hidden=job.hidden[i]);
+   const fields=s.fieldKeys;
+   if(job.fields.length!==fields.length||job.fields.some((k,i)=>k!==fields[i]))
+    s.configureFields(job.fields);
    if(s.presetName!==job.preset){
     if(job.blend)r.shapes.set(job.preset,job.blend.flatMap(k=>r.shapes.get(k)));
-    s.setPreset(job.preset);
+    s.setPreset(job.preset,1,job.blend);
     if(job.blend)r.shapes.delete(job.preset)
    }
    // On handoff reconstruct the reference pose before cloth integration.
@@ -113,7 +123,7 @@ function createRigPool(){
     group.forEach((a,i)=>{
      const r=a.r;
      const s=r.surface;
-     if(versions.get(r)!==stamp[i][0]||r.statue||r.pose.fixed.size||s.outputVersion!==stamp[i][1]){
+     if(versions.get(r)!==stamp[i][0]||r.useWorld&&r.drive.enabled||r.statue||r.pose.fixed.size||s.outputVersion!==stamp[i][1]){
       lane.rigs.set(id(a),-1);return
      }
      if(results){
@@ -134,10 +144,10 @@ function createRigPool(){
    try{
     const jobs=group.map(a=>{
      const key=id(a),{bones,data,nv,faces,mats,jaw,corners,upper,presets}=a.model,r=a.r,s=r.surface;
-     const model=lane.rigs.has(key)?null:{bones,data,nv,faces,mats,jaw,corners,upper,presets,manualParts:a.model.manualParts};
+     const model=lane.rigs.has(key)?null:{bones,data,nv,faces,mats,jaw,corners,upper,presets,expressionCatalog:a.model.expressionCatalog,manualParts:a.model.manualParts};
      const dynamics=lane.rigs.get(key)===s.outputVersion?null:s.captureDynamics();
-     return {id:key,model,scale:r.scale,previous:dynamics?s.out:null,mask:model?s.alphaMasks:null,dynamics,
-      noGravity:r.noGravity,blend:a.shapes?.length>1?a.shapes:null,settings:s.settings,preset:s.presetName,hidden:mats.map(m=>m.hidden),state:r.snapshot(),peers:a.peers.map(b=>geometry(lane,b)),
+     return {id:key,model,automatic:!!r.useWorld,scale:r.scale,previous:dynamics?s.out:null,mask:model?s.alphaMasks:null,dynamics,
+      noGravity:r.noGravity,fields:s.fieldKeys,blend:a.shapes?.length>1?a.shapes:null,settings:s.settings,preset:s.presetName,hidden:mats.map(m=>m.hidden),state:r.snapshot(),peers:a.peers.map(b=>geometry(lane,b)),
       samples:a.samples.map(({a,b,t,radius})=>[r.P.indexOf(a),r.P.indexOf(b),t,radius])}
     });
     lane.worker.postMessage({jobs,steps,g,dt,props:props.map(p=>geometry(lane,p)),
@@ -147,7 +157,7 @@ function createRigPool(){
  }
  function start(actors,active,props,platform,steps,g,dt=steps/120){
   if(disabled)return null;
-  const eligible=actors.filter(({r})=>r!==active&&!r.action?.clip&&!r.statue&&!r.pose.fixed.size&&!r.surface.hook);
+  const eligible=actors.filter(({r})=>r!==active&&!(r.useWorld&&r.drive.enabled)&&!r.action?.clip&&!r.statue&&!r.pose.fixed.size&&!r.surface.hook);
   if(!eligible.length)return null;
   const groups=Array.from({length:Math.min(max,eligible.length)},()=>[]);
   try{while(lanes.length<groups.length)create()}catch(e){disable(e);return null}

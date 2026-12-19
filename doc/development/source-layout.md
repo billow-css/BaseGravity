@@ -2,7 +2,7 @@
 
 [项目首页](../../README.md) · [文档目录](../README.md) · [内核构建](../../kernel/README.md)
 
-更新于 2026-12-19。本文对应函数拆分后的工作区。
+更新于 2026-12-20。本文对应函数拆分后的工作区。
 
 项目源代码单文件上限为 500 行。`npm run check:source` 检查网页入口、JavaScript、C++、头文件和样式；`npm test` 自动执行同一检查。检查包含生成的 JavaScript；`node_modules`、模型及二进制资产不在检查范围内。
 
@@ -12,11 +12,17 @@
 | --- | --- |
 | `index.html` | 最小 HTML 入口、样式引用及经典脚本加载顺序；不再内嵌应用界面。 |
 | `platforms/macos/`、`platforms/windows/` | 桌面包装器与平台分发说明；生成包位于 Git 忽略的 `platforms/dist/`。 |
-| `desktop/shell.js`、`desktop/shell.css` | 运行时 DOM 骨架、必须保留的设置控件及基础界面样式。桌面动作工具栏由 `desktop/park.js` 创建。 |
+| `desktop/shell.js`、`desktop/shell.css` | 运行时 DOM 骨架、必须保留的设置控件及基础界面样式。桌面工作区由 `desktop/park.js` 和 `desktop/park/workspace.js` 装配。 |
 | `src/pmx.js`、`tools/import.js` | PMX 解析与 VRM / GLB / FBX 转换。 |
 | `hybrid/` | WebGL 2 绘制、拾取、动作数据与应用交互。 |
 | `desktop/` | 场景、模型库、工作区、Liver 与内核宿主桥接。 |
 | `kernel/` | JavaScript / C++ 求解源码和编译工具。 |
+| `kernel/pose/calibration.cjs` | [关节基准](../technical/pose-lab.md#关节标定与复核)供 C 层和 Liver、主世界宿主共用。`tools/joint-header.cjs` 生成两代原生模块引用的 `kernel/lab/joint-calibration.h`。`wrist.cjs` 提取腕部参考系，`joint-review.cjs` 区分直接测量与骨架拟合。 |
+| `kernel/pose/` | [VMD 实验](../technical/pose-lab.md)的命令入口 `lab.cjs`、只读适配 `trace.cjs` 与独立几何求解 `geometry.cjs`。短窗求解、帧间检测、结果对照分别在 `window.cjs`、`sweep.cjs` 和 `report.cjs`。`clavicle.cjs` 负责肩带协同，`torso.cjs` 处理胸腰关节范围、相对运动和跨部位碰撞复查。 |
+| `kernel/pose/intent-lab.cjs` | [动作意图实验](../technical/pose-lab.md#阶段-3-动作意图与跨体型)读取 PMX 和 VMD，估算掌面并导出结果。`gesture.cjs` 生成合成对照，`relations.cjs` 处理事件推断和标注，`routes.cjs` 生成手臂路径，`cross.cjs` 将锁骨双轴和双臂抱胸路径联合检查，`intent.cjs` 检查意图、关节和连续碰撞。 |
+| `kernel/pose/build-preview.cjs` | [独立动作预览](../technical/pose-lab.md#阶段-4-整段离线预览)的生成入口。`clip.html`、`clip-view.cjs` 与 `preview-skin.cjs` 负责交互和绘制，`clip-worker.cjs` 与 `clip-cache.cjs` 负责后台任务和本机缓存。 |
+| `kernel/pose/execution.cjs` | [D 层物理执行](../technical/pose-lab.md#d-层物理执行)连接主世界动作采样、2.0 实例和蒙皮。`kernel/lab/motion-trace.h` 提供逐步观察，`execution-audit.cjs` 计算偏离并选峰，`execution-view.cjs` 负责回放、定位和实测标记。 |
+| `kernel/pose/sequence.cjs` | `reference.cjs` 与 `palm.cjs` 负责绑定和离线采样。`pmx-motion.cjs` 处理标准 PMX 父级、附加变换与腿部 IK，`pmx-skin.cjs` 将原始骨骼矩阵和预览修正组合。`sequence.cjs` 协调重叠窗口和动作事件，`path.cjs` 定义打包、重采样和循环变换，`audit.cjs` 复核最终曲线及回退结果。`hand-shell.cjs` 提取手指碰撞代理，`clearance.cjs` 规划大幅动作绕行，`clearance-audit.cjs` 检查深穿与回退条件。 |
 | `tools/`、`tests/` | 生成器、代码约束与程序化回归。 |
 | `doc/`、`licenses/` | 文档、任务规划和依赖许可。 |
 
@@ -49,7 +55,7 @@
 
 `index.html` 不包含旧版按钮、面板或内联样式。运行时结构集中在 `desktop/shell.js`，基础样式在 `desktop/shell.css`；无需通过保留旧 HTML 按钮来间接执行应用动作。
 
-- 播放、重置、推力、导入、视角复位等真实按钮由 `desktop/park.js` 创建，通过 `runAppAction(id)` 执行动作。修改入口布局或删除这些按钮，改对应桌面构建代码。
+- 播放、重置、推力、导入、视角复位等真实按钮由 `desktop/park.js` 和 `desktop/park/workspace.js` 创建，通过 `runAppAction(id)` 执行动作。修改入口布局或删除这些按钮，改对应桌面构建代码。
 - `actions.js` 负责动作分发，键盘操作继续调用业务函数。`bindAppButton(id)` 只绑定存在的 shell 按钮；保留的姿态及 VMD 按钮也允许省略。
 - shell 保留视口、画布、文件输入、参数输入及面板容器。这些节点仍被应用读取和桌面面板使用，修改时同步调整调用者，不能直接当作无用布局删除。
 - 创建 DOM 的脚本必须先于 `hybrid/app.js` 执行。保持同步经典脚本加载，支持 `file://` 离线打开，不额外请求 HTML 片段。
@@ -58,8 +64,11 @@
 ## 桌面界面
 
 - `desktop/park.js`：工作区布局、工具栏和检查器初始化。
-- `desktop/park/pov.js`：POV 鼠标与准星控制器。
+- [工作区](../../desktop/park/workspace.js)管理 Work、Explore、抽屉、视口显示、键盘焦点和世界控制。样式在 `desktop/workspace.css`，显示模式与 Liver 共用 `desktop/liver-icons.js` 中的图标。
+- [时间轴](../../desktop/park/timeline.js)将动作播放控件接入 `hybrid/motion.js`。RAW 和 OUTPUT 使用离线警告，[实时采样](../../kernel/pose/live-strip.cjs)通过 `world-frame.cjs` 加入动作包。
+- `desktop/park/pov.js` 管理 Explore 鼠标与准星。
 - `desktop/park/context.js`：静态资产属性及角色上下文菜单。
+- [配件分组与显隐](../../desktop/groups.js)维护普通配件、备用材质、场景和资产档案的显隐字段。Liver 网格页和对象菜单共用这一规则。
 - `desktop/liver.js`：Liver 会话、历史记录、预览相机和模拟循环。
 - `desktop/liver/parts.js`：部件与配件的创建、修改及草稿提交。
 - `desktop/liver/tree.js`：骨骼、部件与网格树和选择操作。
@@ -73,7 +82,7 @@ Liver 模块通过会话的访问器读取和更新当前状态，支持撤销�
 
 ### Kernel 2.0 独立实验
 
-[`kernel/lab/`](../../kernel/lab/) 的原生实验入口独立运行。主世界通过 `world.cpp` 复用 K6 头文件，`world-contact.h` 接入场景接触。下表按职责定位源码。核查实际运行路径见[架构审计](../technical/kernel-audit.md)，运行命令见[验证入口](../../kernel/README.md#验证入口)。
+[`kernel/lab/`](../../kernel/lab/) 的原生实验入口独立运行。主世界通过 `world.cpp` 复用 K6 头文件，`world-contact.h` 接入场景接触，[world-manipulation.h](../../kernel/lab/world-manipulation.h) 处理身体旋转和固定点，回归见 [world-manipulation.test.cjs](../../tests/world-manipulation.test.cjs)。下表按职责定位源码。核查实际运行路径见[架构审计](../technical/kernel-audit.md)，运行命令见[验证入口](../../kernel/README.md#验证入口)。
 
 | 职责 | 文件与用途 |
 | --- | --- |
@@ -82,21 +91,32 @@ Liver 模块通过会话的访问器读取和更新当前状态，支持撤销�
 | K6.2 三维传力 | `body3.cjs` 构建节点并映射蒙皮，`body3.cpp` 运行弹性支撑试验。三维向量见 `vector3.h` |
 | K6.3 落地与限位 | `drop.cjs` 和 `drop.cpp` 负责无支架节点落地。沙盒的 `joint-envelope.h` 负责联合限位，`arm-contact.h` 处理手臂及可选腿部自接触 |
 | K6.4 主动控制 | `articulated.h` 负责广义坐标、质量矩阵、驱动和接触。`active.cpp`、`walk.cpp` 分别验证单步和连续换撑。`compliance.h` 处理让位及旧跟步路径，`motion.h` 为两种跟步控制共用方向、步时与步幅规划，`traction.h` 负责物理牵引，`stance-plan.h` 依据支撑预测修正落脚、承重交接和制动，`traction-check.cjs` 对照四档控制、辅助开关、输入频率及左右手持续牵引 |
-| K6.4 与 K6.5 交接 | `support-sense.h` 估算承重及余量，`support-planner.h` 筛选动作，`support-coordinator.h` 生成关节参考。`planner-check.cjs` 验证轨迹与换姿，`protection-check.cjs` 和 `protection-check.cpp` 对照四向跌倒。见[协同说明](../technical/support-planner.md) |
+| K6.4 与 K6.5 交接 | `support-sense.h` 统一跟步与保护使用的抓点分类，估算承重及余量，`support-planner.h` 筛选动作，`support-coordinator.h` 生成关节参考。`planner-check.cjs` 验证轨迹与换姿，`protection-check.cjs` 和 `protection-check.cpp` 对照四向跌倒。见[协同说明](../technical/support-planner.md) |
 | K6.5 姿势与恢复 | `active.cpp` 另含标准代理低位恢复。`support.cjs` 拟合并重定向，`support.cpp` 运行低位对照，`support-control.h` 协调支撑、让位和步态，`attention.h` 提供站姿及头颈注视目标，`posture.h` 管理沙盒换姿 |
 | K6.6 柔性资产 | `tail-playback.cjs` 单向回放，`tail-contact.h` 联合求解。`cloth-contact.h` 和 `garment-contact.h` 处理双层试片及局部曲面，`garment-map.cjs` 提取局部资产。`outfit-map.cjs`、`outfit-surface.h`、`outfit.cpp` 负责整衣映射、接触与离线校正 |
 | K6.7 实时与装配 | `sandbox.html`、`sandbox-view.js` 收集输入并显示。`sandbox.cjs` 管理本机服务，`sandbox-engine.cjs` 负责会话和状态解码，`sandbox.cpp` 推进原生求解。`assembly.cpp`、`assembly.cjs` 负责离线装配，`integration.cjs`、`output.cjs` 核对并隔离各次报告 |
 
+### 主世界动作适配
+
+- [动作面板](../../hybrid/motion.js)管理角色的 VMD 时钟与播放选项。[动作宿主](../../desktop/motion.js)管理排队、取消、重新规划和轨迹采样。页面通过 `desktop/parallel.js` 共用离线内核绑定。
+- [后台入口](../../kernel/pose/world-worker.cjs)重建角色副本，和独立预览共同使用[动作规划](../../kernel/pose/plan-track.cjs)处理可选源骨架、标注、整段求解与复核。[生成器](../../tools/build-motion.cjs)将依赖打包为 `desktop/motion-data.js`。
+- [经典驱动](../../kernel/js/rig/animation.js)处理 1.x 轨迹与外力。[2.0 采样器](../../kernel/pose/world-frame.cjs)使用[共享正向运动学](../../kernel/pose/forward.cjs)、[摆腿时机估计](../../kernel/pose/landing.cjs)和[上身方向前瞻](../../kernel/pose/upper-frame.cjs)，与规划脚本一起由 `npm run build:motion` 打包。
+- [VMD 目标与收步](../../kernel/lab/vmd-motion.h)、[动作控制](../../kernel/lab/vmd-servo.h)和[肌肉增益与功率分配](../../kernel/lab/motor-gains.h)由 `npm run build:world` 编译。[接入测试](../../tests/world-motion.test.cjs)检查两套内核、后台批次、局部打断、暂停和卸载。
+
 ### 主世界切换
 
-- `desktop/world-map.js` 供原生试验的 Node 宿主和浏览器共享尺寸拟合、限位及蒙皮映射。局部衣片提取仅供试验使用。
-- `desktop/world-data.js` 由 `npm run build:world` 生成。`desktop/world.js` 管理角色实例、单批次后台求解和回退。`desktop/world-panel.js` 在工作区装配后挂接选项与偏好。
-- `kernel/js/rig/chains.js` 的 `stepChains` 供主世界 2.0 复用 1.x 的其他附属链。主尾链由 `kernel/lab/tail-contact.h` 与 2.0 骨架共同求解。更新此入口需要重建 `solver.wasm` 与离线副本。
+- `desktop/world-map.js` 供原生试验的 Node 宿主和浏览器共享尺寸拟合、限位及蒙皮映射。主世界与 Liver 通过 `desktop/world.js` 按角色选择身体求解器，复用 `world-map.js` 中的手指控制与被动尾链适配。交接回归见 [world-auto.test.cjs](../../tests/world-auto.test.cjs)。局部衣片提取仅供试验使用。
+- [三段式弹性回正](../../kernel/js/rig/bands.js)供经典骨架和两套内核的手指使用。[2.0 联合限位](../../kernel/lab/joint-envelope.h)处理主体冲量与结构边界。`desktop/liver/inspector.js` 显示分区角度并同步改动，回归见 [joint-bands.test.cjs](../../tests/joint-bands.test.cjs) 和 [world-kernel.test.cjs](../../tests/world-kernel.test.cjs)。
+- `kernel/js/rig/joints.js` 处理经典上臂转向，`kernel/lab/articulated.h` 与 `arm-contact.h` 处理 2.0 上臂范围和直臂牵引。主世界共用 `kernel/js/rig/skin.js` 的掌面朝向与捩骨蒙皮，回归见 `tests/arm-swivel.test.cjs`。
+- `desktop/world-data.js` 由 `npm run build:world` 生成。`desktop/world.js` 管理角色实例、单批次后台求解和回退。[兼容姿势交接](../../kernel/lab/world-handoff.h)由 [交接测试](../../tests/world-handoff.test.cjs)与 [世界测试](../../tests/world-kernel.test.cjs)共用的 [样本](../../tests/world-fixture.cjs)验证。`desktop/world-panel.js` 在工作区装配后挂接选项与偏好。
+- [PMX 解析](../../src/pmx.js)定义基准表和模型目录。[脸颊与鼻翼求解](../../kernel/js/surface/facial.js)、[面部区域索引与唇部求解](../../kernel/js/surface/regions.js)由 `surface/morphs.js` 引入。[表情界面](../../desktop/expressions.js)在对象菜单与 Liver 前加载，负责分组、选择互斥、预览和绑定。
+- `hybrid/app/face.js` 将表情手势转换成头部局部锚点和视平面目标。`kernel/js/rig/traction.js` 解析表情与附属链的支撑、力臂和行程，供经典积分与 `desktop/world.js` 共用。2.0 的传力入口在 `kernel/lab/world.cpp` 和 `traction.h`。
+- `kernel/js/rig/chains.js` 的 `stepChains` 供主世界 2.0 复用 1.x 的其他附属链。主动模式下主尾链与身体联合求解。被动时由 [passive-tail.h](../../kernel/lab/passive-tail.h) 以 1.x 身体为运动边界复用同一个尾链求解器。更新此入口需要重建 `solver.wasm` 与离线副本。
 - `desktop/scene.js`、`desktop/studio.js` 负责注册与释放。`hybrid/app/frame.js` 协调渲染和固定步长。接口及限制见[主世界双内核](../technical/kernel.md#主世界双内核)。
 
 ### 桌面物理源码
 
-- `rig/`：姿态锁定、手指、头颈、附属链、脊柱、蒙皮、雕像、注视、动画兼容、起身、支撑、平衡、碰撞、关节、抓取及积分步进。单臂试验在 [arm-drive.js](../../kernel/js/rig/arm-drive.js) 中实现，支撑估计、捕获点与步长限制见 [footing.js](../../kernel/js/rig/footing.js)，髋膝踝试验见 [leg-drive.js](../../kernel/js/rig/leg-drive.js)，步态协调见 [coordination.js](../../kernel/js/rig/coordination.js)，六阶段速度适配和蹬地见 [pace.js](../../kernel/js/rig/pace.js)，注视和头颈待机见 [attention.js](../../kernel/js/rig/attention.js)，手指交互与待机见 [hands.js](../../kernel/js/rig/hands.js)。
+- `rig/`：姿态锁定、手指、头颈、附属链、脊柱、蒙皮、雕像、注视、动画兼容、起身、支撑、平衡、碰撞、关节、抓取及积分步进。单臂试验在 [arm-drive.js](../../kernel/js/rig/arm-drive.js) 中实现，支撑估计、捕获点与步长限制见 [footing.js](../../kernel/js/rig/footing.js)，髋膝踝试验见 [leg-drive.js](../../kernel/js/rig/leg-drive.js)，步态协调见 [coordination.js](../../kernel/js/rig/coordination.js)，六阶段速度适配和蹬地见 [pace.js](../../kernel/js/rig/pace.js)，注视和头颈待机见 [attention.js](../../kernel/js/rig/attention.js)，手指交互、待机与 VMD 逐指节驱动见 [hands.js](../../kernel/js/rig/hands.js)。[手指测试](../../tests/finger-motion.test.cjs)覆盖不同节数、局部限位、拇指第 0 节、快速张手、手势接管与快照恢复。
 - E5 隔离实验（仅用于测试），地面姿势匹配、等待与起身退避见 [posture.js](../../kernel/js/rig/posture.js)，承压、落座、双手前放、收腿和脚部待机见 [seat.js](../../kernel/js/rig/seat.js)，分段起身见 [rise-route.js](../../kernel/js/rig/rise-route.js)。由 [posture-kernel.cjs](../../tests/posture-kernel.cjs) 单独组合；桌面内核不加载这三个片段。
 - `surface/`：形态键、外力、布料、层间接触、局部接触、显示输出及拾取。动态衣物接触分别见 [garment.js](../../kernel/js/surface/garment.js) 和 [garment.h](../../kernel/native/garment.h)。
 

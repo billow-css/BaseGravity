@@ -34,7 +34,7 @@ for(const portable of [false,true])test('limited single-arm pull and release '+p
 });
 // Isolate the same source used in WASM. Fixed vertical upper arm, unit wrist
 // mass and horizontal forearm. Project only its length after each impulse.
-const motor=new Function(read('kernel/js/rig/math')+'\n'+read('kernel/js/rig/pose').split('// Each pose anchor')[0]+read('kernel/js/rig/arm-drive')+';return armMotor')();
+const motor=new Function('jointCalibration',read('kernel/js/rig/math')+'\n'+read('kernel/js/rig/pose').split('// Each pose anchor')[0]+read('kernel/js/rig/arm-drive')+';return armMotor')(require('../kernel/pose/calibration.cjs').joints);
 for(const hz of [60,120,240])test('fixed upper arm yields and recovers at '+hz+' Hz',()=>{
  const dt=1/hz,point=(p,inv)=>({p,old:p.slice(),inv});
  const a=point([0,-.3,0],0),b=point([0,0,0],0),c=point([.3,0,0],1);

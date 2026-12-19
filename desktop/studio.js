@@ -13,11 +13,7 @@ window.studio=(()=>{
  const preview=liverPreview(win,panel);
  title.lastElementChild.onclick=()=>$('cancelEdit').click();
  win.oncancel=e=>{e.preventDefault();$('cancelEdit').click()};
- const modes=[
-  ['线框','M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10M3 17l9-5 9 5M12 2v10'],
-  ['实体','M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10M13 13l7-4v7l-7 4z'],
-  ['渲染','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 11a6 6 0 0 1 5-5M8 19c7 0 11-4 11-11']
- ];
+ const modes=viewportStyles;
  function icon(label,path,fn){
   const b=document.createElement('button');b.type='button';b.title=label;b.setAttribute('aria-label',label);
   b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" stroke-linejoin="round" stroke-width="1.6"><path d="'+path+'"/></svg>';
@@ -33,7 +29,7 @@ window.studio=(()=>{
   const b=icon(i?'碰撞体':'骨骼','',()=>{
    preview.flags[i]=!preview.flags[i];b.setAttribute('aria-pressed',preview.flags[i]);preview.refresh()
   });
-  b.innerHTML=$('view-'+id).innerHTML;return b
+  b.replaceChildren($('view-'+id).querySelector('svg').cloneNode(true));return b
  });
  const expand=document.createElement('button');
  title.lastElementChild.before(expand);
@@ -51,7 +47,13 @@ window.studio=(()=>{
   b.setAttribute('aria-pressed','true');
   b.onclick=()=>b.setAttribute('aria-pressed',!win.classList.toggle(cls))
  }
- win.querySelector('.lvViewportBar').prepend(tools);
+ // Give the preview canvas its own measured area, clear of both tool rows.
+ const viewport=win.querySelector('.lvViewport'),bar=viewport.querySelector('.lvViewportBar');
+ const centerPane=document.createElement('div');centerPane.className='lvCenter';
+ viewport.before(centerPane);bar.prepend(tools);
+ centerPane.append(bar,viewport,viewport.querySelector('.lvTransport'));
+ bar.setAttribute('role','group');bar.setAttribute('aria-label','预览视图');
+ win.querySelector('.lvTree').append(win.querySelector('.lvCreate'));
  expand.onclick=()=>{
   if(!win.classList.toggle('lvMax'))move(parseFloat(win.style.left),parseFloat(win.style.top));
   sizeLabel()
@@ -86,25 +88,26 @@ window.studio=(()=>{
  $('modelLibrary').after(actions);
  const report=e=>msg(e.message||String(e),5000);
  let editing,busy=false;
- const partsFor=a=>Object.fromEntries(a.model.mats.flatMap((m,i)=>m.size&&!m.expressionLayer&&/帽|镜|眼鏡|飾|饰|围巾|手套|リボン|アクセ|メガネ|髪留|マフラー|goggles|glasses|scarf|ribbon|bracelet|necklace|earring|hairpin|accessor|backpack|belt|glove|pendant|ヘッドホン|headphone|choker|hat/i.test(m.label+' '+m.english)?[[i,m.label]]:[]));
+ const partsFor=a=>Object.fromEntries(a.model.mats.flatMap((m,i)=>m.size&&!m.defaultHidden&&!m.expressionLayer&&/帽|镜|眼鏡|飾|饰|围巾|手套|リボン|アクセ|メガネ|髪留|マフラー|goggles|glasses|scarf|ribbon|bracelet|necklace|earring|hairpin|accessor|backpack|belt|glove|pendant|ヘッドホン|headphone|choker|hat/i.test(m.label+' '+m.english)?[[i,m.label]]:[]));
  function expressions(a,keys){
   const map=a.model.presets,s=a.r.surface;
-  if(keys.some(k=>!map?.has(k)))return false;
+  if(!Array.isArray(keys))return false;
+  keys=expressionSelection(a.model,keys);
   const name=keys.length>1?'BG:'+JSON.stringify(keys):keys[0]||'';
   if(keys.length>1)map.set(name,keys.flatMap(k=>map.get(k)));
-  const ok=s.setPreset(name);
+  const ok=s.setPreset(name,1,keys);
   if(keys.length>1)map.delete(name);
   if(ok){a.shapes=keys;scene.pool?.invalidate(a.r)}
   return ok
  }
  function apply(a,profile){
-  a.profile=profile;tune(a);
+  a.profile=profile;tune(a);a.r.surface.configureFields(profile.faceBindings);
   a.r.noGravity=!!profile.noGravity;
-  a.model.mats.forEach((m,i)=>m.hidden=!!profile.hidden?.includes(i));
+  applyMeshVisibility(a.model.mats,profile);
   expressions(a,profile.shapes||[]);a.query=null;dirty=true
  }
  function describeAsset(a){
-  return {...a.profile,noGravity:!!a.r.noGravity,hidden:a.model.mats.flatMap((m,i)=>m.hidden?[i]:[]),shapes:a.shapes||[]}
+  return {...a.profile,noGravity:!!a.r.noGravity,...meshVisibility(a.model.mats),shapes:a.shapes||[]}
  }
  function place(r,card,opt,pov){
   const a=scene.actors.find(x=>x.r===r);
@@ -128,6 +131,7 @@ window.studio=(()=>{
  function edit(a,copy=false){
   if(editing||busy)return;
   window.closeLibrary();window.povMouse.leave();held.clear();
+  if(a.detached)applyMeshVisibility(a.model.mats,a.profile);
   editing={a,copy,running};mode(false);panel.hidden=false;
   $('assetTitle').value=a.title+(copy?' 副本':'');
   $('autoDrive').checked=copy?a.r.drive.enabled:!!a.profile.active;
@@ -147,6 +151,7 @@ window.studio=(()=>{
  };
  function replaceBinding(a,next){
   const old=a.r,{r,model}=next,images=a.args[2];
+  const clip=!a.detached&&old.action.clip,layer=clip?.layer,bytes=layer?.motion;
   if(!a.detached){
    const previous=old.snapshot(),state=r.snapshot();
    for(let i=0;i<old.body.length;i++)state.points[i]=previous.points[i];
@@ -165,10 +170,14 @@ window.studio=(()=>{
    for(const sample of a.samples){
     sample.a=r.P[old.P.indexOf(sample.a)];sample.b=r.P[old.P.indexOf(sample.b)]
    }
+   if(clip){window.motionCompatibility?.dispose(old);r.action.clip=clip}
    window.worldKernel?.dispose(old);
    gpu.remove(old);gpu.upload(model,r,images,true);a.query=null;
   }
-  a.model=a.args[0]=model;a.r=a.args[1]=r;window.worldKernel?.bind(a);dirty=true
+  a.model=a.args[0]=model;a.r=a.args[1]=r;window.worldKernel?.bind(a);dirty=true;
+  // Start only after the scene owns the replacement and apply() has
+  // installed its saved material visibility and joint limits.
+  if(bytes)return ()=>window.motionCompatibility?.attach(r,clip,bytes,layer.enabled,layer.waiting)
  }
  $('saveEdit').onclick=async()=>{
   const {a,copy}=editing;
@@ -176,9 +185,8 @@ window.studio=(()=>{
   if(!preview.finishDraft())return;
   const {parts,accessoryGroups}=accessoryProfile(editing.preview.accessories);
   const {namedParts,roles,values:physics,manualParts,chainConfig,custom:customGroups}=editing.preview;
-  const profile={...describeAsset(a),parts,accessoryGroups,namedParts,roles,physics,manualParts,chainConfig,customGroups,active:$('autoDrive').checked};
-   const restored=editing.preview.hiddenAccessories;
-   profile.hidden=profile.hidden.filter(id=>!restored.has(id)||Object.hasOwn(parts,id));
+  const profile={...describeAsset(a),favorites:editing.preview.favorites,faceBindings:editing.preview.faceBindings,parts,accessoryGroups,namedParts,roles,physics,manualParts,chainConfig,customGroups,active:$('autoDrive').checked};
+  Object.assign(profile,meshVisibility(editing.preview.model.mats));
    $('saveEdit').disabled=$('cancelEdit').disabled=true;
   try{
    const changed=JSON.stringify(manualParts)!==JSON.stringify(a.model.manualParts||[]);
@@ -186,7 +194,7 @@ window.studio=(()=>{
    const portrait=a.draft?preview.portrait():null;
    const card=await lib.saveProfile(a.r.assetId,{...portrait,title:$('assetTitle').value.trim()||a.title,profile},copy);
    const first=a.draft;
-   if(replacement)replaceBinding(a,replacement);
+   const reattach=replacement&&replaceBinding(a,replacement);
    let synced=0;
    if(a.detached&&!first&&!copy){
     // The library edits a separate rig. Keep each placed instance's pose,
@@ -194,22 +202,30 @@ window.studio=(()=>{
     for(const actor of scene.actors){
      if(actor.r.assetId!==card.id)continue;
      const {driveStage,musclePower,autoRise}=physics;
-     actor.profile={...actor.profile,active:profile.active,
+     const previous=a.model.mats,next=editing.preview.model.mats;
+     actor.model.mats.forEach((m,i)=>{
+      if(!!previous[i].hidden!==!!next[i].hidden)m.hidden=!!next[i].hidden
+     });
+     actor.query=null;
+     actor.profile={...actor.profile,parts,accessoryGroups,active:profile.active,favorites:profile.favorites,faceBindings:profile.faceBindings,
       physics:{...actor.profile?.physics,driveStage,musclePower,autoRise}};
      scene.pool?.invalidate(actor.r);
-     tuneDrive(actor.r,physics);
+     actor.r.surface.configureFields(profile.faceBindings);
+     tuneDrive(actor.r,physics);liverSyncBands(actor,a.profile,profile);
      actor.r.drive.enabled=profile.active;
-     actor.r.wake();synced++
+     actor.r.action.clip?.layer?.refresh();actor.r.wake();synced++
     }
    }else if(!a.detached){
-    a.r.assetId=card.id;a.title=card.title;apply(a,profile);a.r.drive.enabled=profile.active;scene.pool?.invalidate(a.r)
+    a.r.assetId=card.id;a.title=card.title;apply(a,profile);
+    if(reattach)reattach();else a.r.action.clip?.layer?.refresh();
+    a.r.drive.enabled=profile.active;scene.pool?.invalidate(a.r)
    }
    finish();
    if(first){
     const wasPOV=player;install(...a.args,scene.actors.length>0);storedModel=a.args;
     place(a.r,card,{},wasPOV)
    }
-   msg('已保存 · '+card.title+(synced?' · 已同步 '+synced+' 个场景角色的驱动':'')+
+   msg('已保存 · '+card.title+(synced?' · 已同步 '+synced+' 个场景角色':'')+
     (profile.active&&physics.driveStage===5?' · 连续步态已开启':''),2600)
   }catch(e){$('lvSelected').textContent='保存失败 · '+e.message;report(e)}finally{$('saveEdit').disabled=$('cancelEdit').disabled=false}
  };
@@ -267,7 +283,7 @@ window.studio=(()=>{
    }
    if(platform)scene.toggle(platform);
    scene.activate(scene.actors[data.selected]);restoreView(v);mode(false);driveUI();window.refreshCast();
-   msg('场景已打开 · 按 K 继续模拟',3000)
+   msg('场景已打开 · 点击「继续」恢复模拟',3000)
   }finally{busy=false}
  }
  $('writeScene').onclick=()=>{
@@ -286,7 +302,7 @@ window.studio=(()=>{
   const id=e.dataTransfer.getData('application/x-basegravity');
   if(!id)return false;
   if(loading||editing||busy||!stage.contains(e.target))return true;
-  const rect=stage.getBoundingClientRect(),d=ray(e.clientX-rect.left,e.clientY-rect.top);
+  const d=ray(...xy(e));
   const point=add(cam.eye,mul(d,d[1]<-.1?Math.min(12,-cam.eye[1]/d[1]):3));
   loadModel(id,[],{append:true,passive:true,point,view:view()});return true
  }

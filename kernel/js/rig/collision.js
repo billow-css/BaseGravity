@@ -6,7 +6,10 @@
  }
  cap(top,top,top.radius,'head');
  cap(L.h,R.h,.112,'pelvis');cap(pelvis,waist,waist.radius,'pelvis');
- cap(L.a,R.a,.091,'thorax');cap(chest,chest,.16,'thorax');
+ // Optional offline calibration, applied before pair filtering and packing.
+ const radius=geometry?.chestRadius??.16;
+ if(!Number.isFinite(radius)||radius<=0)throw Error('Invalid chest radius');
+ cap(L.a,R.a,.091,'thorax');cap(chest,chest,radius,'thorax');
  cap(chest,n,.09,'thorax');cap(waist,n,waist.radius,'thorax');
  cap(waist,chest,waist.radius,'thorax');
  for(const t of sides){
@@ -79,7 +82,7 @@
  // bending plane when a limb is parallel to the torso's forward axis.
  const stops=[],springs=[];
  for(const {a,b,c,d,l1,l2,isLeg} of limits){
-  stops.push({a,b:c,l:0,k:.72,l1,l2,angle:isLeg?2.36:2.48});
+  stops.push({a,b:c,l:0,k:.72,l1,l2,angle:isLeg?jointCalibration.knee[1]:jointCalibration.elbow[1]});
   springs.push({a,b:c,stop:stops.at(-1),l:(l1+l2)*(isLeg?.97:.91),k:isLeg?.002:.001});
   // Keep the tip's orientation weakly coupled to the upper segment.
   springs.push({a,b:d,l:len(sub(a.r,d.r))*.95,k:.0006});

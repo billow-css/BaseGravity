@@ -15,8 +15,8 @@ function viewportFPS(viewport){
  }
  return {sample,reset}
 }
-function renderer(canvas){
- const gl=canvas.getContext('webgl2',{antialias:true,alpha:false});
+function renderer(canvas,{antialias=true}={}){
+ const gl=canvas.getContext('webgl2',{antialias,alpha:false});
  if(!gl)throw Error("浏览器未开启 WebGL 2，请使用新版 Safari 或 Edge 并开启硬件加速");
  function program(v,f){
   let p=gl.createProgram();

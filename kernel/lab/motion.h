@@ -58,10 +58,13 @@ struct Motion {
         end=stopping?V{}:V{side*x*.5,0,side*z*.5-a.s.width*turn*.5};
         phase=wait=0;airborne=false;coast=0;
     }
-    void update(Dynamics& a,Row& goal,int point,V target,double clock,bool leadBody=false,bool responsive=false,const V* pull=nullptr,bool brace=false){
+    void update(Dynamics& a,Row& goal,int point,V target,double clock,bool grabbed,bool responsive,const V* pull=nullptr,bool brace=false){
         auto& sk=a.now;
         const double leg=a.s.leg();
-        const bool leading=leadBody||point==sk.wrists[0]+1||point==sk.wrists[1]+1;
+        const auto lead=SupportSense::lead(sk,grabbed?point:-1,responsive);
+        const bool leading=lead!=SupportSense::Lead::None;
+        // A shoulder or elbow pull loads the trunk before a full arm can extend.
+        const bool leadBody=lead==SupportSense::Lead::Body||lead==SupportSense::Lead::UpperArm;
         auto plane=[](V v){v.y=0;return v;};
         const V forward=plane(sk.body.z),right=plane(sk.body.x);
         // The solver also uses point 1 for an empty grip. Only a real
@@ -97,7 +100,7 @@ struct Motion {
         level+=(ease((want.length()/leg-.28)/.94)-level)*(-std::expm1(-h/.17));
         if(!stable){swing=last=-1;blend=coast=0;vector={};}
         if(pull&&(leading||balance.engaged||blend>0||recoveryFoot>=0)){
-            balance.update(a,goal,*this,stable,leading,diff,*pull,point,brace,target,want,speed,walk);
+            balance.update(a,goal,*this,stable,lead,diff,*pull,point,brace,target,want,speed,walk);
             return;
         }
         if(swing<0&&stable&&(walk||coast>0||vector.length()>.02)&&a.load[0]+a.load[1]>230){
@@ -161,7 +164,7 @@ struct Motion {
                 goal[j]+=roll;goal[j+4]-=roll;
                 goal[j+1]+=pitch+.5*flex;goal[j+2]+=flex;
                 goal[j+3]+=pitch-.5*flex+.03*blend;
-                if(point!=sk.wrists[i]+1){
+                if(point<sk.shoulders[i]||point>sk.wrists[i]+1){
                     goal[j+5]-=pitch*1.35;
                     goal[j+6]+=.22*level*lift;
                 }

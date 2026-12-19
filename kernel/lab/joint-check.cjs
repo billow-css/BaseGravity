@@ -1,4 +1,5 @@
 'use strict';
+const {joints:J}=require('../pose/calibration.cjs');
 const assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
@@ -22,13 +23,13 @@ async function trial(bin,model,id,offset){
    if(i===20)base=Array.from(a.slice(13+3*id,16+3*id));
    const q=angles;
    assert(q.every(Number.isFinite));
-   const use=[Math.hypot(q[20]/(q[20]>0?.92:.44),q[21]/.48,q[22]/.54),
-    Math.hypot(q[25]/(q[25]>0?48:40),q[26]/36)*180/Math.PI];
+   const use=[Math.hypot(q[20]/J.spine[q[20]>0?1:0],q[21]/J.lean[1],q[22]/J.turn[1]),
+    Math.hypot(q[25]/J.neck[q[25]>0?1:0],q[26]/J.neckSide[1])];
    for(const side of [0,1]){
     const j=side*7,k=side*5;
-    use.push(Math.hypot(q[31+k]/57,q[32+k]/26)*180/Math.PI,
-     Math.hypot(q[9+j]/34,q[10+j]/18)*180/Math.PI);
-    assert(q[8+j]>=0&&q[8+j]<=2.36&&q[12+j]>=0&&q[12+j]<=2.48,'hinge exceeded');
+    use.push(Math.hypot(q[31+k]/J.wrist[1],q[32+k]/J.wristSide[1]),
+     Math.hypot(q[9+j]/J.ankle[1],q[10+j]/J.ankleSide[1]));
+    assert(q[8+j]>=0&&q[8+j]<=J.knee[1]&&q[12+j]>=0&&q[12+j]<=J.elbow[1],'hinge exceeded');
    }
    peak=Math.max(peak,...use);
    minimum=Math.min(minimum,Math.hypot(...[0,1,2].map(k=>a[34+k]-a[52+k])));

@@ -18,7 +18,8 @@ struct SupportPlanner {
     int mode=0,action=Hold,previous=-1,priorMask=0,priorHands=0,priorGoal=-1,revision=0;
     bool transferAssist=false,retry=true,following=false,autoRise=true;
     double lostBalance=0;
-    int recovery=0,reserved=0;
+    bool recovery=false;
+    int reserved=0;
     double age=0,stationary=0,shock=0,cooldown=0;
     // A planned reach has a finite travel time. Do not redirect both
     // arms every time an impact changes a single contact sample.
@@ -64,8 +65,7 @@ struct SupportPlanner {
         // One controller owns the whole grip, swing and braking sequence.
         // A moving support can briefly put the capture point outside the
         // measured hull. That is not an instruction to re-aim the foot.
-        const bool leading=point==sk.wrists[0]+1||point==sk.wrists[1]+1||
-            (a.responsive&&point>=0&&point<=2);
+        const bool leading=SupportSense::lead(sk,point,a.responsive)!=SupportSense::Lead::None;
         const bool prior=following;
         if(!drive||low||a.posture.busy||guarding())following=false;
         else if(leading)following=true;
@@ -75,7 +75,11 @@ struct SupportPlanner {
         const bool lost=down||b.air>.15||lostBalance>.05;
         const bool tailContact=a.posture.recovering&&b.air>.26&&b.air<.55&&
             a.q[1]<.6*L&&b.velocity.length()<1.2&&FallRecovery::supportedTail(a);
-        const bool falling=a.posture.busy?(b.tilt>(a.posture.recovering?2.55:1.12)||(b.air>.26&&!tailContact)):(following?lost:hazard>=1||(!low&&down));
+        // Near side-lying, roll and pitch are coupled. Their Euclidean
+        // norm can report an inversion even while the pelvis rolls upright.
+        const bool tipped=a.posture.recovering?sk.body.y.y<std::cos(2.55):b.tilt>1.12;
+        const bool falling=a.posture.busy?(tipped||(b.air>.26&&!tailContact)):
+            (following?lost:hazard>=1||(!low&&down));
         age+=h;
         bool event=prior!=following||previous!=point||priorMask!=b.mask||priorHands!=b.occupied||
             priorGoal!=a.posture.wanted||(force-lastForce).length()>12||
@@ -100,12 +104,11 @@ struct SupportPlanner {
         // pose is reached via a loaded stand unless interrupted.
         const bool landed=emergency&&grounded>.07&&
             (stationary>.15||(action==Rest&&b.velocity.length()<.6));
-        // Recover via a real low support. No guessed weight on the feet.
-        recovery=0;
-        if(autoRise&&drive&&landed&&retry&&point<0&&stationary>.46&&cooldown<=0&&
-           std::max(std::abs(a.q[4]),std::abs(a.q[5]))<2.28)recovery=fall.route;
+        // A fall direction selects how to brace, never a low pose request.
+        recovery=autoRise&&drive&&!a.posture.busy&&landed&&retry&&point<0&&stationary>.46&&cooldown<=0&&
+            std::max(std::abs(a.q[4]),std::abs(a.q[5]))<2.28&&fall.direction!=FallRecovery::Unknown;
         const bool requested=a.posture.wanted!=a.posture.current;
-        const int goal=recovery?recovery:a.posture.busy?a.posture.to:low?0:a.posture.wanted;
+        const int goal=recovery?0:a.posture.busy?a.posture.to:low?0:a.posture.wanted;
         const bool ready=low?(a.posture.current==1?((b.mask&64)&&a.load[6]>110):
             ((b.mask&12)&&a.load[2]+a.load[3]>110)):
             (b.mask&3)==3&&a.load[0]>45&&a.load[1]>45&&a.motion.swing<0&&b.tilt<.16;

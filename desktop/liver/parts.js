@@ -58,19 +58,23 @@ function finishDraft(){
   const item={name,ids:[...state.meshSelection]};
   state.session.accessories=state.session.accessories.map(old=>old===state.draft.original?item:{name:old.name,ids:old.ids.filter(id=>!state.meshSelection.has(id))}).filter(entry=>entry.ids.length);
   if(!state.draft.original)state.session.accessories.push(item);
-  state.draft=null;syncAccessoryVisibility();state.record();exitDraft();return true
+  restoreRemovedRegions(state.draft.original);state.draft=null;state.record();exitDraft();return true
  }
 
-function syncAccessoryVisibility(){
-  const registered=new Set(state.session.accessories.flatMap(item=>item.ids));
-  for(const id of state.session.hiddenAccessories)state.session.model.mats[id].hidden=registered.has(id);
+function restoreRemovedRegions(item){
+  if(!item)return;
+  const registered=new Set(state.session.accessories.flatMap(entry=>entry.ids));
+  for(const id of item.ids)if(!registered.has(id)){
+   const m=state.session.model.mats[id];
+   m.hidden=!!m.defaultHidden
+  }
   state.redraw=true
  }
 
 function deleteAccessoryButton(item,compact=false){
   const remove=state.button('',()=>{
    state.session.accessories=state.session.accessories.filter(entry=>entry!==item);
-   state.draft=null;syncAccessoryVisibility();state.record();
+   state.draft=null;restoreRemovedRegions(item);state.record();
    if(state.tab===state.meshTab){state.renderParts();state.inspect()}else state.inspect();
    state.updateCaption()
   });
@@ -110,5 +114,5 @@ function navigate(next,ids=[],part=null){
   state.renderParts();state.choose(ids,null,null,part);
   state.reveal(state.list.querySelector('[aria-selected=true]'))
  }
- return {startPart,finishPart,partEditor,draftChanged,startAccessory,exitDraft,finishDraft,syncAccessoryVisibility,deleteAccessoryButton,accessoryEditor,accessoryListPanel,navigate};
+ return {startPart,finishPart,partEditor,draftChanged,startAccessory,exitDraft,finishDraft,deleteAccessoryButton,accessoryEditor,accessoryListPanel,navigate};
 }

@@ -14,16 +14,19 @@ function updateControls(values) {
     btn.setAttribute("aria-pressed", String(selected));
     if (selected) $("profileName").textContent = btn.textContent;
   }
-  const deg = (x) => Math.round((x * jointValues.range) / 100) + "°";
+  const deg = (x) => {
+    const end = x * jointValues.range / 100;
+    return Math.round(end * jointValues.freeRange / 100) + "°→" + Math.round(end) + "°";
+  };
   $("angles").textContent =
-    "目标角度 · 手肘 " +
-    deg((2.48 * 180) / Math.PI) +
+    "自然 → 极限 · 手肘 " +
+    deg((jointCalibration.elbow[1] * 180) / Math.PI) +
     " · 膝盖 " +
-    deg((2.36 * 180) / Math.PI) +
+    deg((jointCalibration.knee[1] * 180) / Math.PI) +
     "\n手腕 " +
-    deg(57) +
+    deg(jointCalibration.wrist[1]*180/Math.PI) +
     " · 脚踝 " +
-    deg(34) +
+    deg(jointCalibration.ankle[1]*180/Math.PI) +
     "\n转头 " +
     deg(neckLimits.turn) +
     " · 侧倾 " +

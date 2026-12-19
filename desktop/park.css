@@ -272,36 +272,21 @@
 .park[data-theme=light] input[type=checkbox]:before{background:white}
 
 /* Workspace geometry: the canvas occupies only the available viewport. */
-.park{--strip:36px;--views:34px;--transport:36px;--panelWidth:0px;--rail:clamp(285px,23vw,360px);background:var(--panel)}
-.park.inspecting{--panelWidth:var(--rail)}
-.park:not(.clean) main{position:fixed;inset:calc(var(--strip) + var(--views)) var(--panelWidth) var(--transport) 0;height:auto}
-.park.clean :is(#inspector,#viewbar){display:none!important}
 .park header{padding:0 10px;gap:13px}
 .park .brand{font-size:14px;gap:7px}
 .park .brand svg{width:18px;height:18px}
-.park #workspaceMenu,.park #viewbar,.park #inspector nav,.park #inspector .treeTitle{display:flex;align-items:center;gap:2px}
-.park #workspaceMenu button,.park #viewbar button,.park #inspector .treeTitle button,.park #inspector nav button{
+.park #inspector nav{display:flex;align-items:center;gap:2px}
+.park #inspector nav button{
  padding:0 9px;height:26px;border:0;border-radius:3px;color:var(--ink);background:none;font-size:12px;font-weight:500;gap:6px
 }
-.park #workspaceMenu kbd{font:10px ui-monospace,monospace;background:none;border:none;padding:0;color:var(--muted)}
-.park #viewbar{position:fixed;left:0;right:var(--panelWidth);top:var(--strip);height:var(--views);padding:0 7px;background:var(--panel);border-bottom:1px solid var(--edge)}
-.park #viewbar #home{position:static;border-right:1px solid var(--edge);margin-right:6px}
-.park #viewbar svg{width:15px;height:15px}
-.park #viewbar #capture{margin-left:auto}
-.park #viewbar #viewModes{border-radius:3px;margin-right:3px;padding:1px}
-.park #viewbar #viewModes button{height:23px;width:46px}
-.park #viewbar button[aria-pressed=true],.park #workspaceMenu button[aria-expanded=true],.park .tools #inspectorSwitch[aria-pressed=true]{color:var(--b);background:var(--selection)}
-.park #workspaceMenu button:hover,.park #viewbar button:hover,.park #inspector .treeTitle button:hover,.park #inspector nav button:enabled:hover{background:var(--hover)}
+.park #inspector nav button:enabled:hover{background:var(--hover)}
 .park #inspector{display:flex;flex-direction:column;top:var(--strip);width:var(--rail);padding:0;overflow:hidden;max-width:100vw}
 .park #inspector .treeTitle,.park #inspector .subject{padding:0 12px;height:34px;flex:none;line-height:34px;border-bottom:1px solid var(--edge);font-size:12px;font-weight:600;background:var(--topPanel,#1d2026)}
-.park #inspector .treeTitle button{margin-left:auto;color:var(--b)}
 .park #objectCount{font:11px ui-monospace,monospace;color:var(--muted);margin-left:6px}
-.park #inspector .sceneTree{overflow:auto;max-height:32%;min-height:55px;flex:0 1 auto;border-bottom:1px solid var(--edge);padding:6px}
-.park #inspector #sceneTools,.park #inspector #scenery{padding:0;border:none}
-.park #inspector #actorList{display:grid;grid-template-columns:1fr;gap:1px;margin:0 0 5px}
-.park #inspector #actorList button,.park #previewBall{display:block;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:none;border-radius:2px;font-size:12px;padding:6px 10px}
-.park #previewBall{background:var(--selection);color:var(--b)}
-.park #inspector .sceneActions button{padding:6px 0;font-size:11px}
+.park #utility #sceneTools,.park #utility #scenery{padding:0;border:none}
+.park #utility #actorList{display:grid;grid-template-columns:1fr;gap:1px;margin:0 0 5px}
+.park #utility #actorList button,.park #previewBall{display:block;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:none;border-radius:2px;font-size:12px;padding:6px 10px}
+.park #utility .sceneActions button{padding:6px 0;font-size:11px}
 .park #scenery h3{padding:8px 6px 0}
 .park #inspector .subject{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .park #inspector .subject:before{content:"属性   /   ";white-space:pre;color:var(--muted);font-weight:400}
@@ -315,69 +300,35 @@
 .park #inspector .row h2{margin:0}
 .park #inspector input[type=range]{margin:9px 0 15px}
 .park #inspector select{padding:5px}
-.park #utility{left:0;right:auto;width:min(342px,100vw);border-left:0;border-right:1px solid var(--edge);box-shadow:3px 0 12px #0002}
 .park #utility #modelCards{max-height:none}
 .park #utility #modelLibrary{margin-bottom:14px}
 .park #utility #imports{margin-top:16px}
 .park #utility #appendActor{margin-left:auto}
-.park .actions,.park .actions:is(:hover,:focus-within),.park.drawer .actions{
- position:fixed;left:0;right:var(--panelWidth);bottom:0;height:var(--transport);transform:none;visibility:visible;
- border:0;border-top:1px solid var(--edge);box-shadow:none;backdrop-filter:none;border-radius:0;background:var(--bar,#191c21);padding:0 8px;gap:2px
-}
-.park .actions #time{display:block;flex:none;margin:0 7px 0 0;padding:0 11px 0 0;min-width:70px;text-align:right;border-right:1px solid var(--edge);font:12px ui-monospace,monospace;color:var(--ink)}
-.park .actions button{height:28px;padding:0 8px}
-.park .actions #tips,.park.drawer .actions #tips{position:static;transform:none;opacity:1;visibility:visible;margin-left:auto;background:none;padding:0 5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
 .park #meter{bottom:16px;left:16px}
 .park #holdMenu{bottom:22px;max-height:calc(100% - 40px);overflow:auto}
-@media(max-width:1050px){.park .actions #tips,.park #workspaceMenu kbd{display:none}}
-@media(max-width:850px){.park.inspecting{--panelWidth:0px}.park #inspector{width:min(330px,100vw)}.park #readout{display:none}.park #inspector .sceneTree{max-height:30%}}
-@media(max-width:590px){.park header{gap:4px;padding:0 5px}.park #workspaceMenu button,.park #viewbar button{padding:0 6px}.park .brand,.park #quick span{display:none}.park #viewbar #viewModes button{width:35px}.park .actions #time{font-size:11px;min-width:54px;padding-right:6px}.park #viewbar #home{margin:0}}
-@media(max-height:530px){.park #inspector .sceneTree{max-height:25%}.park #inspector nav button,.park #inspector .subject,.park #inspector .treeTitle{height:27px;line-height:27px}}
 
 .park #utility #single{display:inline-flex}
-.park #inspector .sceneTree:has(#actorList button) {min-height:92px}
 .park #inspector .propBody>div>section:last-child{border-bottom:none}
 .park #inspector #probePanel .row{font-size:12px}
-.park #inspector #scenery .propEditor{margin-bottom:4px}
-.park #viewbar button:disabled{opacity:.45}
-.park #inspector #actorList button[aria-pressed=true]{border-left:2px solid var(--b);padding-left:8px}
+.park #utility #scenery .propEditor{margin-bottom:4px}
+.park #utility #actorList button[aria-pressed=true]{border-left:2px solid var(--b);padding-left:8px}
 .park #utility #modelCards{gap:12px 8px}
 .park #utility #imports button{font-size:12px}
 
 .park :is(.actions,#tips,select,input[type=checkbox],input[type=checkbox]:before){transition:none}
-.park .actions #tips kbd{background:none;border:0;padding:0}
-.park .actions #tips{min-width:0}
-.park .actions button{flex-shrink:0}
 .park #inspector nav button{border-radius:0;background:transparent}
 .park #inspector nav button[aria-pressed=true]{background:var(--field)}
 .park #inspector select{border-radius:3px}
-@media(max-width:415px){.park .actions #time{display:none}.park #viewbar #full{display:none}.park #viewbar #capture{padding:0 4px}}
 
 /* Small line symbols retain the active control's foreground colour. */
-.park :is(#workspaceMenu,#viewbar,#inspector nav) button svg,
-.park #inspector :is(.treeTitle,#previewBall,.propRow strong,#actorList button)>svg{
+.park #inspector nav button svg,
+.park #utility :is(.treeTitle,#previewBall,.propRow strong,#actorList button)>svg{
  width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;
  stroke-linejoin:round;stroke-linecap:round;pointer-events:none;vertical-align:middle
 }
-.park #inspector :is(.treeTitle,#previewBall,.propRow strong,#actorList button)>svg{margin-right:7px;color:var(--b)}
-.park #inspector .propRow strong>svg{color:var(--muted)}
+.park #utility :is(.treeTitle,#previewBall,.propRow strong,#actorList button)>svg{margin-right:7px;color:var(--b)}
+.park #utility .propRow strong>svg{color:var(--muted)}
 .park #inspector nav button{gap:5px;padding:0 4px}
-.park #viewbar #viewModes button{width:62px;gap:5px}
-.park #viewbar #viewModes svg{width:13px;height:13px}
-.park #workspaceMenu button svg{color:var(--muted)}
-.park #workspaceMenu button[aria-expanded=true] svg{color:inherit}
-@media(max-width:680px){
- .park #workspaceMenu button svg,.park #viewbar #viewModes svg{display:none}
- .park #viewbar #viewModes button{width:39px}
-}
-/* Icon-only tools retain their accessible name and native tooltip. */
-.park #viewbar>button,.park .actions :is(#do-play,#do-push,#do-reset),.park .tools #quick{
- width:31px;min-width:31px;padding:0;justify-content:center
-}
-.park #viewbar>button svg,.park .actions #do-push svg{width:16px;height:16px}
-.park .actions #do-activeRag{margin-inline:5px}
-.park #viewbar #home{margin-right:5px}
-@media(pointer:coarse){.park #viewbar>button,.park .actions :is(#do-play,#do-push,#do-reset){width:36px}}
 .park #modelCards .headTile{position:relative}
 .park #modelCards .liverEdit{position:absolute;top:5px;right:5px;width:26px;height:26px;display:grid;place-items:center;padding:0;background:var(--glass);color:var(--ink);border:1px solid var(--edge);border-radius:4px;opacity:0;transition:opacity .12s}
 .park #modelCards .headTile:is(:hover,:focus-within) .liverEdit{opacity:1}

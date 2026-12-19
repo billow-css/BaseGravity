@@ -73,7 +73,24 @@ Connections:  {
 	C: "OO",2,0
 }
 `;
-module.exports={glb,fbx};
+function addFingers(model){
+ const vertices=[];
+ for(const [side,sign] of [['left',1],['right',-1]]){
+  const wrist=model.bones.findIndex(b=>b.label===side+'Hand');
+  const [x,y,z]=model.bones[wrist].pos;
+  for(const [name,offset] of [['index',.024],['middle',0],['pinky',-.024]]){
+   let parent=wrist;
+   for(let i=0;i<3;i++){
+    const pos=[x+sign*(.07+.024*i),y,z+offset];
+    parent=model.bones.push({label:side+name+i,english:'',parent,pos})-1;
+    vertices.push(...pos,0,1,0,0,0,parent,0,0,0,1,0,0,0)
+   }
+  }
+ }
+ model.data=new Float32Array([...model.data,...vertices]);
+ model.nv+=vertices.length/16
+}
+module.exports={glb,fbx,addFingers};
 
 // A binary FBX 7.4 mesh with compressed vertex and polygon buffers.
 module.exports.binaryFBX=function(){

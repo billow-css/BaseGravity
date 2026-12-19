@@ -22,6 +22,37 @@ function accessoryProfile(items){
  }
  return {parts,accessoryGroups}
 }
+// Older profiles only have a list of hidden IDs. An empty list must
+// never make a model's originally invisible meshes appear on upgrade.
+function meshVisibility(mats){
+ const hidden=[],revealed=[];
+ mats.forEach((m,i)=>{
+  if(m.defaultHidden){if(!m.hidden)revealed.push(i)}
+  else if(m.hidden)hidden.push(i)
+ });
+ return {hidden,revealed}
+}
+function applyMeshVisibility(mats,profile){
+ const hidden=new Set(Array.isArray(profile?.hidden)?profile.hidden:[]);
+ const revealed=new Set(Array.isArray(profile?.revealed)?profile.revealed:[]);
+ mats.forEach((m,i)=>m.hidden=hidden.has(i)||!!m.defaultHidden&&!revealed.has(i))
+}
+function accessoryPages(mats,items){
+ const regular=[],alternate=[],used=new Set();
+ for(const item of items){
+  const allHidden=item.ids.every(id=>mats[id].defaultHidden);
+  (allHidden?alternate:regular).push(item);
+  for(const id of item.ids)used.add(id)
+ }
+ mats.forEach((m,id)=>{
+  if(!m.size||!m.defaultHidden||m.expressionLayer||used.has(id))return;
+  const name=m.label||m.english||'区域 '+(id+1);
+  // Unregistered helper/effect layers remain inspectable in Liver.
+  if(/(?:^|[ _.-])(?:emo(?:tion)?s?|effects?|fx|helper|dummy|shadow|collision|outline)(?:$|[ _.(+-])|表情|特效|阴影|影用|補助|辅助|碰撞|エフェクト|モーフ/i.test(name+' '+(m.english||'')))return;
+  alternate.push({ids:[id],name})
+ });
+ return {regular,alternate}
+}
 function toggleAccessory(mats,ids){
  const hide=ids.every(id=>!mats[id].hidden);
  for(const id of ids)mats[id].hidden=hide;

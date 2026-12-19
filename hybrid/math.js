@@ -7,11 +7,10 @@ const axes=[[1,0,0],[0,1,0],[0,0,1]];
 function frame(x,y){x=unit(x);let z=unit(cross(x,y));return [x,cross(z,x),z]}
 const applyR=(m,v)=>add(add(mul(m[0],v[0]),mul(m[1],v[1])),mul(m[2],v[2]));
 const jointPresets={
- loose:{stiffness:8,friction:12,range:100},
- natural:{stiffness:28,friction:32,range:94},
- firm:{stiffness:78,friction:68,range:58}
+ loose:{stiffness:8,friction:12,range:100,freeRange:88,compliance:85},
+ natural:{stiffness:28,friction:32,range:100,freeRange:94,compliance:60},
+ firm:{stiffness:78,friction:68,range:58,freeRange:96,compliance:18}
 };
-const neckLimits={turn:65,side:36,forward:48,back:40};
 function carryBlend(a,b,t){
  const f=clamp((t-a)/(b-a),0,1);
  return f*f*(3-2*f)

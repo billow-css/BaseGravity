@@ -31,7 +31,7 @@ test('classic-script entry loads definitions before application initialization',
   }
   assert.ok(start < files.indexOf('hybrid/app/input.js'));
   assert.ok(files.indexOf('hybrid/app/input.js') < files.indexOf('hybrid/app/start.js'));
-  for (const file of ['desktop/park/pov.js', 'desktop/park/context.js']) {
+  for (const file of ['desktop/park/pov.js', 'desktop/park/context.js', 'desktop/park/timeline.js', 'desktop/park/workspace.js']) {
     assert.ok(files.indexOf(file) < files.indexOf('desktop/park.js'));
   }
   for (const file of ['desktop/liver/parts.js', 'desktop/liver/tree.js', 'desktop/liver/inspector.js']) {

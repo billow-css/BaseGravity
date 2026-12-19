@@ -84,7 +84,7 @@ async function loadModel(file, files = [], options = {}) {
           (/\.glb$/i.test(file.name)
             ? "未识别人形骨骼，已作为物件放入"
             : "已放入静态网格") +
-            " · 按 Q 编辑或删除" +
+            " · 在场景树中编辑或删除" +
             (missing ? " · 部分贴图缺失" : ""),
           3600,
         );
@@ -104,7 +104,7 @@ async function loadModel(file, files = [], options = {}) {
         .slice(0, -1);
     let use = new Set(
         model.mats
-          .filter((m) => (m.color[3] > 0.01 || m.expressionLayer) && m.tex >= 0)
+          .filter((m) => m.size && m.tex >= 0 && m.tex < model.textures.length)
           .map((m) => m.tex),
       ),
       missing = 0;

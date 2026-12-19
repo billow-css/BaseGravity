@@ -104,7 +104,7 @@ function makeScene(){
  function register(args,append){
   if(!append){
    pool?.clear();
-   for(const a of actors){kernel?.dispose(a.r);a.r.environment=null;gpu.remove(a.r)}
+   for(const a of actors){window.motionCompatibility?.dispose(a.r);kernel?.dispose(a.r);a.r.environment=null;gpu.remove(a.r)}
    if(platform)gpu.remove(platform);
    actors.length=0;platform=null
   }
@@ -145,7 +145,7 @@ function makeScene(){
   const {owner,hit}=trace(eye,d);activate(owner);return hit
  }
  function prepare(){
-  if(kernel?.config.version===2)for(const a of actors){
+  if(kernel)for(const a of actors){
    kernel.bind(a);kernel.ensure(a)
   }
   for(const {r} of actors)if(r.action&&r.drive.enabled&&typeof cam!=='undefined'&&cam)r.action.viewer=cam.eye;
@@ -167,7 +167,7 @@ function makeScene(){
  }
  function planes(actor,rigidBody=false){return contactPlanes(actor,platform,props,rigidBody)}
  function dispatch(steps,g,dt){
-  if(!pool||actors.length<2||!steps||kernel?.config.version===2)return null;
+  if(!pool||actors.length<2||!steps)return null;
   return pool.start(actors,sim,props,platform,steps,g,dt)
  }
  function others(dt,g,batch){
@@ -197,7 +197,7 @@ function makeScene(){
   if(typeof beginFlight==='function'&&!flightEye)beginFlight();
   if(actors.length===1){showBall();return}
   if(a.r===sim){release();if(typeof detachActorView==="function")detachActorView()}
-  pool?.clear();kernel?.dispose(a.r);gpu.remove(a.r);actors.splice(actors.indexOf(a),1);
+  pool?.clear();window.motionCompatibility?.dispose(a.r);kernel?.dispose(a.r);gpu.remove(a.r);actors.splice(actors.indexOf(a),1);
   if(a.r===sim)activate(actors.at(-1));
   for(const other of actors){other.r.environment=null;other.peers=[]}
 
@@ -213,5 +213,5 @@ function makeScene(){
   reset(){for(const a of actors)place(a)},
   get append(){return !!$('appendActor')?.checked&&actors.length>0}}
 }
-if(typeof createWorldKernel==='function')window.worldKernel=createWorldKernel();
+if(typeof createWorldKernel==='function')window.worldKernel=createWorldKernel(true);
 window.castScene=makeScene();

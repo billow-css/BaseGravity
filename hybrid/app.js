@@ -135,15 +135,13 @@ $("follow").onchange = () => {
 };
 window.addEventListener("keydown", (e) => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
-  if (e.code === "Escape" && ((!window.pmxPlay && !sim?.ball) || loading)) {
+  if (desktopMode && e.target !== stage) return;
+  if (!desktopMode && e.code === "Escape" && (!sim?.ball || loading)) {
     showBall();
     return;
   }
   if (e.code === "Escape" && player) {
-    if (desktopMode) {
-      release();
-      window.povMouse?.leave();
-    } else home();
+    if (!desktopMode) home();
     return;
   }
   if (
@@ -153,7 +151,7 @@ window.addEventListener("keydown", (e) => {
       !["range", "checkbox"].includes(e.target.type))
   )
     return;
-  if (e.code === "KeyV") {
+  if (!desktopMode && e.code === "KeyV") {
     e.preventDefault();
     togglePlayer();
     return;
@@ -193,12 +191,12 @@ window.addEventListener("keydown", (e) => {
     held.add(e.code);
     return;
   }
-  if (e.code === (desktopMode ? "Home" : "KeyF") && sim) {
+  if (e.code === (desktopMode ? "Home" : "KeyF") && sim && (!desktopMode || !player)) {
     e.preventDefault();
     resetCamera();
     return;
   }
-  if (e.code === (desktopMode ? "KeyK" : "Space")) {
+  if (!desktopMode && e.code === "Space") {
     e.preventDefault();
     play();
   }
@@ -219,7 +217,7 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     lockParts(drag.a, drag.pair?.a);
   }
-  if (e.code === "KeyR" && (sim?.pose.locks.size || window.castScene?.multi)) {
+  if (!desktopMode && e.code === "KeyR" && (sim?.pose.locks.size || window.castScene?.multi)) {
     window.castScene?.actors.forEach((a) => a.r.pose.thaw());
     e.preventDefault();
     sim.pose.thaw();
@@ -245,7 +243,7 @@ if (desktopMode)
         rotateGrab();
         return;
       }
-      if (e.button === 2 && (drag || pointer?.a)) {
+      if (e.button === 2 && !e.altKey && (drag || pointer?.a)) {
         e.preventDefault();
         lockParts(drag?.a || pointer.a, drag?.pair?.a);
       }

@@ -1,41 +1,114 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {kernel,read}=require('./kernel.cjs');
-const {glb}=require('./fixtures.cjs');
-global.window={};global.self=global;
-require('../desktop/loaders.js');
-const source=[
- kernel(),read('hybrid/active-grip'),read('desktop/world-data'),read('desktop/world-map'),read('desktop/world'),
- 'return {rig,hybridSurface,createWorldKernel,activeGripResponse,contactPlanes}'
-].join('\n');
-const {rig,hybridSurface,createWorldKernel,activeGripResponse,contactPlanes}=new Function(source)();
-async function actor(x=0,withChains=false){
- const bytes=glb(0,{jointName:key=>key});
- const {model}=await window.readAsset(new File([bytes],'sample.glb'));
- if(withChains){
-  const strand=(label,parent,n,point)=>{
-   const ids=[];
-   for(let i=0;i<n;i++){
-    const id=model.bones.length;
-    model.bones.push({label:i?label+(i+1):label,english:'',parent:i?id-1:parent,pos:point(i)});
-    ids.push(id)
+const {actor,dt,source,createWorldKernel,activeGripResponse,contactPlanes}=require('./world-fixture.cjs');
+test('paused finger posing immediately uses the selected hand limits without stepping the body',async()=>{
+ const {r}=await actor(0,false,true);
+ const [left,,,right]=r.hands.digits;
+ const pose=r.body.map(q=>q.p.slice());
+ r.configureParts({左手指:{range:48,freeRange:85,compliance:80}});
+ for(const digit of [left,right]){
+  for(let i=0;i<80;i++)r.poseFingers(dt,{digit,curl:1,spread:.22});
+  if(digit===left)assert.ok(left.curl>.36&&left.curl<=.48&&left.spread<=.22*.48);
+  else assert.ok(right.curl>.8&&right.spread>.16)
+ }
+ for(let i=0;i<240;i++)r.poseFingers(dt,null);
+ assert.ok(left.curl<.01&&right.curl<.01);
+ assert.deepEqual(r.body.map(q=>q.p),pose)
+});
+test('2.0 fingers relax by digit, leave room for individual grabs and respond locally to a palm press',async()=>{
+ const a=await actor(0,false,true),{r}=a,w=createWorldKernel(),scene={actors:[a]};
+ r.drive.enabled=true;w.select(2,scene);
+ const fingers=r.hands.digits;
+ assert.equal(fingers.length,6);
+ const [index,middle,pinky,other]=fingers;
+ const run=(n,touch=null)=>{
+  for(let i=0;i<n;i++)r.step(dt,9.8,null,touch);
+  assert.ok(w.using(r)&&!a.calls)
+ };
+ run(180);
+ assert.ok(index.curl>.06&&index.curl<middle.curl&&middle.curl<pinky.curl);
+ const rest=index.curl;
+ run(120);assert.ok(Math.abs(index.curl-rest)>.005);
+ run(48,{palm:{amount:.9,weights:new Map([[index,1],[middle,.55]])}});
+ assert.ok(index.curl>.65&&middle.curl>.34&&middle.curl<index.curl&&other.curl<.25);
+ run(36,{digit:index,curl:.55,spread:.15});
+ assert.ok(Math.abs(index.curl-.55)<.06&&index.spread>.12);
+ run(5);assert.ok(index.curl>.32,'release should not snap open');
+ run(240);assert.ok(index.curl<.24&&Math.abs(index.spread)<.01);
+ assert.deepEqual(w.status(r).palms,[0,0]);
+ w.select(1,scene);assert.ok(fingers.every(f=>f.idle===0))
+});
+test('2.0 rises directly with palm support and never requests a seated or kneeling animation',async()=>{
+ for(const dir of [1,-1]){
+  const a=await actor(0,false,true),{r}=a,w=createWorldKernel();
+  r.drive.enabled=r.drive.autoRise=true;w.select(2,{actors:[a]});
+  for(let i=0;i<180;i++)r.step(dt,9.8);
+  const height=r.origin()[1],phases=new Set();
+  let force=0,fan=0,peak=0,drop=0;
+  r.push([0,0,dir*2.25]);
+  for(let i=0;i<1200;i++){
+   r.step(dt,9.8);
+   assert.ok(w.using(r)&&!a.calls);
+   const state=w.status(r);
+   phases.add(r.drive.phase);
+   assert.equal(state.stance,0);
+   assert.ok(state.action!==5&&state.action!==6,'unexpected low pose request');
+   if(state.recovering){
+    assert.equal(state.action,10);
+    const y=r.origin()[1];
+    peak=Math.max(peak,y);drop=Math.max(drop,peak-y);
+    force=Math.max(force,...state.palms);
+    for(const f of r.hands.digits)fan=Math.max(fan,Math.abs(f.spread))
    }
-   return ids
-  };
-  if(withChains!=='ears')strand('tail',0,9,i=>[0,.9,-.21-.075*i]);
-  if(withChains!=='tail'){
-   strand('earL',4,4,i=>[.12,1.7+.06*i,0]);
-   const ids=strand('custom',2,3,i=>[.08,1.25,.29+.055*i]);
-   model.manualParts=[{ids,kind:'链条',anchor:'胸部'}]
+  }
+  assert.ok(phases.has('fallen')&&phases.has('rising')&&!phases.has('recover'),[...phases].join(','));
+  assert.ok(drop<.09*height,'unexpected second hip descent '+drop);
+  assert.ok(force>8&&fan>.012,'palm reaction and finger spread '+[force,fan]);
+  assert.equal(r.drive.phase,'stand');
+  assert.ok(Math.abs(r.origin()[1]-height)<.05&&r.skin().every(Number.isFinite));
+  assert.ok(r.hands.digits.every(f=>Math.abs(f.spread)<.008))
+ }
+});
+test('2.0 keeps explicitly requested seated and kneeling poses separate from falling',async()=>{
+ for(const pose of [1,2]){
+  const a=await actor(),{r}=a,w=createWorldKernel();
+  w.select(2,{actors:[a]});r.drive.enabled=r.drive.autoRise=true;
+  for(let i=0;i<180;i++)r.step(dt,9.8);
+  for(const next of [pose,0]){
+   assert.ok(w.request(a,next));
+   for(let i=0;i<600;i++){
+    r.step(dt,9.8);assert.equal(w.status(r).recovering,0)
+   }
+   assert.equal(w.status(r).busy,0);
+   assert.equal(w.status(r).stance,next);
+   assert.equal(r.drive.phase,['stand','seat','kneel'][next])
   }
  }
- const r=rig(model);
- r.surface=hybridSurface(model,r,[]);r.reset(0,x);r.surface.reset();
- const legacy=r.step,a={r,model,calls:0};
- r.step=(...args)=>{a.calls++;legacy(...args)};
- return a
-}
-const dt=1/120;
+});
+test('2.0 respects auto-rise and gives a recovering arm back to the player',async()=>{
+ const a=await actor(0,false,true),{r}=a,w=createWorldKernel();
+ r.drive.enabled=true;r.drive.autoRise=false;w.select(2,{actors:[a]});
+ const step=grip=>{r.step(dt,9.8,grip);assert.ok(w.using(r));return w.status(r)};
+ for(let i=0;i<180;i++)step();
+ r.push([0,0,-2.25]);
+ for(let i=0;i<360;i++)assert.equal(step().recovering,0);
+ assert.equal(r.drive.phase,'fallen');
+ r.drive.autoRise=true;
+ for(let i=0;i<120&&!w.status(r).recovering;i++)step();
+ assert.equal(w.status(r).recovering,1);
+ const palm=r.limits.find(l=>!l.isLeg).d;
+ const hold={a:palm,target:palm.p.slice()};
+ for(let i=0;i<120;i++){
+  const z=step(hold);
+  assert.equal(z.recovering,0);assert.equal(z.assist,0)
+ }
+ let restart=-1;
+ for(let i=0;i<480;i++)if(step().recovering){restart=i;break}
+ assert.ok(restart>30,'wait for support again after release, restarted at '+restart);
+ for(let i=0;i<212;i++)assert.equal(step().recovering,1);
+ assert.equal(step({a:palm,target:palm.p.slice()}).recovering,0);
+ assert.equal(w.status(r).assist,0)
+});
 test('world switch replaces the skeleton solver once, releases it and preserves the host rig',async()=>{
  const a=await actor(1.83),{r}=a,w=createWorldKernel(),input=activeGripResponse();
  let cleared=0,invalid=0;
@@ -61,14 +134,14 @@ test('world switch replaces the skeleton solver once, releases it and preserves 
  r.step(dt,9.81);assert.equal(a.calls,2);assert.ok(r.skin().every(Number.isFinite))
 });
 test('world fallbacks, pose requests, reset and scene restore are actor-local',async()=>{
- const a=await actor(),b=await actor(2),w=createWorldKernel(),scene={actors:[a,b]};
+ const a=await actor(0,true),b=await actor(2),w=createWorldKernel(),scene={actors:[a,b]};
  w.select(2,scene);
  const {r}=a;
  assert.equal(w.request(b,1),true);assert.ok(b.r.drive.enabled);
  // The planner first waits for the feet to take load.
  for(let i=0;i<60;i++)b.r.step(dt,9.81);
  assert.equal(w.status(b.r).busy,1);assert.equal(w.status(r).busy,0);
- r.pose.freeze(r.top);r.step(dt,9.81);
+ r.pose.freeze(r.tails.at(-1));r.step(dt,9.81);
  assert.equal(a.calls,1);assert.equal(w.using(r),false);assert.ok(w.reason(r));
  assert.ok(w.using(b.r));assert.equal(b.calls,0);
  assert.equal(w.retry(a),null);
@@ -101,7 +174,7 @@ test('world consumes a mesh contact, gravity and a single push on the fixed phys
  assert.ok(b.r.top.p[1]<p[1]-.01);
  assert.ok(w.using(r)&&w.using(b.r));assert.equal(a.calls+b.calls,0)
 });
-test('2.0 couples the primary tail to the body but delegates ear and manual chains to 1.x',async()=>{
+test('2.0 receives accessory reactions while 1.x still deforms the grabbed strand',async()=>{
  const a=await actor(1.3,true),{r}=a,w=createWorldKernel(),scene={actors:[a]};
  const plain=await actor(1.3,true),control=createWorldKernel();
  w.select(2,scene);control.select(2,{actors:[plain]});
@@ -117,11 +190,18 @@ test('2.0 couples the primary tail to the body but delegates ear and manual chai
   const inUse={a:tip,target};
   for(let i=0;i<45;i++){r.step(dt,9.81,inUse);plain.r.step(dt,9.81)}
   assert.ok(w.using(r));assert.equal(a.calls,0);
-  assert.deepEqual(r.body.map(q=>q.p),plain.r.body.map(q=>q.p));
+  const anchor=c.kind==='耳朵'?r.top:r.trunk.chest;
+  const controlPoint=c.kind==='耳朵'?plain.r.top:plain.r.trunk.chest;
+  const offset=anchor.p[0]-controlPoint.p[0];
+  assert.ok(offset>.012,c.kind+' must lead the attachment '+offset);
   assert.ok(distance(tip.p,home(c,tip))>.008,c.kind+' should yield');
   for(const {a,b} of c.bones)assert.ok(Math.abs(distance(a.p,b.p)-b.l)<1e-6);
   assert.ok(distance(home(c,c.nodes[0]),c.nodes[0].p)<1e-8)
  }
+ // Reset both poses so the native tail check is independent of earlier grips.
+ w.select(1,scene);control.select(1,{actors:[plain]});
+ for(const b of [a,plain])b.r.reset(0,1.3);
+ w.select(2,scene);control.select(2,{actors:[plain]});
  assert.deepEqual(r.tails.map(q=>q.p),plain.r.tails.map(q=>q.p));
  assert.ok(distance(end.p,home(tail,end))<.005);
  const target=end.p.slice();target[0]+=.3;
@@ -188,7 +268,7 @@ test('world worker batches match direct integration and stale results cannot mov
  }
  const make=new Function('Worker','Blob','URL',source)(Worker,class{constructor([src]){this.src=src}},
    {createObjectURL:b=>b.src,revokeObjectURL(){}}).createWorldKernel;
- const w=make(),local=createWorldKernel(),a=await actor(0,true),b=await actor(0,true),actors=[a];
+ const w=make(),local=createWorldKernel(),a=await actor(0,true,true),b=await actor(0,true,true),actors=[a];
  t.after(()=>w.dispose(a.r));
  w.select(2,{actors});local.select(2,{actors:[b]});
  a.r.drive.enabled=b.r.drive.enabled=true;
@@ -200,19 +280,96 @@ test('world worker batches match direct integration and stale results cannot mov
    r.action.viewer=[.68,1.41,1.2];
    if(n===3)r.action.touch([.48,1.13,.52]);
    const node=n===3?r.tails[3]:r.top;
-   r.step(dt,9.81,{a:node,target:[.025+i*.01,n===3?.8:1.55,n===3?-.46:.04]})
+   const touch={digit:r.hands.digits[0],curl:.46+i*.1,spread:.12};
+   r.step(dt,9.81,{a:node,target:[.025+i*.01,n===3?.8:1.55,n===3?-.46:.04]},touch);
+   touch.curl=0
   }
   assert.equal(w.schedule(actors,1),false);
   await finished;
   assert.ok(w.schedule(actors,n+1));
+  assert.deepEqual(a.r.P.map(q=>q.p),b.r.P.map(q=>q.p));
+  const fingers=r=>r.hands.digits.map(f=>[f.curl,f.spread,f.parts.at(-1).q]);
+  assert.deepEqual(fingers(a.r),fingers(b.r))
+ }
+ const turns=[a,b].map(({r})=>{
+  const d={a:r.top,target:r.top.p.slice(),turning:true};
+  r.pose.begin(d,{upV:[0,1,0],rightV:[1,0,0]});
+  d.rotation.yaw=.6;d.rotation.pitch=.25;
+  return d
+ });
+ for(let k=0;k<5;k++){
+  const finished=new Promise(ok=>worker.done=ok);
+  for(const [index,{r}] of [a,b].entries()){
+   if(k===2)r.pose.freeze(r.top);
+   if(k===4)r.pose.thaw();
+   for(let i=0;i<(k?4:5);i++)r.step(dt,9.81,k<2?turns[index]:null)
+  }
+  await finished;
+  assert.ok(w.schedule(actors,4)&&w.threaded(a.r)&&!w.temporary(a.r));
   assert.deepEqual(a.r.P.map(q=>q.p),b.r.P.map(q=>q.p))
  }
- for(let i=0;i<5;i++)a.r.step(dt,9.81);
+ const ear=a.r.chains.find(c=>c.kind==='耳朵').nodes.at(-1);
+ const initial=a.r.top.p.slice(),start=ear.p.slice();
+ for(let k=0;k<22;k++){
+  const finished=new Promise(ok=>worker.done=ok);
+  for(let i=0;i<4;i++){
+   const target=start.slice();target[0]+=.004*(k*4+i);
+   a.r.step(dt,9.81,{a:ear,start,target})
+  }
+  await finished;
+  assert.ok(w.schedule(actors,4));assert.ok(w.threaded(a.r))
+ }
+ assert.ok(a.r.top.p[0]>initial[0]+.08);
+ for(let i=0;i<4;i++)a.r.step(dt,9.81);
  a.r.reset(.2,1);const origin=a.r.origin();
  assert.ok(worker.closed);worker.onmessage({data:worker.last});
  w.ensure(a);assert.ok(Math.abs(a.r.origin()[0]-origin[0])<1e-8);
  assert.ok(w.schedule(actors,1));assert.equal(workers.length,2);
  w.select(1,{actors});assert.ok(workers.every(q=>q.closed))
+});
+test('2.0 shoulders and elbows lead steps on the grabbed side without triggering fall recovery',async()=>{
+ const trials=[[0,'a',0,1],[1,'b',0,-1],[1,'a',-1,0],[0,'b',-1,0],
+  [1,'a',0,-1,1.25],[0,'b',1,0,1.25]];
+ for(const [side,key,x,z,speed=.8] of trials){
+  const a=await actor(),{r}=a,w=createWorldKernel();
+  r.drive.enabled=r.drive.autoRise=true;w.select(2,{actors:[a]});
+  const point=r.limits.filter(l=>!l.isLeg)[side][key];
+  const step=grip=>{
+   const p=r.origin();
+   r.step(dt,9.8,grip,null,null,[p[0]+.24,1.52,p[2]+2.35]);
+   assert.ok(w.using(r)&&!a.calls);
+   return w.status(r)
+  };
+  for(let i=0;i<180;i++)step();
+  const root=r.origin(),start=point.p.slice(),label=[side,key,x,z,speed].join('/');
+  const grip={a:point,target:start.slice()};
+  let first=-1;
+  for(let i=0;i<480;i++){
+   const t=i*dt,d=speed*(t<.5?t*t:t-.25);
+   grip.target=[start[0]+d*x,start[1],start[2]+d*z];
+   const state=step(grip);
+   assert.equal(state.following,1,label);
+   if(state.gear&&first<0)first=i;
+   assert.ok(r.origin()[1]>.7*root[1]&&!state.recovering,label)
+  }
+  const end=r.origin();
+  assert.ok(first>0&&first<90&&w.status(r).steps>=5,label);
+  assert.ok(x*(end[0]-root[0])+z*(end[2]-root[2])>1.65,label);
+  for(let i=0;i<180;i++){
+   const state=step(null);
+   assert.ok(state.action<7&&!state.recovering&&r.origin()[1]>.7*root[1],label)
+  }
+ }
+});
+test('2.0 does not use a leg or an empty input to lead walking',async()=>{
+ const a=await actor(),{r}=a,w=createWorldKernel();
+ r.drive.enabled=true;w.select(2,{actors:[a]});
+ const knee=r.limits.find(l=>l.isLeg).b;
+ for(let i=0;i<240;i++){
+  r.step(dt,9.8,i<180?null:{a:knee,target:knee.p.slice()});
+  assert.equal(w.status(r).following,0)
+ }
+ assert.equal(w.status(r).steps,0)
 });
 test('2.0 carries momentum then settles under a slowing grip and a sudden release',async()=>{
  for(const keep of [true,false]){
@@ -289,4 +446,32 @@ test('2.0 direct head grabs own the neck, disabled gaze and response ignore inpu
  }
  assert.deepEqual(a.r.cranium.rotation,b.r.cranium.rotation);
  assert.deepEqual(a.r.top.p,b.r.top.p)
+});
+test('ear grip leaves short edits local, follows either direction and settles after release',async()=>{
+ for(const sign of [-1,1]){
+  const a=await actor(0,'ears'),{r}=a,w=createWorldKernel();
+  r.drive.enabled=true;w.select(2,{actors:[a]});
+  for(let i=0;i<180;i++)r.step(dt,9.81);
+  const node=r.chains.find(c=>c.kind==='耳朵').nodes.at(-1);
+  const start=node.p.slice(),hip=r.origin()[0];
+  const pull=x=>r.step(dt,9.81,{a:node,start,target:[start[0]+sign*x,start[1],start[2]]});
+  for(let i=0;i<120;i++)pull(.02);
+  assert.equal(w.status(r).steps,0);assert.equal(r.drive.phase,'stand');
+  for(let i=0;i<140;i++)pull(.02+i*.004);
+  assert.ok(w.status(r).steps>0&&sign*(r.origin()[0]-hip)>.08);
+  for(let i=0;i<240;i++)r.step(dt,9.81);
+  assert.equal(r.drive.phase,'stand');assert.ok(w.using(r)&&!a.calls)
+ }
+});
+test('passive V2 torso grips can lift body weight and let go',async()=>{
+ for(const key of ['waist','pelvis','chest']){
+  const a=await actor(),{r}=a,w=createWorldKernel(),q=r.trunk[key];
+  r.drive.enabled=false;w.select(2,{actors:[a]});
+  for(let i=0;i<600;i++)r.step(dt,9.8);
+  const [x,y,z]=q.p,d={a:q,start:0,target:[]};
+  for(let i=0;i<180;i++){d.target=[x+.65*Math.min(1,i/90),y+.86*Math.min(1,i/110),z];r.step(dt,9.8,d)}
+  assert.ok(Math.hypot(...q.p.map((v,i)=>v-d.target[i]))<.09,key+' failed to lift');
+  for(let i=0;i<180;i++)r.step(dt,9.8);
+  assert.ok(q.p[1]<y+.35&&w.using(r)&&!a.calls&&!r.drive.enabled)
+ }
 });

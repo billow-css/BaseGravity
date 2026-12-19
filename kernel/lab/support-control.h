@@ -21,6 +21,7 @@ struct Support: Dynamics {
     Motion motion;
     Attention attention;
     SupportPlanner planner;
+    bool performing=false,trackingClip=false;
     Coordination coordination;
     // Ground geometry sets the joint reference, never the integrated state.
     Row support(double pitch,double reach){
@@ -70,6 +71,29 @@ struct Support: Dynamics {
         activation=1;
     }
     void run(double t,std::string mode,int point=-1,V external={},double drive=1,V target={},bool grabbed=false){
+        trackingClip=false;
+        // A full performance owns support while authored knees bend or
+        // both feet leave the floor. Preserve the normal controller for
+        // partial clips, zero weight, falls already in progress and release.
+        if(animation&&animation->support>0&&drive&&!sitting&&!kneeling&&
+           !posture.busy&&!posture.recovering&&!planner.guarding()){
+            if(!performing){
+                performing=true;motion={};compliance={};stance=0;relaxation=0;
+                yield={};unload={};slide={};assist={};
+                planner.action=Hold;planner.following=false;
+            }
+            trackingClip=true;tone=1;stable=release=0;
+            envelope.deep=std::min(1.,envelope.deep+3*h);
+            Row goal=base;
+            for(int i:{0,1})goal[23+i]=.19;
+            if(s.mobile)compliance.apply(*this,goal,point,external,false,true,target,true);
+            for(int i:{0,1})slide[i]=std::max(slide[i],animation->glide[i]);
+            step(goal,external,drive,.8,point<0?1:point);
+            return;
+        }
+        performing=false;
+        MotionServo* track=animation;
+        if(track&&track->full)animation=nullptr;
         if(planner.active()&&drive&&planner.guarding()&&planner.grounded>.07&&
            planner.stationary>.08&&!posture.busy)FallRecovery::chart(*this);
         const bool low=sitting||kneeling;
@@ -106,7 +130,7 @@ struct Support: Dynamics {
                 if(coop)motion.steps=count;
             }
             else {
-                motion.update(*this,goal,point,target,t,responsive&&grabbed&&point>=0&&point<=2,responsive,predictive?&f:nullptr,braceEnabled);
+                motion.update(*this,goal,point,target,t,grabbed,responsive,predictive?&f:nullptr,braceEnabled);
                 if(responsive&&!predictive){
                     for(int i:{0,1}){
                         const double weight=motion.blend*smooth(load[i]/165.);
@@ -137,7 +161,10 @@ struct Support: Dynamics {
             const double deep=low||posture.busy?1.:0.;
             envelope.deep+=std::clamp(deep-envelope.deep,-h*2,h*3);
         }
+        if(guard||changing||!drive)animation=nullptr;
+        trackingClip=animation!=nullptr;
         step(goal,f,mode=="off"&&t>1?0:drive*(guard?(planner.action==Rest?.12:.38):1.),.8,point<0?1:point);
+        animation=track;
         armActivity=std::max(armActivity,std::abs(q[23]-base[23]));
     }
 };

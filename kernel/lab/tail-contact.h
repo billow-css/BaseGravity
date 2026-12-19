@@ -28,7 +28,8 @@ struct Tail {
         }
     };
     struct Floor {int id;double lambda=0;V tangent{};};
-    bool armContact=true;
+    bool armContact=true,floorContact=true,prescribed=false;
+    double elasticity=1,loss=1;
     double clearance=0;
     bool recovering=false,held=false;
     double release=1;
@@ -90,13 +91,13 @@ struct Tail {
         // Relax the distributed springs during a grab. Length and
         // contact constraints remain active as the springs recover.
         release+=((held?0.:1.)-release)*(-std::expm1(-h/(held?.045:.06)));
-        const double omega=2+10*release,drag=1.68*omega,k=omega*omega;
+        const double omega=2+10*release,drag=1.68*omega*loss,k=omega*omega*elasticity;
         Point root=anchor(sk,nodes[0].rest);
         nodes[0].p=root.p;
         auto insert=[&](Constraint c){
             double w=c.soft;
             for(int k=0;k<3&&c.end>k;k++)w+=nodes[c.end-k].w*c.coeff[k]*c.coeff[k];
-            if(c.body){
+            if(c.body&&!prescribed){
                 for(int j=0;j<N;j++)c.response[j]=c.project(inv[j]);
                 w+=c.project(c.response);
             }
@@ -135,7 +136,7 @@ struct Tail {
             const Point socket=anchor(sk,b.rest);
             const V curve=i==1?V{}:sk.body.map(b.rest-a.rest-(a.rest-nodes[i-2].rest)*ratio);
             const V bend=i==1?b.p-socket.p:d-(a.p-nodes[i-2].p)*ratio-curve;
-            double stiffness=i==1?90:320,damping=i==1?2:3;
+            double stiffness=(i==1?90:320)*elasticity,damping=(i==1?2:3)*loss;
             for(V axis:{X,Y,Z}){
                 Constraint c{axis,i,{1,-1-ratio,ratio}};
                 if(i==1)c.attach({socket,socket,0},0,-1);
@@ -155,7 +156,7 @@ struct Tail {
                 V offset=b.p-socket.p;
                 // Do not press the chain into the floor when a low pelvis
                 // puts the authored reference below the contact surface.
-                offset.y=b.p.y-std::max(b.radius,socket.p.y);
+                if(floorContact)offset.y=b.p.y-std::max(b.radius,socket.p.y);
                 for(V axis:{X,Y,Z}){
                     Constraint c{axis,i};
                     c.attach({socket,socket,0},0,-1);
@@ -177,7 +178,7 @@ struct Tail {
                     insert(c);
                 }
             }
-            if(b.p.y-b.radius<.045)ground.push_back({i});
+            if(floorContact&&b.p.y-b.radius<.045)ground.push_back({i});
             auto contact=[&](Segment s,bool arm=false){
                 V u=s.dir();
                 double t=std::clamp((b.p-s.a.p).dot(u)/std::max(1e-12,u.dot(u)),0.,1.);
@@ -213,7 +214,7 @@ struct Tail {
             double dl=-speed*c.rate;
             if(c.unilateral)dl=std::max(dl,-c.lambda);
             c.lambda+=dl;
-            if(c.body)add(v,c.response,dl);
+            if(c.body&&!prescribed)add(v,c.response,dl);
             for(int k=0;k<3&&c.end>k;k++){
                 auto& b=nodes[c.end-k];
                 b.v=b.v+c.n*(b.w*c.coeff[k]*dl);

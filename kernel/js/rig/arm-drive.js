@@ -13,8 +13,8 @@
   const inv=a.inv*dot(ga,ga)+b.inv*dot(gb,gb)+c.inv*dot(gc,gc);
   if(inv<1e-8)return;
   const speed=(dot(ga,sub(a.p,a.old))+dot(gb,sub(b.p,b.old))+dot(gc,sub(c.p,c.old)))/dt;
-  if(state.target===null)state.target=clamp(angle,0,2.48*t.range);
-  const target=clamp(state.target,0,2.48*t.range);
+  if(state.target===null)state.target=clamp(angle,0,jointCalibration.elbow[1]*t.range);
+  const target=clamp(state.target,0,jointCalibration.elbow[1]*t.range);
   const kp=42*activation,kd=3.8*activation;
   const command=(kp*(target-angle)-kd*speed)/(1+dt*inv*(kd+dt*kp));
   const limit=6*activation,rate=360*dt;

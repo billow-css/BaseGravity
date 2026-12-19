@@ -8,7 +8,10 @@
     "pack:physics": "node tools/pack-physics.cjs",
     "test": "node tools/check-source.cjs && node --test tests/*.test.cjs",
     "check:source": "node tools/check-source.cjs",
+    "lab:intent": "node kernel/pose/intent-lab.cjs",
+    "lab:pose": "node kernel/pose/lab.cjs",
     "lab:kernel": "node kernel/lab/run.cjs",
+    "build:motion": "node tools/build-motion.cjs",
     "build:world": "node tools/build-world.cjs",
     "build:kernel": "node tools/build-kernel.cjs",
     "lab:assets": "node kernel/lab/assets.cjs",
@@ -25,7 +28,8 @@
     "lab:tail": "node kernel/lab/support.cjs --tail",
     "lab:support": "node kernel/lab/support.cjs",
     "lab:active": "node kernel/lab/active.cjs",
-    "lab:walk": "node kernel/lab/walk.cjs"
+    "lab:walk": "node kernel/lab/walk.cjs",
+    "lab:clip": "node kernel/pose/build-preview.cjs"
   },
   "dependencies": {
     "three": "0.180.0"

@@ -270,6 +270,7 @@ test('head contact deforms the surface without adding a skeletal impulse',async(
  assert.deepEqual(r.body.map(q=>q.old),baseline.body.map(q=>q.old));
 });
 test('waist stays within combined limits under sustained rotation and conflicting pins',async()=>{
+ const {joints:J}=require('../kernel/pose/calibration.cjs');
  const rigs=[(await actor()).r,(await actor(portable.rig)).r];
  for(const [locks,part,spin] of [
   [['head'],'pelvis','pitch'],[['hip','shoulder'],'chest','yaw'],
@@ -294,8 +295,8 @@ test('waist stays within combined limits under sustained rotation and conflictin
    const at=(i,j)=>lo[i].reduce((s,x,k)=>s+x*hi[j][k],0);
    const x=at(2,1)-at(1,2),y=at(0,2)-at(2,0),z=at(1,0)-at(0,1);
    const angle=spineAngle(r)*Math.PI/180;
-   const ratio=angle*Math.hypot(x/(x>0?.92:.44),y/.54,z/.48)/(Math.hypot(x,y,z)||1);
-   assert.ok(angle<.37&&ratio<.402,locks+' '+i+' '+ratio);
+   const ratio=angle*Math.hypot(x/J.spine[x>0?1:0],y/J.turn[1],z/J.lean[1])/(Math.hypot(x,y,z)||1);
+   assert.ok(angle<J.spine[1]*.402&&ratio<.402,locks+' '+i+' '+ratio);
    for(const [q,basis,sign] of [[r.trunk.pelvis,lo,-1],[r.trunk.chest,hi,1]]){
     const depth=q.p.reduce((a,x,j)=>a+(x-r.trunk.waist.p[j])*basis[2][j],0);
     assert.ok(depth*sign>0)
@@ -314,4 +315,27 @@ test('offline worker and page embed the exact release WASM binary',()=>{
    assert.equal(WebAssembly.Module.customSections(mod,key).length,0)
   }
  }
+});
+test('PMX custom facial handles and active weight survive worker handoff and removal',async t=>{
+ const pool=createRigPool();t.after(()=>pool.clear());
+ const fixture=require('./pmx-fixture.cjs');
+ const parse=new Function(read('src/pmx')+';return parsePMX')();
+ const model=parse(fixture(1,1,0,2,[['cheekSquintLeft',4,1,2,[0,.02,0]]]),true);
+ const r=rig(model),s=r.surface=hybridSurface(model,r,[]);
+ const a={model,r,samples:[],peers:[]};
+ r.reset(0);s.reset();
+ s.configureFields(['自定义微笑']);
+ const h=s.handles[0];
+ h.fit(0,.7,[1,0,0],[0,1,0]);
+ s.advance(1/120,true);h.set(0,0);
+ assert.ok(h.shape.x>0);
+ const before=h.shape.x;
+ await pool.start([a],null,[],null,3,9.81).done;
+ assert.equal(pool.completed,1);
+ assert.ok(h.shape.x>0&&h.shape.x<before);
+ pool.invalidate(r);s.configureFields([]);
+ await pool.start([a],null,[],null,3,9.81).done;
+ assert.equal(pool.completed,2);
+ assert.deepEqual(s.fieldKeys,[]);
+ assert.ok(s.out.every(Number.isFinite))
 });

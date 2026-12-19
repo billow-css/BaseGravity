@@ -2,7 +2,7 @@
 .park #liverWindow{
  --lv-surface:#22252d;--lv-bar:#1c1f26;--lv-line:#363b46;--lv-well:#191c23;--lv-text:#e6eaf1;--lv-dim:#abb4c5;--lv-accent:#9cbcff;--lv-active:#304564;--lv-cta:#376de3;
  position:fixed;inset:auto;margin:0;padding:0;box-sizing:border-box;width:92vw;height:91dvh;min-width:min(500px,98vw);min-height:min(370px,98dvh);max-width:98vw;max-height:98dvh;overflow:hidden;resize:both;container-type:inline-size;
- background:var(--lv-surface);color:var(--lv-text);font:12px/1.5 -apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums;border:1px solid var(--lv-line);border-radius:13px;box-shadow:0 24px 80px #0006
+ background:var(--lv-surface);color:var(--lv-text);font:12px/1.5 -apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;font-variant-numeric:tabular-nums;border:1px solid var(--lv-line);border-radius:9px;box-shadow:0 24px 80px #0006
 }
 .park[data-theme=light] #liverWindow{--lv-surface:#fff;--lv-bar:#f5f7fb;--lv-line:#dce2ec;--lv-well:#eff2f7;--lv-text:#202939;--lv-dim:#5c687e;--lv-accent:#2456be;--lv-active:#e1ebff;--lv-cta:#2d60cd}
 .park #liverWindow.lvMax{left:0!important;top:0!important;width:100vw!important;height:100dvh!important;max-width:100vw;max-height:100dvh;resize:none;border-radius:0}
@@ -28,20 +28,20 @@
 #liverWindow .lvTitle .lvSave button{width:auto;padding:0 12px}
 #liverWindow :is(#saveEdit,#lvPartDone,#lvAccessoryDone,#lvCreateGroup),#liverWindow .lvTitle #saveEdit{background:var(--lv-cta);color:white;font-weight:600}
 #liverWindow :is(#saveEdit,#lvPartDone,#lvAccessoryDone,#lvCreateGroup):hover:enabled{filter:brightness(1.12)}
-.lvBody{height:calc(100% - 49px);display:grid;grid-template-columns:clamp(195px,20cqw,276px) minmax(0,1fr) clamp(238px,23cqw,322px);grid-template-rows:minmax(0,1fr)}
+.lvBody{height:calc(100% - 49px);display:grid;grid-template-columns:clamp(205px,21cqw,276px) minmax(0,1fr) clamp(248px,24cqw,328px);grid-template-rows:minmax(0,1fr)}
 .lvTree,#liver{min-width:0;min-height:0;scrollbar-width:thin;scrollbar-color:var(--lv-line) transparent}
 .lvTree{display:flex;flex-direction:column;gap:10px;overflow:hidden;border-right:1px solid var(--lv-line);padding:12px 0 0}
-.lvCreate{margin:0 11px;gap:6px}
+.lvCreate{border-top:1px solid var(--lv-line);padding:10px;gap:6px;background:var(--lv-bar)}
 #liverWindow .lvCreate button{flex:1;padding:5px;background:var(--lv-well);border:1px solid var(--lv-line)}
 #liverWindow .lvCreate button:hover{color:var(--lv-accent);background:var(--lv-active)}
 #liverWindow .lvCreate svg{width:14px;color:var(--lv-accent);stroke-width:2.1}
-.lvTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 10px;gap:2px}
+.lvTabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0 10px;gap:2px}
 #liverWindow .lvTabs button{padding:6px 0;gap:4px;color:var(--lv-dim);font-size:11px;flex-direction:column}
 #liverWindow .lvTabs button[aria-pressed=true]{color:var(--lv-accent)}
 .lvSearch{position:relative;margin:0 12px;color:var(--lv-dim)}
 .lvSearch svg{position:absolute;left:8px;pointer-events:none}
 #liverWindow .lvSearch input[type=search]{padding-left:30px}
-.lvList{overflow:auto;min-height:0;scrollbar-width:thin;padding:0 6px 15px}
+.lvList{flex:1;overflow:auto;min-height:0;scrollbar-width:thin;padding:0 6px 15px}
 .lvSection{padding:3px 0;border-top:1px solid var(--lv-line);margin-top:4px}
 #liverWindow summary{padding:8px 6px;cursor:pointer;font-weight:600;line-height:1.5;border-radius:5px;overflow-wrap:anywhere}
 #liverWindow summary::marker{font-size:10px;color:var(--lv-dim)}
@@ -56,14 +56,15 @@
 .lvList button:has([data-kind='待绑定']) svg{color:#d4944b}
 .lvList button[aria-selected=true] svg{color:var(--lv-accent)}
 .lvEmpty::after{content:'没有匹配项';display:block;padding:14px;color:var(--lv-dim);text-align:center}
+.lvCenter{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;min-height:0;container-type:inline-size;background:var(--lv-bar)}
 .lvViewport{position:relative;overflow:hidden;min-height:0;min-width:0;container-type:inline-size}
 .lvViewport canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none}
 #lvOverlay{pointer-events:auto;cursor:crosshair}
-.lvViewportBar{position:absolute;left:12px;right:12px;top:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:6px;pointer-events:none}
-.lvTools,.lvViewActions,.lvTransport{pointer-events:auto;gap:2px;border-radius:9px;padding:3px;background:var(--glass);border:1px solid var(--lv-line);box-shadow:0 3px 12px #141e3217}
+.lvViewportBar{justify-content:space-between;padding:6px 9px;min-height:42px;border-bottom:1px solid var(--lv-line);flex-wrap:wrap;gap:3px}
+.lvTools,.lvViewActions,.lvTransport{gap:2px}
 .lvTools button:nth-child(4){margin-left:7px}
 #liverWindow .lvViewActions select{width:85px;font-size:11px;background:transparent;border:0}
-.lvTransport{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:5px;gap:4px}
+.lvTransport{justify-content:center;border-top:1px solid var(--lv-line);white-space:nowrap;padding:6px;gap:4px}
 #liverWindow .lvTransport button:nth-child(2){background:var(--lv-cta);color:white}
 .lvTransport>svg{margin-left:5px;color:var(--lv-dim)}
 .lvTransport span{min-width:58px;font:11px ui-monospace,Menlo,monospace;color:var(--lv-text)}
@@ -74,7 +75,7 @@
 #liverWindow #autoDrive{order:2}
 #liverWindow #liver input[type=checkbox]{margin:0;flex-shrink:0}
 #liverWindow #liver input[type=range]{width:100%;flex-basis:100%;padding:0;margin:2px 0;accent-color:var(--lv-cta);cursor:pointer}
-#liverWindow output{font:11px ui-monospace,Menlo,monospace;color:var(--lv-accent)}
+#liverWindow output{font:11px ui-monospace,Menlo,monospace;background:var(--lv-well);border-radius:4px;padding:3px 6px;color:var(--lv-accent)}
 #liverWindow output:empty{display:none}
 #liverWindow #liver button{white-space:normal;overflow-wrap:anywhere;max-width:100%;margin:3px 3px 3px 0;background:var(--lv-well)}
 #liverWindow #liver button:hover:enabled{background:var(--lv-active);color:var(--lv-accent)}
@@ -101,10 +102,33 @@
 .lvAccessories{display:flex;flex-direction:column;gap:2px;margin:12px 0;overflow-wrap:anywhere;color:var(--lv-dim)}
 #liverWindow :is(#lvPartName,#lvAccessoryName){margin-top:10px}
 .lvNoTree .lvTree,.lvNoPanel #liver{display:none}
-.lvNoTree .lvViewport{grid-column:1/3}
-.lvNoPanel .lvViewport{grid-column:2/4}
-.lvNoTree.lvNoPanel .lvViewport{grid-column:1/-1}
+.lvNoTree .lvCenter{grid-column:1/3}
+.lvNoPanel .lvCenter{grid-column:2/4}
+.lvNoTree.lvNoPanel .lvCenter{grid-column:1/-1}
 @container (max-width:900px){.lvBody{grid-template-columns:168px minmax(0,1fr) 212px}#liver{padding:10px}.lvList [data-kind]{display:none}.lvTitle{gap:2px}}
-@container (max-width:710px){.lvBody{grid-template-columns:40% 60%;grid-template-rows:55% 45%}.lvBody .lvViewport{grid-column:1/-1!important;grid-row:1}.lvTree{grid-column:1;grid-row:2;gap:5px;padding-top:5px}#liver{grid-column:2;grid-row:2}.lvNoPanel .lvTree,.lvNoTree #liver{grid-column:1/-1}.lvNoPanel.lvNoTree .lvViewport{grid-row:1/-1}.lvTitle>span{visibility:hidden}.lvTabs{margin:0 6px}#liverWindow .lvTabs button{flex-direction:row}#liverWindow .lvTabs svg{display:none}.lvSides,.lvSave{margin:0;padding:0;border:0}.lvTitle{padding:0 6px}.lvTitle strong{padding:0 4px}}
-@container (max-width:440px){.lvTitle .lvHistory,.lvTitle .lvSides,#liverWindow #cancelEdit{display:none}.lvViewportBar{left:6px;right:6px;top:6px}#liverWindow .lvViewActions select{width:77px}.lvTools button:nth-child(4){margin-left:0}.lvTools,.lvViewActions{gap:0}.lvCreate{flex-wrap:wrap}#liverWindow .lvCreate button{padding:2px}.lvList [data-kind]{display:none}}
-@container (max-width:352px){.lvTransport>svg,.lvTransport span{display:none}.lvViewportBar{justify-content:center}.lvSearch svg{display:none}#liverWindow .lvSearch input[type=search]{padding-left:6px}}
+@container (max-width:710px){.lvBody{grid-template-columns:40% 60%;grid-template-rows:55% 45%}.lvBody .lvCenter{grid-column:1/-1!important;grid-row:1}.lvTree{grid-column:1;grid-row:2;gap:5px;padding-top:5px}#liver{grid-column:2;grid-row:2}.lvNoPanel .lvTree,.lvNoTree #liver{grid-column:1/-1}.lvNoPanel.lvNoTree .lvCenter{grid-row:1/-1}.lvTitle>span{visibility:hidden}.lvTabs{margin:0 6px}#liverWindow .lvTabs button{flex-direction:row}#liverWindow .lvTabs svg{display:none}.lvSides,.lvSave{margin:0;padding:0;border:0}.lvTitle{padding:0 6px}.lvTitle strong{padding:0 4px}}
+@container (max-width:440px){.lvTitle .lvHistory,.lvTitle .lvSides,#liverWindow #cancelEdit{display:none}.lvViewportBar{padding:5px}#liverWindow .lvViewActions select{width:77px}.lvTools button:nth-child(4){margin-left:0}.lvTools,.lvViewActions{gap:0}.lvCreate{flex-wrap:wrap}#liverWindow .lvCreate button{padding:2px}.lvList [data-kind]{display:none}}
+@container (max-width:352px){.lvViewportBar{justify-content:center}.lvSearch svg{display:none}#liverWindow .lvSearch input[type=search]{padding-left:6px}}
+
+.lvBand{display:grid;gap:5px;margin:6px 0 9px;color:var(--lv-text);font-size:11px;font-variant-numeric:tabular-nums}
+.lvBand small{color:var(--lv-dim);font-size:11px}
+.lvBand>div{height:5px;border-radius:2px;background:linear-gradient(to right,var(--lv-accent) var(--free),#dca554 var(--free) var(--stop),var(--lv-line) var(--stop));position:relative}
+.lvBand>div::after{content:"";position:absolute;right:calc(100% - var(--stop));width:2px;inset-block:-2px;background:#ec786a}
+
+#liverWindow .lvTools [aria-pressed=true],#liverWindow .lvTabs [aria-pressed=true]{background:var(--lv-active);color:var(--lv-accent)}
+#liverWindow .lvViewActions select{background:var(--lv-well);border:1px solid var(--lv-line)}
+#liverWindow .lvTree .lvTabs{padding:0 0 8px;border-bottom:1px solid var(--lv-line)}
+#liverWindow #liver>label:has(#autoDrive){margin-bottom:12px;border-bottom:1px solid var(--lv-line)}
+#liverWindow #liver details>summary{padding-inline:0}
+#liverWindow .lvTransport span{min-width:0;text-overflow:ellipsis;overflow:hidden}
+@container (max-width:395px){
+ #liverWindow :is(.lvTools,.lvViewActions) button{width:25px;min-height:26px;height:26px}
+ #liverWindow .lvViewActions select{width:75px}
+ .lvTools button:nth-child(4){margin:0}
+ .lvViewportBar{padding-inline:5px}
+}
+@container (max-width:280px){
+ .lvViewportBar{flex-wrap:nowrap;overflow:auto;justify-content:flex-start}
+ #liverWindow :is(.lvTools,.lvViewActions) button{flex:none}
+ .lvTransport>svg{display:none}
+}

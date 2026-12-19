@@ -20,7 +20,7 @@ function driveUI() {
     if (shortcut.disabled !== driveToggle.disabled)
       shortcut.disabled = driveToggle.disabled;
     const title = !d?.enabled ? "主动驱动 · 已关闭" :
-      window.worldKernel?.using(sim) ? "主动驱动 · 2.0" :
+      window.worldKernel?.using(sim) ? "主动驱动 · 已开启" :
       d.adaptive ? "主动驱动 · 连续步态" : "主动驱动 · 未开启连续步态";
     if (shortcut.title !== title) {
       shortcut.title = title;
@@ -59,6 +59,7 @@ function driveUI() {
             support: "撑起上身",
             gather: "收腿",
             rising: "起身中",
+            motion: "跟随动作",
             air: "腾空",
             free: "放松",
           }[d.phase] || "准备";

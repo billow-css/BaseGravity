@@ -4,7 +4,7 @@ function ray(x, y) {
   return unit(
     add(
       cam.forwardV,
-      cam.move(x - stage.clientWidth / 2, y - stage.clientHeight / 2, 1),
+      cam.move(x - (cam.w || stage.clientWidth) / 2, y - (cam.h || stage.clientHeight) / 2, 1),
     ),
   );
 }
@@ -114,6 +114,7 @@ function meter() {
       (a, b) => b[1].x - a[1].x,
     )[0];
     const action = {
+      custom: "自定义",
       smile: "微笑",
       frown: "下撇",
       stretch: "外拉",
@@ -122,25 +123,18 @@ function meter() {
       outerUp: "抬眉",
       out: "外拉",
       inward: "内收",
-    }[kind];
+    }[kind] || sim.surface.channelLabel?.(kind) || "局部形变";
     $("contactArea").textContent = corner.label + " · " + action + " " + width;
-    $("depthInfo").textContent = corner.kind
-      ? "垂直或水平拖动"
-      : "上提或下压嘴角 · 水平拉伸";
+    $("depthInfo").textContent = corner.kind === "lip" ? "沿嘴唇拖动 · 松开复位" : "垂直或水平拖动";
     $("bar").style.width = width;
   } else if (jawDrag) {
     const width = Math.round(sim.surface.jaw.x * 100) + "%";
     $("contactArea").textContent = "下颌开合 · " + width;
-    $("depthInfo").textContent = "下拉调整开口幅度 · 释放后复位";
+    $("depthInfo").textContent = sim.surface.jaw.fit ? "下拉张嘴 · 横拖调整嘴部" : "下拉调整开口幅度 · 释放后复位";
     $("bar").style.width = width;
   } else if (pointer?.corner || mouthHover?.corner) {
     $("contactArea").textContent = (pointer?.corner || mouthHover.corner).label;
-    $("depthInfo").textContent = (pointer?.corner || mouthHover.corner).kind
-      ? "垂直或水平拖动"
-      : "上提或下压嘴角 · 水平拉伸";
-  } else if (pointer?.centerLip || mouthHover?.centerLip) {
-    $("contactArea").textContent = "下唇中心";
-    $("depthInfo").textContent = "上提嘴角 · 下拉下颌";
+    $("depthInfo").textContent = "直接拖动当前区域";
   }
 }
 
@@ -209,7 +203,6 @@ function describe(model, r, images, missing, file) {
 function showBall() {
   serial++;
   loading = false;
-  const initial = !cam;
   const b = makeBall();
   install(b.model, b.sim, []);
   if (window.pmxPlay) {
@@ -218,7 +211,6 @@ function showBall() {
     storedModel = null;
     $("name").textContent = "空场景";
     $("stats").textContent = "Q · 打开资产库";
-    if (initial) enterPlayer();
     dirty = true;
   }
 }

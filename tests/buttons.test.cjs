@@ -37,7 +37,8 @@ function appWithout(removed) {
     wake() { this.wakes = (this.wakes || 0) + 1; },
     tune() {}, reset() {}, push() {},
   };
-  const env = {
+  const {joints:jointCalibration,neck:neckLimits}=require('../kernel/pose/calibration.cjs');
+  const env = {jointCalibration,neckLimits,
     document: {
       getElementById: id => nodes.get(id) || null,
       querySelector: () => ({ textContent: '' }), addEventListener() {},
@@ -79,14 +80,28 @@ test('each runtime shell action button can be removed without breaking initializ
   }
 });
 
-test('all shell buttons may be absent while keyboard playback and file input still work', async () => {
+test('retired desktop keys stay inert while menu playback and file input still work', async () => {
   const { nodes, rig, listeners, run } = appWithout(new Set(buttonIds));
   assert.equal(nodes.get('state').textContent.includes('就绪'), true);
-  const key = { code: 'KeyK', target: { tagName: 'DIV' }, preventDefault() {} };
-  for (const callback of listeners.get('keydown')) callback(key);
+  const press = (code, target = nodes.get('stage')) => {
+    const key = { code, target, preventDefault() {} };
+    for (const callback of listeners.get('keydown')) callback(key);
+  };
+  rig.pose.locks.add('hand');
+  for (const key of ['KeyK', 'KeyR', 'KeyV', 'KeyZ', 'KeyP', 'Slash']) press(key);
+  assert.equal(run('running || player'), false);
+  assert.equal(rig.pose.locks.size, 1);
+  for (const id of ['height', 'activeRag', 'direction']) {
+    press('KeyE', nodes.get(id));
+    press('Space', nodes.get(id));
+  }
+  assert.equal(run('held.size'), 0);
+  press('KeyE');
+  assert.equal(run('held.has("KeyE")'), true);
+  run('runAppAction("play")');
   assert.equal(run('running'), true);
   assert.equal(rig.wakes, 1);
-  for (const callback of listeners.get('keydown')) callback(key);
+  run('runAppAction("play")');
   assert.equal(run('running'), false);
   run('runAppAction("single"); runAppAction("folder")');
   assert.equal(nodes.get('files').clicks, 1);
@@ -113,6 +128,34 @@ test('buttons still dispatch and VMD synchronization tolerates missing action bu
   assert.equal(nodes.get('vmdTitle').textContent, 'fixture.vmd');
   nodes.get('gaze').onchange({ target: { checked: false } });
   assert.equal(rig.action.gaze, false);
+});
+
+test('motion panel can override a pending start and step on VMD and physics clocks', () => {
+  const { nodes, rig, run } = appWithout(new Set());
+  const clip = { duration: 14.5, time: 0, playing: true, loop: false, weight: .8, layer: { waiting: true } };
+  rig.action = { clip };
+  run('mountMotionPanel()');
+  const slider = nodes.get('vmdTime');
+  slider.oninput({ target: { value: '5.705' } });
+  assert.equal(clip.time, 5.705);
+  assert.ok(!clip.playing && !clip.layer.waiting);
+  assert.equal(run('running'), false);
+  const step = (key, shiftKey) => slider.onkeydown({ key, shiftKey, preventDefault() {}, stopPropagation() {} });
+  step('ArrowRight', true);
+  assert.equal(clip.time, 686 / 120);
+  step('ArrowLeft', false);
+  assert.equal(clip.time, 171 / 30);
+  clip.time = 0;
+  step('ArrowLeft', true);
+  assert.equal(clip.time, 0);
+  rig.drive = {enabled:false};
+  nodes.get('vmdPlay').click();
+  assert.equal(clip.playing, true);
+  assert.equal(run('running'), false);
+  run('mode(true)');
+  nodes.get('vmdPlay').click();
+  assert.equal(clip.playing, false);
+  assert.equal(run('running'), true);
 });
 
 test('index contains no legacy layout and mounts the shell before application initialization', () => {

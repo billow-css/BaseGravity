@@ -33,6 +33,9 @@ struct Basis {
 struct Point{V p,old;double w,floor,friction;};
 struct Link{double a,b,l,k,tension;};
 struct Contact{double a,b,c,d,r;};
+namespace calibration {
+#include "../lab/joint-calibration.h"
+}
 struct Limb{
  double a,b,c,d,l1,l2,leg;
  V u,fold,lower,axis,side,flex;
@@ -89,7 +92,7 @@ INLINE void hinge(Point* p,const Limb& t,double range){
   V shift=side*bound((lateral-bound(lateral,-limit,limit))*t.l2*k,-.008,.008);
   a.p=a.p-shift*(a.w*ratio);b.p=b.p+shift*(b.w*(1+ratio));c.p=c.p-shift*c.w;
  }
- double excess=angle-bound(angle,-.018,(t.leg?2.36:2.48)*range);
+ double excess=angle-bound(angle,-.018,(t.leg?calibration::hi[2]:calibration::hi[6])*range);
  if(!excess)return;
  V ga=f*(t.l2/t.l1),gc=side.cross(y).unit(),sum=ga+gc;
  double k=.52/larger(.05,a.w*ga.dot(ga)+b.w*sum.dot(sum)+c.w);

@@ -1,6 +1,6 @@
 // Build the runtime shell before application scripts bind its controls.
 const shellMarkup = `<header><div class="brand"></div><div class="tools"></div></header>
-<main><div id="stage" data-player="no" tabindex="-1" aria-label="模拟视口，V 切换视角，Q 打开资产库，K 播放或暂停，Home 复位视角"><canvas id="world"></canvas><canvas id="overlay"></canvas>
+<main><div id="stage" data-player="no" tabindex="-1" aria-label="模拟视口，Tab 切换 Work 和 Explore，Q 打开资产库，Home 复位视角"><canvas id="world"></canvas><canvas id="overlay"></canvas>
 <div id="readout"><i id="dot"></i><span id="state">载入中</span><span id="time">0.00 s</span></div>
 
 <div id="meter"><strong id="contactArea">等待接触</strong><div id="pressureRow" class="row"><span><b id="mm">0.0</b> mm</span><span id="load">0.0 N</span></div><div class="rail"><i id="bar"></i></div><small id="depthInfo">局部压缩量 · 模拟反力</small></div>
@@ -8,14 +8,12 @@ const shellMarkup = `<header><div class="brand"></div><div class="tools"></div><
 <div class="row"><strong id="holdHeading">选择支撑姿态</strong><button id="closeHold" aria-label="关闭姿态选择">✕</button></div>
 <div class="row"><button id="cradle">横向托举<small>支撑腰背与膝部</small></button><button id="upright">直立支撑<small>面向角色，支撑腰背</small></button><button id="lying">后仰支撑<small>视角后仰 · A / D 侧转</small></button><button id="prone">俯身支撑<small>角色仰卧 · A / D 侧转</small></button></div>
 </div>
-<div class="actions"></div>
-<div class="foot" id="playerKeys"><span id="playerMove"><kbd>WASD</kbd> 移动</span><span>右键转向</span><span>按住 <kbd>G</kbd> 并选择手部</span><span><kbd>V</kbd> 退出</span></div>
-<div class="foot" id="regularKeys"><span><kbd>WASD</kbd> 飞行</span><span>右键转向</span><span><kbd>Shift / 空格</kbd> 降升</span><span><kbd>Home</kbd> 视角复位</span><span><kbd>K</kbd> 暂停</span><span><kbd>E</kbd> 双轴旋转</span><span><kbd>F</kbd> 锁定</span><span><kbd>R</kbd> 全部解锁</span></div>
+<span id="playerMove" hidden></span>
 <div id="msg">正在载入模型…</div></div>
 <aside><section><div class="row"><strong id="name">本地模型</strong><span class="badge">PMX</span></div>
-<div id="stats"></div><p id="privacy" hidden>按 Esc 返回空场景</p><select id="variants" hidden style="width:100%;margin-top:10px"></select>
+<div id="stats"></div><p id="privacy" hidden>模型和贴图保存在本机</p><select id="variants" hidden style="width:100%;margin-top:10px"></select>
 </section>
-<section><label class="row">角色托举<input id="experimentalPlay" type="checkbox" autocomplete="off"></label></section>
+<section><label class="row">实验性玩法<input id="experimentalPlay" type="checkbox" autocomplete="off"></label></section>
 <section id="probePanel">
 <p id="help">按住左键施力，拖动可抓取。</p>
 <label class="row" for="power">按压力度<output id="powerOut"></output></label><input type="range" id="power" min="5" max="100" value="68" aria-label="按压力度">
@@ -31,16 +29,25 @@ const shellMarkup = `<header><div class="brand"></div><div class="tools"></div><
 <h2>动作控制</h2>
 <label class="row">视线跟随<input type="checkbox" id="gaze" checked></label>
 <label class="row">触碰反应<input type="checkbox" id="response" checked></label>
-<input id="vmdFile" type="file" accept=".vmd" hidden>
-<button type="button" id="vmdLoad" style="width:100%;margin-top:9px">导入 VMD 动作</button>
+<input id="vmdFile" type="file" accept=".vmd,.pmx,.json" multiple hidden>
+<button type="button" id="vmdLoad" title="选择一个 VMD，可同时选用源 PMX 和动作标注 JSON" style="width:100%;margin-top:9px">导入 VMD 动作</button>
 <div id="vmdOptions" hidden>
 <p id="vmdTitle" style="overflow-wrap:anywhere"></p>
 <div class="row"><button id="vmdPlay">播放动作</button><button id="vmdClear">卸载</button></div>
+<label class="row" title="按当前角色规划整段动作。关闭后由所选内核跟随原动作。">兼容轨迹<input id="vmdAdapt" type="checkbox" checked></label>
+<small id="vmdStatus" role="status"></small>
 <label class="row" for="vmdTime">进度<output id="vmdClock"></output></label>
-<input id="vmdTime" type="range" min="0" max="1" step=".01">
+<input id="vmdTime" type="range" min="0" max="1" step="any" title="方向键逐帧，Shift + 方向键逐物理步">
 <label class="row" for="vmdWeight">动作跟随强度<output id="vmdPercent"></output></label>
 <input type="range" min="0" max="100" id="vmdWeight" value="80">
 <label class="row">循环播放<input type="checkbox" id="vmdLoop" checked></label>
+<details id="vmdGuides">
+<summary>动作参考</summary>
+<small>可选。源 PMX 用于判断原手势，JSON 可指定拍手、抱胸和触头的时段。</small>
+<input type="file" id="vmdGuideFiles" accept=".pmx,.json" multiple hidden>
+<output id="vmdGuideNames"></output>
+<div class="row"><button type="button" id="vmdAddGuide">选择 PMX / JSON</button><button type="button" id="vmdResetGuide">清除</button></div>
+</details>
 </div>
 </section>
 <section id="joints">
@@ -54,8 +61,12 @@ const shellMarkup = `<header><div class="brand"></div><div class="tools"></div><
 <input type="range" aria-label="关节刚度" id="stiffness" min="0" max="100">
 <label for="friction" class="row">关节阻尼<small>抑制摆动</small><output id="frictionOut"></output></label>
 <input type="range" aria-label="关节阻尼" id="friction" min="0" max="100">
-<label for="range" class="row">活动范围<small>弯曲限位</small><output id="rangeOut"></output></label>
-<input type="range" aria-label="活动范围" id="range" min="10" max="100">
+<label for="freeRange" class="row">自然活动范围<small>占结构极限</small><output id="freeRangeOut"></output></label>
+<input type="range" aria-label="自然活动范围" id="freeRange" min="10" max="100" title="占结构极限的比例，超过后开始产生阻力">
+<label for="compliance" class="row">超限柔顺度<small>越高越软</small><output id="complianceOut"></output></label>
+<input type="range" aria-label="超限柔顺度" id="compliance" min="0" max="100" title="只改变缓冲区的阻力，越高越容易弯曲">
+<label for="range" class="row">结构极限<small>最大弯曲</small><output id="rangeOut"></output></label>
+<input type="range" aria-label="结构极限" id="range" min="10" max="100" title="按各关节基准角度缩放，继承旧版活动范围">
 <p id="angles"></p></section>
 <section><label for="softness" class="row">耳朵与飘带柔软度<output id="softnessOut"></output></label>
 <input type="range" aria-label="柔软度" id="softness" value="80" min="0" max="100" style="margin-bottom:10px">

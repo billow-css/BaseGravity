@@ -1,6 +1,13 @@
 "use strict";
+const viewportStyles=[
+  ['线框','M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10M3 17l9-5 9 5M12 2v10'],
+  ['实体','M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10M13 13l7-4v7l-7 4z'],
+  ['渲染','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 11a6 6 0 0 1 5-5M8 19c7 0 11-4 11-11']
+ ];
+
 // All Liver tools use the same 24-unit stroke grid. Names and shortcuts stay accessible.
 const liverIcons={
+ expression:'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M8 9v1m8-1v1M8 14q4 5 8 0',
  logo:'M12 2 3 7l9 5 9-5zM3 12l9 5 9-5M3 17l9 5 9-5',
  character:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2',
  part:'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z',

@@ -12,7 +12,7 @@
   const swing=gait?gait.stride:stride*(plan?.left?1:-1)*Math.sin(Math.min(1,drive.time/(plan?.follow ? .36:.73))*Math.PI*(plan?.follow?1:2));
   for(const side of sides){
    const held=q=>q===side.a||q===side.e||q===side.w||q===side.palm;
-   if(held(drag?.a)||held(drag?.pair?.a))continue;
+   if(held(drag?.a)||held(drag?.pair?.a)||action.reach?.[side===L?0:2])continue;
    const sign=side===L?1:-1;
    const spread=gait?.effort||0;
    const out=sign*(.22+amount*(.48-.22*spread+clamp(-sign*sideLoad,-.15,.24)));

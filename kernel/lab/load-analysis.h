@@ -54,9 +54,11 @@ struct Body {
         }
         auto env=a.envelope;
         Row lower{},upper{};
-        env.prepare(a.q,inv,lower,upper);
+        // Include the passive joint impulse once in the predicted velocity.
+        auto predicted=free;
+        env.prepare(a.q,inv,lower,upper,predicted,a.activation);
         for(int i=0;i<N;i++){
-            velocity[i]=a.v[i];
+            velocity[i]=a.v[i]+(predicted[i]-free[i]);
             for(int j=0;j<N;j++)velocity[i].plus(drive[j],h*inv[i][j]);
             if(i>=6)lp.range(velocity[i],(lower[i]-a.q[i])/h,(upper[i]-a.q[i])/h);
         }

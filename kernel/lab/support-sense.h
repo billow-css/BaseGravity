@@ -43,6 +43,17 @@ struct Footprint {
 };
 
 struct SupportSense {
+    // Walk and protection must agree on which physical pull owns the gait.
+    enum class Lead {None,Body,UpperArm,Hand};
+    static Lead lead(const Skeleton& sk,int point,bool responsive){
+        if(point<0)return Lead::None;
+        if(responsive&&point<=2)return Lead::Body;
+        for(int i:{0,1}){
+            if(point==sk.wrists[i]+1)return Lead::Hand;
+            if(responsive&&(point==sk.shoulders[i]||point==sk.shoulders[i]+1))return Lead::UpperArm;
+        }
+        return Lead::None;
+    }
     Footprint hull;
     V com{},velocity{},angular{},capture{},pressure{},cop{},direction{};
     double load=0,margin=0,power=0,reserve=0,deadline=0,tilt=0,slip=0,air=0;

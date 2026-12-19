@@ -203,7 +203,7 @@ async function advance(steps,reset=null){
    const [current,busy,,,,gear,steps,assist]=a.slice(-8);
    const stance=['站立','坐姿','跪姿'][current],gait=['','走','快走','跑'][gear];
    const route=planner===2&&meta.fallTrial?diag[97]:0;
-   const transition=route===1?'翻身坐起':route===2?'收膝撑起':planner===2&&diag[0]===10?'起身':'姿势过渡';
+   const transition=route===1?'侧撑起身':route===2?'前撑起身':planner===2&&diag[0]===10?'起身':'姿势过渡';
    by('gait').textContent=by('drive').checked?
     (busy?transition:planner===2&&[7,8,9,11].includes(diag[0])?names[diag[0]]:gait||stance)+'　'+steps+' 次落脚'+(assist>.01?(busy?' · 换姿辅助中':' · 步行辅助中'):''):'被动';
   }

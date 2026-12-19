@@ -1,13 +1,14 @@
 {
   "desktop": "0.0.1",
-  "kernel": "2.0.0-preview.1",
-  "build": 23,
+  "kernel": "2.0.0-preview.1.dev.pose",
+  "build": 43,
   "sha256": {
-    "solver.wasm": "82fabe91725f69eeb16c5c1c88720e5f5dd104f20bf895887bb224042721ce5f",
+    "solver.wasm": "1fcb312ae902774efcbfd39877747184418e0b0ac841ea1898405c14eab984ae",
     "physics.wasm": "87cc478f8819dcd144c132a97b7371b94738eb587a321d1a81cbcd9400882e02",
-    "physics-data.js": "27a583b9b5bfd5cfaa6c0e6136695ceb9913427c15ad5a7cab7cd559c0189e98",
+    "physics-data.js": "fb23bee2d782c866cc1edd841a37ef30bb0da54817181f82f31c602324bcccc9",
     "physics.js": "a7303c42c4849d6f01e43e26f661e376bc0f6b2edaad7753999a5c6f6a68f7b1",
-    "solver.js": "9c1934dc28a4973df8e6e7e492664473d1ca2b7c7a6c8ffa59db5648959a19c0",
-    "world-data.js": "e7ddfbcf466085f1306b87c0bfa9e3c72ad8055baaa414a5ae7050d6d0943c0b"
+    "solver.js": "d76f38e38a6707692de34f9446beaa66719df368e6ec1ceab5fef144cb3bf4e4",
+    "world-data.js": "33aa18da09442a8bc6c45a828d1379a47bb9e7045d16626d418844ceb0612ea0",
+    "motion-data.js": "14f8272ecd0c11b31b7fd917de626766824e866f8c2896af709b46f53f38df6c"
   }
 }

@@ -4,6 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'bg-world-'));
 try{
+ fs.writeFileSync(path.join(root,'kernel/lab/joint-calibration.h'),require('./joint-header.cjs').header());
  const bin=path.join(tmp,'world.wasm');
  execFileSync(process.env.ZIG||'zig',['c++','-target','wasm32-wasi','-mexec-model=reactor',
   '-std=c++17','-msimd128','-O3','-ffp-contract=off','-DNDEBUG','-Wl,-z,stack-size=1048576',
@@ -14,7 +15,7 @@ try{
    throw Error('Unexpected host capability '+name);
  }
  const names=WebAssembly.Module.exports(mod).map(e=>e.name);
- for(const key of ['memory','buffer','result','create','advance','_initialize'])
+ for(const key of ['memory','buffer','result','create','advance','observe','observationSize','tailSetup','tailStep','_initialize'])
   if(!names.includes(key))throw Error('Missing reactor export '+key);
  const data=bytes.toString('base64').match(/.{1,4096}/g);
  fs.writeFileSync(path.join(root,'desktop/world-data.js'),
