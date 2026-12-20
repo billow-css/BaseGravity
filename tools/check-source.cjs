@@ -13,7 +13,7 @@ function sourceFiles(dir) {
 }
 
 function check() {
-  const files = ['platforms/macos', 'platforms/windows', 'desktop', 'hybrid', 'kernel', 'tools', 'src', 'tests']
+  const files = ['platforms/macos', 'platforms/portable', 'platforms/windows', 'desktop', 'hybrid', 'kernel', 'tools', 'src', 'tests']
     .flatMap(dir => sourceFiles(path.join(root, dir)));
   files.push(path.join(root, 'index.html'));
   const failures = files.flatMap(file => {

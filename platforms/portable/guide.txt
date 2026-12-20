@@ -1,0 +1,23 @@
+BaseGravity  {version}  |  完整工作台 · 离线便携版
+
+第一次打开
+1. 解压 ZIP，双击 BaseGravity.html。建议用新版 Edge 或 Chrome 打开。
+2. 看到空场景就说明启动成功了。点击画面，按 Q 打开资产库，导入自己的角色。
+   PMX 请选择包含贴图的整个文件夹。VRM 或 GLB 可以直接选文件。
+3. 新角色会先进入 Liver。初次体验可保留默认设置，点「保存」回到主世界。
+   以后按 Q，点击保存过的角色卡片就能再次放入。
+
+试着动一动
+左键拖拽，右键推压。拖拽时滚轮调整远近，按住 E 旋转，按 F 冻结。
+R 全部解冻，Z 撤销最后放入的角色。Tab 在 Work 和 Explore 间切换。
+
+常见问题
+• 包里已经包含物理内核，不用再下载 kernel，也不用安装 Node.js。
+• 本包不附带角色或动作。模型和贴图请自行准备，并遵循相应授权。
+• 如页面空白，请先完整解压，用支持 WebGL 2 和 WebAssembly 的浏览器打开。
+• 资产库保存在当前浏览器中。更换浏览器、清理数据或使用隐私窗口可能导致资产不可用。
+  请保留原始模型、贴图和动作文件，场景文件只引用本机资产库。
+
+操作指南  https://github.com/billow-css/BaseGravity#操作指南
+问题反馈  https://github.com/billow-css/BaseGravity/issues
+许可与素材署名见 licenses 文件夹。

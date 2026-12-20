@@ -2,11 +2,21 @@
 
 **以物理资产为核心的角色交互与动作实验工作台。**
 
+## [下载 BaseGravity 2612LTS 完整便携版（ZIP）](https://github.com/billow-css/BaseGravity/releases/download/2612LTS/BaseGravity-2612LTS.zip)
+
+**Windows / macOS · 免安装 · 可离线使用**　解压后双击 `BaseGravity.html`，建议用新版 Edge 或 Chrome 打开。已包含物理内核，无需另下 kernel 包或安装 Node.js。
+
+首次打开是空场景。点击画面，按 **Q** 导入自己的模型。PMX 请选择包含贴图的整个文件夹。便携版不附带角色或动作。
+
+[快速开始](#快速开始) · [操作指南](#操作指南) · [版本说明](https://github.com/billow-css/BaseGravity/releases/tag/2612LTS) · [开发者内核接入](doc/technical/kernel.md)
+
+## 工作台简介
+
 导入角色后，骨架、表面形变和环境接触共同参与运动。你可以拖动体块调整姿态、按压表面、牵引手臂，也可以播放 VMD 动作，再用外力打断并观察角色恢复。Liver 编辑器负责调校角色，主世界负责摆放、互动和场景保存。
 
 项目仍处于原型开发阶段。现有实现包括主动布娃娃、多角色接触与并行求解；复杂服装、极端姿态和第三方骨架仍需要逐项调试。
 
-[桌面预览版 0.0.1](platforms/README.md) · [快速开始](#快速开始) · [操作指南](#操作指南) · [文档目录](doc/README.md) · [开发路线图](doc/development/roadmap.md)
+[文档目录](doc/README.md) · [开发路线图](doc/development/roadmap.md)
 
 ## 能做什么
 
@@ -19,15 +29,17 @@
 
 ## 快速开始
 
-1. 下载或克隆[仓库](https://github.com/billow-css/pmx-studio)，保留完整目录结构，在桌面浏览器中打开 `index.html`。运行现成页面无需安装 Node.js 或启动服务器。
-2. 页面默认进入 **Work** 空场景。按 **Q** 打开资产库，选择文件或整个模型文件夹，也可以把本地模型拖入页面。
-3. 新角色首次导入后进入 **Liver**。检查部件、物理参数和主动驱动开关，保存到资产库后回到主世界。
-4. 点击资产卡片放入角色。勾选「保留已有角色」可追加实例；拖动库中卡片到视口可按被动人偶放置。
+1. 解压[便携版 ZIP](https://github.com/billow-css/BaseGravity/releases/download/2612LTS/BaseGravity-2612LTS.zip)，双击 **`BaseGravity.html`**。如果系统用编辑器打开了文件，右键选择浏览器打开。
+2. 在 **Work** 空场景中点击画面，按 **Q** 打开资产库。导入 PMX 时选择整个模型文件夹，VRM 或 GLB 可直接选择文件。
+3. 新角色首次导入后进入 **Liver**。可以先用默认设置，点 **保存** 即可回到主世界并放入角色。
+4. 下次按 **Q**，点击资产卡片即可再次放入。勾选「保留已有角色」可追加实例，拖动库中卡片到视口可按被动人偶放置。
 5. 左键按压和拖动。左下角「世界」区控制模拟。按 **Alt / Option + 右键** 打开对象菜单，重新编辑、调整表情或移除对象。
 
 浏览器需要支持 **WebGL 2** 和 **WebAssembly 引用类型**。Explore 使用鼠标锁定。按 **Alt / Option** 或 **Esc** 释放鼠标，点击场景重新控制视角。
 
-仓库不附带第三方角色模型、角色贴图或场景资产。导入、模拟、截图和录像在本机执行。保留配套文件后可离线使用。
+导入、模拟、截图和录像均在本机执行。资产库由浏览器保存，请保留原始模型和贴图。
+
+**已经下载了其他包？** `pmx-studio-kernel-*.zip` 供开发者集成，里面没有工作台入口。[完整源码](https://github.com/billow-css/BaseGravity/archive/refs/tags/2612LTS.zip)也可运行，保留解压后的完整目录，打开根目录下的 `index.html` 即可。Motion 和 Sandbox 是[独立测试场景](#互动测试场景)。
 
 ## 格式与兼容范围
 
@@ -43,7 +55,7 @@
 
 ## 主动与被动
 
-[2612LTS (H 2.01x)](https://github.com/billow-css/BaseGravity/releases/tag/2612LTS) 包含 2.0 主世界求解器、1.x 兼容运行时、VMD 动作包与 Baker。自行集成请看[内核接入](doc/technical/kernel.md#主世界双内核)。使用完整工作台请下载[此版本源码](https://github.com/billow-css/BaseGravity/archive/refs/tags/2612LTS.zip)，解压后打开 `index.html`。桌面安装包 0.0.1 保留原有内核。
+[2612LTS (H 2.01x)](https://github.com/billow-css/BaseGravity/releases/tag/2612LTS) 包含 2.0 主世界求解器、1.x 兼容运行时、VMD 动作包与 Baker。开发者可下载[内核集成包](https://github.com/billow-css/BaseGravity/releases/download/2612LTS/pmx-studio-kernel-2612LTS.zip)并参考[内核接入](doc/technical/kernel.md#主世界双内核)。[旧版 macOS 桌面预览包 0.0.1](platforms/README.md) 使用 1.3.0 内核。
 
 当前工作区从构建 43 起按角色自动分配物理求解。顶栏状态灯只读，悬停可看当前姿势或兼容原因。之前发布的预览包仍保留旧行为。
 
@@ -186,6 +198,8 @@ Liver 左侧浏览和搜索部件，中央视口下方控制预览播放，右�
 统一刚体—软体代理和多层服装传力仍是未实现的架构提案，当前布料效果不代表该方案已完成；设计与验证边界见[统一柔性代理提案](doc/design/flexible-proxy.md)。
 
 ## 开发与验证
+
+要从已签出的仓库打包便携版，先确认本地有对应的 Git 标签，运行 `python3 platforms/portable/build.py 2612LTS`。ZIP 和 SHA-256 校验文件生成在 `platforms/dist/`。详细说明见[平台构建](platforms/README.md)。
 
 使用 **Node.js 26** 作为当前验证环境。重建原生内核还需要支持 `--target=wasm32` 的 `clang++`，可通过 `CXX` 指定路径。
 

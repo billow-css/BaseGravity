@@ -11,6 +11,7 @@
 | 位置 | 职责 |
 | --- | --- |
 | `index.html` | 最小 HTML 入口、样式引用及经典脚本加载顺序；不再内嵌应用界面。 |
+| `platforms/portable/` | 从指定 Git 标签读取网页依赖，核对内核哈希后内嵌脚本、样式和交互素材。便携包只包含离线页面、使用说明和许可文件。 |
 | `platforms/macos/`、`platforms/windows/` | 桌面包装器与平台分发说明；生成包位于 Git 忽略的 `platforms/dist/`。 |
 | `desktop/shell.js`、`desktop/shell.css` | 运行时 DOM 骨架、必须保留的设置控件及基础界面样式。桌面工作区由 `desktop/park.js` 和 `desktop/park/workspace.js` 装配。 |
 | `src/pmx.js`、`tools/import.js` | PMX 解析与 VRM / GLB / FBX 转换。 |
