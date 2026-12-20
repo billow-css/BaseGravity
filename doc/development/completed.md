@@ -9,6 +9,7 @@
 [SDK](../../sdk/README.md)复用工作台构建 46 的内核，提供 Node.js 和浏览器 ESM 入口、固定步进、PMX 角色、VMD 骨骼播放、静态网格与交互接口。使用合成人形网格验证，未打包第三方角色。
 
 - 本地 336 项自动测试通过，包括六项 [SDK 回归](../../tests/sdk.test.cjs)。在独立目录安装 npm 压缩包，执行测试球和人形主被动切换。TypeScript 5.7.3 严格模式通过示例的类型检查。
+- [GitHub Packages 上的 0.1.0](https://github.com/billow-css/BaseGravity/pkgs/npm/basegravity) 已公开，未登录即可查看。[发布工作流](https://github.com/billow-css/BaseGravity/actions/runs/50605057648)从注册表重新安装正式包并验证通过。Edge 运行本地安装的 SDK，完成 150 个物理步和 PMX 主动驱动检查。
 
 ## 2026-12-20 · 面具按压与滑动 · 工作台构建 46
 

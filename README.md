@@ -14,7 +14,7 @@
 
 Mac 版只有本地签名，未经 Apple 公证。Windows 安装程序未签名，尚未在 Windows 实机验收。系统可能提示安全警告。详见[发布说明与校验值](https://github.com/billow-css/BaseGravity/releases/tag/desktop-v0.1.0)。
 
-[快速开始](#快速开始) · [桌面版与更新](#桌面版与更新) · [操作指南](#操作指南) · [物理 SDK](sdk/README.md) · [开发者内核接入](doc/technical/kernel.md)
+[快速开始](#快速开始) · [桌面版与更新](#桌面版与更新) · [操作指南](#操作指南) · [物理 SDK](sdk/README.md) · [GitHub Packages](https://github.com/billow-css/BaseGravity/pkgs/npm/basegravity) · [开发者内核接入](doc/technical/kernel.md)
 
 ## 工作台简介
 
