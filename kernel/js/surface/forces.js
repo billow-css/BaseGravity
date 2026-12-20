@@ -2,8 +2,12 @@
  // follow mesh edges so they cannot jump across disconnected components.
  const stamp=new Uint32Array(nv),queue=new Uint32Array(nv);let visit=0;
  function patch(hit,sigma){
+  if(onHead(hit)){
+   // Nearby layers under a mask share a small flat contact core.
+   const core=maskIds.size?Math.min(.014,sigma*.4):0;
+   return volumePatch(blend(hit,contactRest),sigma,headIds,core,headPose.size?headPose:null)
+  }
   const center=blend(hit,rest),result=[];let n=0;visit++;
-  if(onHead(hit))return volumePatch(center,sigma,headIds);
   if(layerMaterials.has(hit.m))return volumePatch(center,sigma,layerIds,padMaterials.has(hit.m) ? .018 : 0);
   for(const id of hit.ids){stamp[id]=visit;queue[n++]=id}
   for(let j=0;j<n;j++){

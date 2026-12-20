@@ -8,6 +8,8 @@
 
 构建 29 起需配套使用 `solver.js`、`solver.wasm` 和离线包 `physics-data.js`。调用 `parsePMX(buffer,true)` 生成 [PMX 通道目录](expressions.md)。创建表面时预计算区域。将 `surface.pick` 的命中结果传给 `surface.faceRegion(hit)`，返回当前可用的拖动控制或 `null`。唇部使用 `dragMeters(dx,dy,right,up)` 输入视平面位移和相机基向量，向上为正。释放时调用该控制的 `set(0,0)`。用 `surface.setPreset(key, amount)` 预览，强度范围为 0 到 1，空键清除。用 `inspectField(key)` 检查可绑定性，`configureFields(keys)` 替换自定义拖动区域。后台接手角色时，先按 `fieldKeys` 恢复区域绑定顺序，再恢复形态键动态值。
 
+构建 46 的 [面具接触](expressions.md#面具与接触)与表情区域共用头部网格。组合预设通过第三个参数传入原始键名数组，供求解器识别面具所占顶点。后台切换沿用原有接口，释放中的接触额外保存三角面重心权重和接触半径，供预设改变时重建邻域。
+
 ## VMD 只读观察
 
 构建 30 的 `r.traceMotion(true)` 开启可选观察，物理步后读取 `r.motionFrame`。调用 `r.traceMotion(false)` 关闭。字段、限制、独立单臂、短窗求解、可选肩带与胸腰协同、双臂动作意图和整段离线预览见[实验说明](pose-lab.md)。合成样本通过 `rig(model, false, {chestRadius})` 指定正的胸前球半径，默认 0.16 m。普通导入保持原值。

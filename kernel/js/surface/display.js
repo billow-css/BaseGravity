@@ -107,8 +107,8 @@
    cloth.set(n.v,j+3);cloth.set(n.d,j+6)
   });
   return {cloth,tick,shapes:morphs.map(m=>[m.x,m.v,m.target]),
-   trail:trail.map(({hit,s,x,v,n,tangent,patch,creep,frame})=>({
-    hit:{ids:hit.ids,dir:hit.dir,m:mats.indexOf(hit.m)},s:{layer:s.layer,head:s.head,joint:s.joint},
+   trail:trail.map(({hit,s,x,v,n,tangent,patch,creep,frame,sigma})=>({
+    hit:{ids:hit.ids,w:hit.w,dir:hit.dir,m:mats.indexOf(hit.m)},sigma,s:{layer:s.layer,head:s.head,joint:s.joint},
     x,v,n,tangent,patch,creep,frame
    }))}
  }

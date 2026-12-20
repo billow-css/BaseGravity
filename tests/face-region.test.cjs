@@ -67,3 +67,74 @@ test('depth morph responds in profile, shared lip channel survives the first rel
  assert.ok(s.jaw.target<peak&&s.jaw.target>0);
  b.set(0,0);assert.equal(s.jaw.target,0)
 });
+
+// Face and mask are disconnected. The mask is stored at 1/10 size inside
+// the head and a preset unfolds it to 2 mm in front of the lip triangles.
+function foldedMask(build){
+ const data=[],faces=[],mats=[],cover=[],jaw=[],extra=[];
+ const top={r:[0,1,0],p:[0,1,0],radius:.12},bone={a:top,b:top,rotation:[right,up,[0,0,1]]};
+ const rig={scale:.5,active:[bone],top,cranium:bone,body:[top],capsules:[],limits:[],chains:[],tails:[],
+  skin:()=>[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]};
+ for(const layer of [0,1]){
+  const start=faces.length;
+  for(const center of (layer?[0,.08]:[0,.08,-.08])){
+   for(const [dx,y] of [[-.004,-.004],[.004,-.004],[0,.004]]){
+    const i=faces.length,x=center+dx,f=layer?.1:1;
+    data.push(x*f,1+y*f,layer?0:.1,0,0,1,0,0,0,0,0,0,1,0,0,0);
+    faces.push(i);jaw.push([i,0,-.02,0]);
+    if(layer){
+     cover.push([i,x*1.8,y*1.8,.204]);
+     extra.push([i,0,0,.006])
+    }
+   }
+  }
+  mats.push({label:layer?'Overlay':'Face',start,size:faces.length-start,color:[1,1,1,1],tex:-1})
+ }
+ const presets=new Map([['cover',cover],['extra',extra],['BG:blend',[...cover,...extra]]]);
+ const s=build({nv:faces.length,data:new Float32Array(data),faces:new Uint32Array(faces),mats,
+  expressionCatalog:[{slot:'mask',key:'cover'}],presets,jaw},rig);
+ const hit=x=>s.pick([x,1,1],[0,0,-1]);
+ function step(n){for(let j=0;j<n;j++)s.advance(1/120,false);s.display(false)}
+ return {s,hit,step,mats}
+}
+for(const portable of [false,true]){
+ const build=portable?new Function(kernel(true)+';return hybridSurface')():api.hybridSurface;
+ const mode=portable?'portable':'wasm';
+ test('unfolded mask and skin share pressure and slide in preset space · '+mode,()=>{
+  const {s,hit,step,mats}=foldedMask(build);
+  s.settings.radius=.04;
+  assert.equal(s.faceRegion(hit(0)).kind,'lip');
+  assert.ok(s.setPreset('cover'));
+  assert.equal(hit(0).m,mats[1]);
+  assert.equal(s.faceRegion(hit(0)),null);
+  assert.equal(s.faceRegion(hit(-.08)).kind,'lip');
+  const c=s.start(hit(0));step(25);
+  assert.ok(c.s.head&&s.compression>.009);
+  assert.ok(Math.abs(s.pt(9)[2]-s.pt(0)[2]-.002)<1e-6);
+  assert.ok(s.out[12*4+3]<s.compression*.4);
+  assert.equal(hit(0).m,mats[1]);
+  s.slide(hit(.08));assert.notEqual(s.hook,c);
+  step(32);
+  assert.ok(s.out[12*4+3]>.009);
+  assert.ok(Math.abs(s.pt(12)[2]-s.pt(3)[2]-.002)<1e-6);
+  s.end();step(180);
+  assert.equal(s.active,false);assert.equal(s.pt(0)[2],s.base[2]);
+  s.setPreset('');assert.equal(s.faceRegion(hit(0)).kind,'lip')
+ });
+ test('changing a blended mask refreshes held and migrated contacts · '+mode,()=>{
+  const {s,hit,step}=foldedMask(build);
+  s.settings.radius=.025;
+  s.start(hit(0));step(22);
+  assert.ok(s.out[9*4+3]<.0001);
+  s.setPreset('BG:blend',1,['cover','extra']);
+  assert.equal(s.faceRegion(hit(0)),null);
+  assert.ok(Math.abs(s.pt(9)[2]-s.pt(0)[2]-.005)<1e-6);
+  s.end();
+  const state=structuredClone(s.captureDynamics());
+  s.reset();s.applyDynamics(state);
+  s.setPreset('cover',.5);
+  assert.ok(s.out[9*4+3]<.003&&s.out[3]>.006);
+  s.setPreset('cover',1);
+  assert.ok(Math.abs(s.pt(9)[2]-s.pt(0)[2]-.002)<1e-6)
+ })
+}

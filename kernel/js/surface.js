@@ -82,11 +82,12 @@ function hybridSurface(model,rig,images=[],alphaMasks=null){
  }
  // A continuous rest-space displacement preserves narrow gaps and UV seams.
  // Bound the gradient by limiting compression and shear relative to radius.
- function volumePatch(center,sigma,ids,core=0){
+ function volumePatch(center,sigma,ids,core=0,reference=null){
   const result=[],inv=1/(sigma*sigma),cut=Math.exp(-8),extent2=(4*sigma+core)**2;
   for(const id of ids){
-   const l=id*16;
-   const r2=(center[0]-data[l])**2+(center[1]-data[l+1])**2+(center[2]-data[l+2])**2;
+   const l=id*16,p=reference?.get(id);
+   const r2=p?(center[0]-p[0])**2+(center[1]-p[1])**2+(center[2]-p[2])**2:
+    (center[0]-data[l])**2+(center[1]-data[l+1])**2+(center[2]-data[l+2])**2;
    if(r2>=extent2)continue;
    // At pad seams, differently tessellated glove and skin triangles
    // must translate together under the central contact area.

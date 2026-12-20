@@ -71,7 +71,7 @@
   const along=sub(move,mul(h.normal,dot(move,h.normal)));
   const tangent=add(prev.tangent,mul(along,settings.friction));
   const crossedPad=!!prev.s.pad!==padMaterials.has(h.m);
-  if(crossedPad||len(sub(blend(prev.hit,rest),blend(h,rest)))>settings.radius*.28){
+  if(crossedPad||len(sub(blend(prev.hit,contactRest),blend(h,contactRest)))>settings.radius*.28){
    end();start(h);hook.x=Math.min(hook.s.limit,prev.x*.85)
   }
   if(hook===prev)hook.palm=rig.hands?.press(h,blend(h,rest));

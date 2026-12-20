@@ -95,6 +95,9 @@
  }
  function faceRegion(hit,exclude=null){
   if(!hit||!onHead(hit))return null;
+  // A mask may also carry authored smile and cheek keys. A direct
+  // grab of the cover should still load the head, not pull those keys.
+  if(maskIds.size&&hit.ids.reduce((w,i,k)=>w+(maskIds.has(i)?hit.w[k]:0),0)>=.5)return null;
   const point=()=>blend(hit,pt);
   const custom=localRegion(hit,customIndex,exclude);
   if(custom)return {...custom.h,source:custom.h,point};

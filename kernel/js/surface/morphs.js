@@ -37,6 +37,30 @@
  }
  let preset=null,presetName='';
  const manualRows=new Set();
+ // A PMX overlay can unfold from a tiny mesh inside the skull. Sample
+ // pressure in the authored, expanded shape, before skin and indentation.
+ const headPose=new Map(),maskIds=new Set();
+ function contactRest(i){return headPose.get(i)||rest(i)}
+ function updateHeadPose(){
+  headPose.clear();maskIds.clear();
+  if(preset?.x){
+   const scale=rig.scale*preset.x;
+   for(const [i,x,y,z] of preset.rows){
+    if(!headMask[i])continue;
+    const p=contactRest(i);
+    p[0]+=x*scale;p[1]+=y*scale;p[2]+=z*scale;
+    headPose.set(i,p)
+   }
+   for(const entry of model.expressionCatalog||[]){
+    if(entry.slot!=='mask'||!entry.key)continue;
+    const rows=model.presets.get(entry.key);
+    if(rows&&manualRows.has(rows))for(const [i] of rows)if(headMask[i])maskIds.add(i)
+   }
+  }
+  // Refresh held contacts and fading strokes even after a worker handoff.
+  for(const c of [hook,second,...trail])if(c?.s.head&&c.hit.w)
+   c.patch=patch(c.hit,c.sigma)
+ }
  function setPreset(name,amount=1,selection=null){
   // Some eye symbols travel from inside the head to the face.
   const shape=name&&name===presetName?preset:name?makeMorph(model.presets?.get(name),.45):null;
@@ -45,6 +69,7 @@
   manualRows.clear();
   if(name)for(const key of selection||[name])manualRows.add(model.presets.get(key));
   if(shape)shape.x=clamp(amount,0,1);
+  updateHeadPose();
   for(const m of mats)if(m.expressionLayer)m.color[3]=shape?1:0;
   display(lastLive);return true
  }
