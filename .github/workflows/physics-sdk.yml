@@ -1,0 +1,45 @@
+name: Physics SDK
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the tested npm tarball to GitHub Packages
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  packages: write
+concurrency: physics-sdk
+jobs:
+  sdk:
+    if: github.repository == 'billow-css/BaseGravity' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+          registry-url: https://npm.pkg.github.com
+          scope: '@billow-css'
+      - name: Build and test the exact package
+        run: |
+          npm run build:sdk
+          node --test tests/sdk.test.cjs
+          npm pack ./sdk --ignore-scripts --pack-destination "$RUNNER_TEMP"
+          node sdk/verify.cjs "$RUNNER_TEMP"/billow-css-basegravity-*.tgz
+      - name: Publish to GitHub Packages
+        if: inputs.publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm publish "$RUNNER_TEMP"/billow-css-basegravity-*.tgz --ignore-scripts --registry=https://npm.pkg.github.com
+      - name: Install from GitHub Packages and verify
+        if: inputs.publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node sdk/verify.cjs --registry
