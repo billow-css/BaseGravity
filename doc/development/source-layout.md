@@ -4,7 +4,7 @@
 
 更新于 2026-12-20。本文对应函数拆分后的工作区。
 
-项目源代码单文件上限为 500 行。`npm run check:source` 检查网页入口、JavaScript、C++、头文件和样式；`npm test` 自动执行同一检查。检查包含生成的 JavaScript；`node_modules`、模型及二进制资产不在检查范围内。
+项目源代码单文件上限为 500 行。`npm run check:source` 检查网页入口、JavaScript、C++、头文件、样式、Swift、Python 和 Rust；`npm test` 自动执行同一检查。检查包含生成的 JavaScript；`node_modules`、模型及二进制资产不在检查范围内。
 
 ## 顶层目录
 
@@ -12,7 +12,8 @@
 | --- | --- |
 | `index.html` | 最小 HTML 入口、样式引用及经典脚本加载顺序；不再内嵌应用界面。 |
 | `platforms/portable/` | 从指定 Git 标签读取网页依赖，核对内核哈希后内嵌脚本、样式和交互素材。便携包只包含离线页面、使用说明和许可文件。 |
-| `platforms/macos/`、`platforms/windows/` | 桌面包装器与平台分发说明；生成包位于 Git 忽略的 `platforms/dist/`。 |
+| `platforms/desktop/` | `build.py` 复用便携页资源清单。启动、控件同步和更新分别在 `boot.js`、`controls.js`、`update.js`，签名命令见[桌面平台说明](../../platforms/README.md#desktop-updates)。 |
+| `platforms/macos/`、`platforms/windows/` | SwiftUI 工具栏、WKWebView 宿主及 Tauri 2 / WebView2 宿主。用 `dmg.py` 制作 Mac 镜像，`installer.py` 和 `installer.nsi` 制作 Windows 安装程序。生成包位于 Git 忽略的 `platforms/dist/`。 |
 | `desktop/shell.js`、`desktop/shell.css` | 运行时 DOM 骨架、必须保留的设置控件及基础界面样式。桌面工作区由 `desktop/park.js` 和 `desktop/park/workspace.js` 装配。 |
 | `src/pmx.js`、`tools/import.js` | PMX 解析与 VRM / GLB / FBX 转换。 |
 | `hybrid/` | WebGL 2 绘制、拾取、动作数据与应用交互。 |

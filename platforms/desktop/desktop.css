@@ -1,0 +1,21 @@
+.park.nativeBar{--strip:0px}
+.park.nativeBar header{display:none!important}
+.park #desktopUpdate{position:relative}
+.park #desktopUpdate[data-notice=true]:after{content:'';position:absolute;top:2px;right:2px;background:var(--b);width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 2px var(--bar)}
+.park #updateSheet{background:var(--bar);color:var(--ink);padding:20px 24px 22px;width:min(450px,88vw);border-radius:16px;border:1px solid var(--edge);box-shadow:0 14px 60px #0003;font:13px/1.55 system-ui}
+#updateSheet::backdrop{background:#0a16234d}
+#updateSheet .bgTitle,#updateSheet .bgOptions,#updateSheet .bgActions,.bgVersion{display:flex;align-items:center;gap:10px}
+#updateSheet .bgTitle,#updateSheet .bgOptions{justify-content:space-between}
+#updateSheet .bgTitle{font-size:15px}
+#updateSheet #bgClose{background:transparent;border:0;font-size:20px;padding:0;width:28px}
+#updateSheet .bgVersion{margin-top:15px}
+#updateSheet .bgVersion b{font-size:23px;letter-spacing:-.7px}
+#updateSheet :is(#bgShell,#bgInstalled,#bgNotes){color:var(--muted)}
+#updateSheet .bgOptions{border-block:1px solid var(--edge);padding:14px 0;margin:17px 0}
+#updateSheet label{display:flex;align-items:center;gap:6px}
+#updateSheet #bgNotes{max-height:32vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px;user-select:text}
+#updateSheet .bgActions{margin-top:22px;flex-wrap:wrap}
+#updateSheet button,#updateSheet select{background:var(--field);color:var(--ink);padding:0 10px;height:30px;border-radius:6px;border:1px solid var(--edge);font:inherit}
+#updateSheet #bgReleases{margin-right:auto;background:transparent;border:0;color:var(--b);padding-left:0}
+#updateSheet #bgInstall{background:#3464cb;color:white;border:none}
+#updateSheet [hidden]{display:none!important}

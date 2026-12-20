@@ -1,0 +1,15 @@
+BaseGravity Windows x64 · 桌面版
+
+安装后可从开始菜单启动 BaseGravity。若使用 ZIP 版本，请完整解压后双击 BaseGravity.exe。
+需要 Microsoft Edge WebView2 运行时和支持 WebGL 2 的显卡驱动。
+若缺少 WebView2，可从微软官网安装 https://developer.microsoft.com/microsoft-edge/webview2/
+
+首次启动是空场景，点击画面按 Q 导入自己的模型。
+PMX 请导入带贴图的整个文件夹。进入 Liver 后点保存即可放入。
+按 Tab 切换 Work 和 Explore，左键拖拽，右键推压。
+资产库独立于浏览器版，请保留原始模型和贴图。
+
+「帮助 → 检查更新」中可阅读更新说明、关闭启动检查或切换预览通道。
+工作台更新确认下载并验证通过后，下次启动生效。桌面程序升级请从发布页下载。
+
+https://github.com/billow-css/BaseGravity/releases

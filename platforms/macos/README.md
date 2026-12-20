@@ -1,16 +1,18 @@
-# BaseGravity Preview for macOS · 0.0.1
+# BaseGravity for macOS · 0.1.0
 
-- Target: Apple Silicon (`arm64`), macOS 14 or later.
-- Published preview kernel: 1.3.0. Local development builds use the experimental kernel pinned in [versions.json](../versions.json).
-- Runtime: native Swift/AppKit shell and system WKWebView; simulation and rendering reuse the BaseGravity web app.
-- Model files are not bundled. The app maintains a separate local asset library from browser editions.
+[Download the DMG](https://github.com/billow-css/BaseGravity/releases/download/desktop-v0.1.0/BaseGravity-Desktop-0.1.0-macOS-arm64.dmg) for Apple Silicon on macOS 14 or newer. Open the image and drag the app to Applications. The previous [0.0.1 download](https://github.com/billow-css/BaseGravity/releases/tag/desktop-v0.0.1) still uses kernel 1.3.0.
 
-Download the ZIP from the [desktop-v0.0.1 release](https://github.com/billow-css/BaseGravity/releases/tag/desktop-v0.0.1), extract it, and move the app to Applications if desired. The app is ad-hoc signed and not notarized.
+The AppKit window hosts SwiftUI toolbar views and a WKWebView. Work / Explore, shading, view reset, grid, skeleton, colliders, HUD, capture, recording and inspector call the same handlers as the web workspace. The web header collapses after the first state acknowledgement. The toolbar follows the workspace theme and becomes unavailable while a modal editor is open. The application menu includes a manual update check. See [desktop updates](../README.md#desktop-updates).
 
-Rebuild from the repository root with Python 3, Pillow and Xcode:
+Build from the repository root with Python 3, Pillow, ds-store and Xcode.
 
-    python3 platforms/macos/build.py
+```sh
+python3 platforms/macos/build.py
+python3 platforms/macos/dmg.py
+platforms/dist/BaseGravity.app/Contents/MacOS/BaseGravity --smoke
+platforms/dist/BaseGravity.app/Contents/MacOS/BaseGravity --smoke --online
+```
 
-The script verifies the embedded kernel binaries and bridge files against `platforms/versions.json`, builds and signs the app, then packages it under ignored `platforms/dist/`. No models are copied into the app.
+The smoke test opens no visible window, uses a temporary website data store, and checks the toolbar bridge, WebGL 2, IndexedDB and a synthetic 120-step simulation. The optional online check reads public release metadata.
 
-Preview status: the sandboxed launch check exited with code 134. Normal launch and interactive use of this build remain unverified.
+The build verifies the manifest, signs locally and outputs the app, ZIP, read-only DMG and SHA-256 files in `platforms/dist/`. The app uses the existing preview bundle identifier to keep the same website data store. Browser assets are separate. No models are included. The binary is ad-hoc signed, without Developer ID signing or notarization.

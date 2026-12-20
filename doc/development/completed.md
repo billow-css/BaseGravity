@@ -4,6 +4,15 @@
 
 以下保留各次实验的样本、失败和跳过记录。历史通过仅适用于当时的配置，未在本次整理中全部重测。当前功能说明见[项目首页](../../README.md)。
 
+## 2026-12-20 · BaseGravity Desktop v0.1.0
+
+[桌面版](../../README.md#桌面版与更新) 复用构建 45 工作台和物理内核。Mac 采用 SwiftUI 工具栏和 WKWebView，Windows 使用 Tauri 2 和系统菜单。两端共用更新检查、通道选择、签名校验、下次启动切换和回退。[下载与安装说明](https://github.com/billow-css/BaseGravity/releases/tag/desktop-v0.1.0)。
+
+- macOS 无窗口模式通过工具栏桥接、WebGL 2、IndexedDB、120 步 WASM 模拟验证。GitHub 匿名 API 返回 403 时实际通过公开 Atom 订阅源完成检查。
+- Windows x64 交叉编译通过。共用页面在 Mac 的独立 Edge 配置中断网导入合成 PMX、VRM 并放回场景。用临时密钥和模拟发布源验证签名更新 45 → 46 → 45，原有两张资产卡片保留。未在 Windows 上启动 EXE。
+- 从只读挂载的 DMG 检查 Applications 链接、Finder 图标布局和本地签名，运行无窗口联网启动检查通过。Windows 安装包使用 NSIS，解包后核对 EXE、WebView2Loader.dll、微软引导程序，并检查卸载程序。更新检测支持两种安装包且保留旧 ZIP 兼容。
+- `npm test` 通过 326 项，含通道、版本筛选、篡改拒绝、未确认更新和异常缓存恢复测试。
+
 ## 2026-12-20 · 2612LTS 便携版
 
 [完整工作台](../../README.md#快速开始)可从标签打包为单页 `BaseGravity.html`，附中文说明和许可文件。macOS 无窗口 Edge 在断网和独立浏览器配置下，从含中文和空格的解压路径打开页面。按 Q 导入合成 PMX 和 VRM，分别验证 Liver 保存、被动和主动模拟，刷新后从资产卡片重新放入。未检测到外部请求。未在 Windows 实机和 Safari 验证。

@@ -71,3 +71,7 @@ assets/
 # Desktop packages and local Python build files
 /platforms/dist/
 /platforms/**/__pycache__/
+
+# Tauri generated schemas and build output
+/platforms/windows/target/
+/platforms/windows/gen/

@@ -2,18 +2,18 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
-const extensions = new Set(['.js', '.cjs', '.cpp', '.cc', '.h', '.hpp', '.css', '.html', '.swift', '.py']);
+const extensions = new Set(['.js', '.cjs', '.cpp', '.cc', '.h', '.hpp', '.css', '.html', '.swift', '.py', '.rs']);
 
 function sourceFiles(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const file = path.join(dir, entry.name);
-    if (entry.isDirectory()) return sourceFiles(file);
+    if (entry.isDirectory()) return ['target', 'gen'].includes(entry.name) && dir === path.join(root, 'platforms', 'windows') ? [] : sourceFiles(file);
     return entry.isFile() && extensions.has(path.extname(file)) ? [file] : [];
   });
 }
 
 function check() {
-  const files = ['platforms/macos', 'platforms/portable', 'platforms/windows', 'desktop', 'hybrid', 'kernel', 'tools', 'src', 'tests']
+  const files = ['platforms/macos', 'platforms/desktop', 'platforms/portable', 'platforms/windows', 'desktop', 'hybrid', 'kernel', 'tools', 'src', 'tests']
     .flatMap(dir => sourceFiles(path.join(root, dir)));
   files.push(path.join(root, 'index.html'));
   const failures = files.flatMap(file => {

@@ -4,30 +4,31 @@ import WebKit
 @MainActor
 final class Preview: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate {
     let testing = CommandLine.arguments.contains("--smoke")
+    let controls = DesktopBar()
     var window: NSWindow!
     var web: WKWebView!
     var downloads = [ObjectIdentifier:(URL,String)]()
     let root = Bundle.main.resourceURL!.appendingPathComponent("Web")
     func applicationDidFinishLaunching(_ notification: Notification) {
         let config = WKWebViewConfiguration()
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "baseGravity")
         config.preferences.isElementFullscreenEnabled = true
         if testing {
             config.websiteDataStore = .nonPersistent()
             config.preferences.inactiveSchedulingPolicy = .none
             config.userContentController.addUserScript(WKUserScript(source:
-                "window.previewErrors=[];addEventListener('error',e=>previewErrors.push(e.message));",
+                "window.bgSmoke=true;window.previewErrors=[];addEventListener('error',e=>previewErrors.push(e.message));",
                 injectionTime:.atDocumentStart,forMainFrameOnly:true))
         }
         web = WKWebView(frame:NSRect(x:0,y:0,width:1280,height:800),configuration:config)
         web.uiDelegate = self
         web.navigationDelegate = self
         window = NSWindow(contentRect:web.bounds,styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
-        let info = Bundle.main.infoDictionary ?? [:]
-        let version = info["CFBundleShortVersionString"] as? String ?? ""
-        let kernel = info["BaseGravityKernelVersion"] as? String ?? ""
-        window.title = "BaseGravity Preview  \(version)   ·   Kernel \(kernel)"
+        controls.send = { [weak self] key in self?.command(key) }
+        controls.install(window)
+        window.title = "BaseGravity"
         window.contentView = web
-        window.contentMinSize = NSSize(width:900,height:570)
+        window.contentMinSize = NSSize(width:960,height:600)
         window.isReleasedWhenClosed = false
         if testing {
             DispatchQueue.main.asyncAfter(deadline:.now()+25){exit(2)}
@@ -50,7 +51,8 @@ final class Preview: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigation
             return sub
         }
         let app = menu("BaseGravity")
-        app.addItem(withTitle:"关于 BaseGravity Preview",action:#selector(NSApplication.orderFrontStandardAboutPanel(_:)),keyEquivalent:"")
+        app.addItem(withTitle:"关于 BaseGravity",action:#selector(NSApplication.orderFrontStandardAboutPanel(_:)),keyEquivalent:"")
+        app.addItem(withTitle:"检查更新…",action:#selector(showUpdates),keyEquivalent:"").target = self
         app.addItem(.separator())
         app.addItem(withTitle:"隐藏",action:#selector(NSApplication.hide(_:)),keyEquivalent:"h")
         app.addItem(withTitle:"退出",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
@@ -73,7 +75,7 @@ final class Preview: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigation
     }
     @objc func openInput(_ sender:NSMenuItem){
         guard let id = sender.representedObject as? String else {return}
-        web.evaluateJavaScript("document.getElementById('\(id)').click()")
+        command(id)
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool {true}
     func webView(_ view:WKWebView,runOpenPanelWith p:WKOpenPanelParameters,initiatedByFrame frame:WKFrameInfo,completionHandler:@escaping ([URL]?)->Void){
@@ -92,7 +94,7 @@ final class Preview: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigation
     }
     func webView(_ view:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping (WKNavigationActionPolicy)->Void){
         let url = action.request.url
-        if action.shouldPerformDownload && url?.scheme == "blob" {decisionHandler(.download);return}
+        if action.shouldPerformDownload && (url?.scheme == "blob" || url?.scheme == "data") {decisionHandler(.download);return}
         if testing {print("navigate",url as Any)}
         decisionHandler(url?.isFileURL == true && url?.path == root.appendingPathComponent("index.html").path ? .allow:.cancel)
     }
@@ -121,17 +123,38 @@ final class Preview: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigation
         guard testing else{return}
         print("loaded")
         view.callAsyncJavaScript("""
+        for(let i=0;i<80&&!window.BGDesktop&&!previewErrors.length;i++)
+          await new Promise(r=>setTimeout(r,100));
         if(previewErrors.length) return JSON.stringify(previewErrors);
+        if(!window.BGDesktop)throw Error(document.body.innerText.slice(0,200));
+        await new Promise(r=>setTimeout(r,600));
+        if(!document.body.classList.contains('nativeBar'))throw Error('Native toolbar unavailable');
+        const before=$('grid').checked;
+        BGDesktop.action('grid');
+        if($('grid').checked===before)throw Error('Control bridge');
+        BGDesktop.action('grid');
+        BGDesktop.action('inspector');
+        if($('inspectorSwitch').getAttribute('aria-expanded')!=='true')throw Error('Inspector bridge');
+        BGDesktop.action('inspector');
+        if (!crypto.subtle || parseInt(getComputedStyle(document.querySelector('main')).top)!==0)
+          throw Error('Update verification or native viewport unavailable');
+        if(online){
+          BGDesktop.action('updates');
+          for(let i=0;i<120&&$('bgCheck').disabled;i++)await new Promise(r=>setTimeout(r,100));
+          const text=$('bgStatus').textContent;
+          if(!$('updateSheet').open || $('bgCheck').disabled || text.includes('无法'))throw Error(text);
+          $('bgClose').click()
+        }
         await libraryStorage().list();
         const {model,sim:r}=makeBall();
         const s=r.surface=hybridSurface(model,r);
         for(let i=0;i<120;i++){s.advance(1/120,true);r.step(1/120,9.8);s.sync();s.display(true)}
         if(!gpu||!window.studio||!world.getContext('webgl2')||!r.top.p.every(Number.isFinite)||previewErrors.length)
           throw Error(JSON.stringify(previewErrors));
-        return 'WebGL2 + IndexedDB + studio + '+s.backend+' 120 steps';
-        """,arguments:[:],in:nil,in:.page){result in
+        return (online?$('bgStatus').textContent+' + ':'')+'SwiftUI bridge + WebGL2 + IndexedDB + studio + '+s.backend+' 120 steps';
+        """,arguments:["online":CommandLine.arguments.contains("--online")],in:nil,in:.page){result in
             switch result {
-            case .success(let value): print(value);exit(String(describing:value).contains("120 steps") ? 0:1)
+            case .success(let value): print(value);exit(self.controls.state != nil && String(describing:value).contains("120 steps") ? 0:1)
             case .failure(let error): print(error as NSError);exit(1)
             }
         }

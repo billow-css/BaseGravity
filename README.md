@@ -2,13 +2,19 @@
 
 **以物理资产为核心的角色交互与动作实验工作台。**
 
-## [下载 BaseGravity 2612LTS 完整便携版（ZIP）](https://github.com/billow-css/BaseGravity/releases/download/2612LTS/BaseGravity-2612LTS.zip)
+## 下载 BaseGravity Desktop v0.1.0
 
-**Windows / macOS · 免安装 · 可离线使用**　解压后双击 `BaseGravity.html`，建议用新版 Edge 或 Chrome 打开。已包含物理内核，无需另下 kernel 包或安装 Node.js。
+| 平台 | 下载 | 安装 |
+| --- | --- | --- |
+| macOS 14+ · Apple Silicon | **[Mac 安装镜像（DMG）](https://github.com/billow-css/BaseGravity/releases/download/desktop-v0.1.0/BaseGravity-Desktop-0.1.0-macOS-arm64.dmg)** | 打开镜像，将 BaseGravity 拖入「应用程序」。 |
+| Windows 10/11 · x64 | **[Windows 安装程序（EXE）](https://github.com/billow-css/BaseGravity/releases/download/desktop-v0.1.0/BaseGravity-Desktop-0.1.0-Windows-x64-Setup.exe)** | 运行安装程序，从开始菜单打开 BaseGravity。缺少 WebView2 时需要联网。 |
+| 桌面浏览器 · 免安装 | [完整便携版（ZIP）](https://github.com/billow-css/BaseGravity/releases/download/2612LTS/BaseGravity-2612LTS.zip) | 解压，使用新版 Edge 或 Chrome 打开 `BaseGravity.html`。 |
 
-首次打开是空场景。点击画面，按 **Q** 导入自己的模型。PMX 请选择包含贴图的整个文件夹。便携版不附带角色或动作。
+三个版本都含完整工作台和物理内核，无需另下 kernel 包。首次打开是空场景，点击画面按 **Q** 导入自己的角色。安装包不附带角色或动作。
 
-[快速开始](#快速开始) · [操作指南](#操作指南) · [版本说明](https://github.com/billow-css/BaseGravity/releases/tag/2612LTS) · [开发者内核接入](doc/technical/kernel.md)
+Mac 版只有本地签名，未经 Apple 公证。Windows 安装程序未签名，尚未在 Windows 实机验收。系统可能提示安全警告。详见[发布说明与校验值](https://github.com/billow-css/BaseGravity/releases/tag/desktop-v0.1.0)。
+
+[快速开始](#快速开始) · [桌面版与更新](#桌面版与更新) · [操作指南](#操作指南) · [开发者内核接入](doc/technical/kernel.md)
 
 ## 工作台简介
 
@@ -29,7 +35,7 @@
 
 ## 快速开始
 
-1. 解压[便携版 ZIP](https://github.com/billow-css/BaseGravity/releases/download/2612LTS/BaseGravity-2612LTS.zip)，双击 **`BaseGravity.html`**。如果系统用编辑器打开了文件，右键选择浏览器打开。
+1. 安装并启动[桌面版](#桌面版与更新)，或解压[便携版 ZIP](https://github.com/billow-css/BaseGravity/releases/download/2612LTS/BaseGravity-2612LTS.zip)，双击 **`BaseGravity.html`**。如果系统用编辑器打开了文件，右键选择浏览器打开。
 2. 在 **Work** 空场景中点击画面，按 **Q** 打开资产库。导入 PMX 时选择整个模型文件夹，VRM 或 GLB 可直接选择文件。
 3. 新角色首次导入后进入 **Liver**。可以先用默认设置，点 **保存** 即可回到主世界并放入角色。
 4. 下次按 **Q**，点击资产卡片即可再次放入。勾选「保留已有角色」可追加实例，拖动库中卡片到视口可按被动人偶放置。
@@ -37,9 +43,20 @@
 
 浏览器需要支持 **WebGL 2** 和 **WebAssembly 引用类型**。Explore 使用鼠标锁定。按 **Alt / Option** 或 **Esc** 释放鼠标，点击场景重新控制视角。
 
-导入、模拟、截图和录像均在本机执行。资产库由浏览器保存，请保留原始模型和贴图。
+导入、模拟、截图和录像均在本机执行。资产库存放在当前桌面应用或浏览器中，请保留原始模型和贴图。
 
 **已经下载了其他包？** `pmx-studio-kernel-*.zip` 供开发者集成，里面没有工作台入口。[完整源码](https://github.com/billow-css/BaseGravity/archive/refs/tags/2612LTS.zip)也可运行，保留解压后的完整目录，打开根目录下的 `index.html` 即可。Motion 和 Sandbox 是[独立测试场景](#互动测试场景)。
+
+## 桌面版与更新
+
+桌面版 0.1.0 使用 2612LTS (H 2.01x)。浏览器便携版保持原有入口，不启动桌面更新检查。
+
+- **macOS**　打开 `BaseGravity.app`。SwiftUI 标题栏提供工作区、角色状态、显示模式、视角复位、网格、骨架、碰撞体、截图、录像和属性。右侧循环箭头打开「版本与更新」。
+- **Windows x64**　安装到当前用户目录，从开始菜单打开。可在 Windows「已安装的应用」中卸载。Tauri 使用 WebView2，顶栏保留视口工具，原生「工作区」和「帮助」菜单可切换视图和检查更新。Windows 实机待验收。
+- **更新**　启动后后台检查 GitHub Releases，可在「版本与更新」中关闭或选择「含预览版」。有更新时按钮出现提示点。确认下载后，工作台和内核一起校验并在下次启动切换。可取消尚未生效的切换，或回退到上一版。桌面程序本身需从发布页下载更新。
+- **资产**　各桌面应用使用自己的本机资产库，浏览器版资产不会自动迁入。更新缓存单独保存，请保留原始文件。
+
+构建、签名与发布约定见[桌面平台说明](platforms/README.md#desktop-updates)。
 
 ## 格式与兼容范围
 
