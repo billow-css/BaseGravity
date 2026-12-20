@@ -17,6 +17,7 @@
 | `desktop/shell.js`、`desktop/shell.css` | 运行时 DOM 骨架、必须保留的设置控件及基础界面样式。桌面工作区由 `desktop/park.js` 和 `desktop/park/workspace.js` 装配。 |
 | `src/pmx.js`、`tools/import.js` | PMX 解析与 VRM / GLB / FBX 转换。 |
 | `hybrid/` | WebGL 2 绘制、拾取、动作数据与应用交互。 |
+| `sdk/` | [物理 SDK](../../sdk/README.md)。`physics.mjs` 提供场景和物体接口，`index.d.ts` 提供类型，`build.cjs` 校验并组合运行时，`verify.cjs` 在独立项目里安装和检查成品包。生成目录 `sdk/dist/` 不入库。 |
 | `desktop/` | 场景、模型库、工作区、Liver 与内核宿主桥接。 |
 | `kernel/` | JavaScript / C++ 求解源码和编译工具。 |
 | `kernel/pose/calibration.cjs` | [关节基准](../technical/pose-lab.md#关节标定与复核)供 C 层和 Liver、主世界宿主共用。`tools/joint-header.cjs` 生成两代原生模块引用的 `kernel/lab/joint-calibration.h`。`wrist.cjs` 提取腕部参考系，`joint-review.cjs` 区分直接测量与骨架拟合。 |

@@ -4,6 +4,14 @@
 
 更新于 2026-12-20。本文说明当前工作区的运行时接入。只想使用工作台时，请看[便携版快速开始](../../README.md#快速开始)，解压并双击 `BaseGravity.html`。独立的 kernel 压缩包用于自行集成求解器，不含工作台入口。
 
+## npm 物理 SDK
+
+[SDK 使用说明](../../sdk/README.md)提供无界面的 `PhysicsWorld`。模型和动作输入使用 ArrayBuffer 或视图，输出网格包含完整形变位移。多个角色通过前一子步的网格快照参与接触。高级操作仅提供同步实时驱动，桌面动作规划器和 UI 不随包分发。
+
+从项目根目录运行 `npm run build:sdk`，再用 `node --test tests/sdk.test.cjs` 回归。用 `npm pack ./sdk --ignore-scripts` 生成压缩包，再将其路径传给 `node sdk/verify.cjs`。构建器校验工作台版本清单，更新内核产物时应先刷新清单。SDK 版本独立记录在 `sdk/package.json`。
+
+[发布工作流](../../.github/workflows/physics-sdk.yml)只接受主仓库 main 分支的手动触发。默认只测试。确认版本号尚未发布后勾选 publish，工作流使用 GitHub 临时令牌发布同一份已测试的包，再从 GitHub Packages 安装指定版本核验。首次发布后需核实软件包可见性。
+
 ## 表面表情接口
 
 构建 29 起需配套使用 `solver.js`、`solver.wasm` 和离线包 `physics-data.js`。调用 `parsePMX(buffer,true)` 生成 [PMX 通道目录](expressions.md)。创建表面时预计算区域。将 `surface.pick` 的命中结果传给 `surface.faceRegion(hit)`，返回当前可用的拖动控制或 `null`。唇部使用 `dragMeters(dx,dy,right,up)` 输入视平面位移和相机基向量，向上为正。释放时调用该控制的 `set(0,0)`。用 `surface.setPreset(key, amount)` 预览，强度范围为 0 到 1，空键清除。用 `inspectField(key)` 检查可绑定性，`configureFields(keys)` 替换自定义拖动区域。后台接手角色时，先按 `fieldKeys` 恢复区域绑定顺序，再恢复形态键动态值。

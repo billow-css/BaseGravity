@@ -29,7 +29,8 @@
     "lab:support": "node kernel/lab/support.cjs",
     "lab:active": "node kernel/lab/active.cjs",
     "lab:walk": "node kernel/lab/walk.cjs",
-    "lab:clip": "node kernel/pose/build-preview.cjs"
+    "lab:clip": "node kernel/pose/build-preview.cjs",
+    "build:sdk": "node sdk/build.cjs"
   },
   "dependencies": {
     "three": "0.180.0"

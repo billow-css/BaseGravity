@@ -15,6 +15,7 @@
 | `technical/` | [Kernel 2.0 架构审计](technical/kernel-audit.md) | 桌面与沙盒的区别、牵引手感、辅助力矩和测试盲区 |
 | `technical/` | [支撑协同互动台](technical/support-planner.md) | K6.4 与 K6.5 的规划、诊断、换姿交接和四向跌倒对照 |
 | `technical/` | [独立实验与编号对照](technical/kernel-lab.md#k6-目录与旧编号) | [K0–K5 基线](technical/kernel-lab.md#复现)、K6 七项职责、复现命令与测量结果 |
+| `sdk/` | [Physics SDK](../sdk/README.md) | npm 安装、类型声明、固定步进、PMX 与 VMD 接入示例 |
 | `technical/` | [内核接入](technical/kernel.md) | 按角色分配求解器、运行时依赖及最小示例。编译见[内核构建](../kernel/README.md) |
 | `development/` | [源码结构](development/source-layout.md) | 函数拆分、加载顺序、构建与维护规则 |
 | `development/` | [开发路线图](development/roadmap.md) | 唯一的任务与优先级清单，含待验收和暂缓项 |
