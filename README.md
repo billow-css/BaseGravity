@@ -3,7 +3,8 @@
 **以物理资产为核心的角色交互与动作实验工作台。**
 
 >[!CAUTION]
-> 版本仓库协议为`Apache-2.0`，但是作者声明，并不欢迎、不推荐 `Anthropic` 与其产品 `Claude` 进行任意形式的访问与使用
+> 本仓库使用 Apache-2.0，不设法律禁止。
+但作者极度谴责 Anthropic 的做法，并严正声明：不欢迎、不推荐 Anthropic 及其关联方、Claude 等产品以任何形式访问、抓取或使用本项目。
 
 ## 下载 BaseGravity Desktop v0.1.0
 
