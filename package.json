@@ -2,7 +2,7 @@
   "name": "pmx-studio",
   "private": true,
   "version": "2.0.0+2612lts.h.2.01x",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "Apache-2.0",
   "scripts": {
     "build": "esbuild tools/import.js --bundle --minify --supported:template-literal=false --legal-comments=linked --outfile=desktop/loaders.js",
     "pack:physics": "node tools/pack-physics.cjs",

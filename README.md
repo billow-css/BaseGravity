@@ -2,8 +2,6 @@
 
 **以物理资产为核心的角色交互与动作实验工作台。**
 
-[MITNC-1.0 · MIT + NO CLAUDE](LICENSE) · [许可与资产](#许可与资产)
-
 ## 下载 BaseGravity Desktop v0.1.0
 
 | 平台 | 下载 | 安装 |
@@ -256,10 +254,6 @@ npm test
 
 ## 许可与资产
 
-本仓库自有代码和文档采用 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)，标识为 `LicenseRef-MITNC-1.0`。这是[源码可用许可](https://github.com/the-shop/mitnc)，不符合 OSI 的开源定义。
-
-第 2 条排除 Anthropic 及条款所列的关联方、代表和系统。其他用户可按许可使用、修改、分发和商用。再分发时须保留版权及许可声明，并将第 2 条的限制传递给下游。完整条件以 [LICENSE](LICENSE) 为准。
-
-此前按 Apache-2.0 发布的版本继续适用各自随附的许可。第三方依赖和素材保留原许可，见 [Three.js](licenses/three.txt)、[fflate](licenses/fflate.txt)、[Earcut](licenses/earcut.txt)、[2.0 运行时许可](licenses/world-runtime.txt)、[导入器声明](desktop/loaders.js.LEGAL.txt)和[轻拍素材说明](desktop/petpet/README.md)。
+项目源码使用 [Apache License 2.0](LICENSE)。解码依赖保留各自许可，见 [Three.js](licenses/three.txt)、[fflate](licenses/fflate.txt)、[Earcut](licenses/earcut.txt)、[2.0 运行时许可](licenses/world-runtime.txt)及生成的 [LEGAL 文件](desktop/loaders.js.LEGAL.txt)。轻拍素材来源见[素材说明](desktop/petpet/README.md)。
 
 用户导入的模型、贴图、动作和场景资产仍遵循各自许可。项目代码许可不授予这些资产的再分发权。

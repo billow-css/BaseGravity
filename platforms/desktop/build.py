@@ -26,7 +26,6 @@ def workspace():
     paths += [f'desktop/petpet/tap{i}.ogg' for i in range(3)]
     files = {p: (ROOT / p).read_bytes() for p in paths}
     files['index.html'] = page
-    files['LICENSE'] = (ROOT / 'LICENSE').read_bytes()
     html = portable.standalone(files)
     DIST.mkdir(exist_ok=True)
     (DIST / 'workspace.html').write_bytes(html)
@@ -44,23 +43,15 @@ def build(platform, target):
     (target / 'bundle.js').write_text('window.BGBundle=' + json.dumps(config, ensure_ascii=True) + ';', encoding='utf8')
     for name in ('index.html','update.js','boot.js','controls.js','desktop.css'):
         shutil.copyfile(HERE / name, target / name)
-    copy_licenses(target / 'licenses')
-    return versions
-
-
-def copy_licenses(credits):
+    credits = target / 'licenses'
     credits.mkdir(exist_ok=True)
-    notices = ('LICENSE','licenses/apache-2.0.txt','desktop/loaders.js.LEGAL.txt','licenses/three.txt','licenses/earcut.txt',
+    notices = ('LICENSE','desktop/loaders.js.LEGAL.txt','licenses/three.txt','licenses/earcut.txt',
                'licenses/world-runtime.txt','licenses/fflate.txt','desktop/petpet/README.md')
     if any(p.name not in {Path(name).name for name in notices} or p.is_symlink() for p in credits.iterdir()):
         raise ValueError('Unexpected license directory entry')
     for name in notices:
-        dest = credits / Path(name).name
-        if name == 'desktop/petpet/README.md':
-            text = (ROOT / name).read_text(encoding='utf-8')
-            dest.write_text(text.replace('(../../licenses/apache-2.0.txt)', '(apache-2.0.txt)'), encoding='utf-8')
-        else:
-            shutil.copyfile(ROOT / name, dest)
+        shutil.copyfile(ROOT / name, credits / Path(name).name)
+    return versions
 
 
 if __name__ == '__main__':
