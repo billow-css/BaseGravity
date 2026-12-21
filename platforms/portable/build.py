@@ -62,6 +62,13 @@ def standalone(files):
     result = re.sub(pattern, embed, page)
     if result.count('<script>') != page.count('<script') or result.count('<style>') != page.count('<link'):
         raise ValueError('Incomplete page')
+    # Workspace updates travel as a single page. Keep the full notice with the code.
+    # Rebuilding an older Apache-licensed tag must still reproduce its original page.
+    if b'LicenseRef-MITNC-1.0' in files['LICENSE']:
+        notice = files['LICENSE'].decode('utf-8')
+        if '--' in notice or '</head>' not in result:
+            raise ValueError('Cannot safely embed the license')
+        result = result.replace('</head>', '<!--\n' + notice + '-->\n</head>', 1)
     return result.encode()
 
 
@@ -78,6 +85,9 @@ def build(tag):
         path = f'licenses/{name}.txt'
         entries[path] = files[path]
     credits = files['desktop/petpet/README.md'].decode()
+    if '(../../licenses/apache-2.0.txt)' in credits:
+        entries['licenses/apache-2.0.txt'] = files['licenses/apache-2.0.txt']
+        credits = credits.replace('(../../licenses/apache-2.0.txt)', '(apache-2.0.txt)')
     notes = [line.replace('(../../LICENSE)', '(LICENSE.txt)') for line in credits.splitlines() if line.startswith('- ')]
     if len(notes) < 3 or 'Vendicated' not in notes[0] or 'Kenney' not in notes[1]:
         raise ValueError('Check media credits')

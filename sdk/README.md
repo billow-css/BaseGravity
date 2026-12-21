@@ -1,6 +1,8 @@
 # BaseGravity Physics SDK
 
-用 Node.js 或浏览器运行 BaseGravity 的物理内核。一个 ESM 模块内嵌 WASM，导入时不需要下载额外文件。无需 WebGL、桌面界面或渲染器。使用 Apache-2.0 许可，包含 TypeScript 声明，不含模型或动作资产。
+用 Node.js 或浏览器运行 BaseGravity 的物理内核。一个 ESM 模块内嵌 WASM，导入时不需要下载额外文件。无需 WebGL、桌面界面或渲染器。包含 TypeScript 声明，不含模型或动作资产。
+
+当前源码采用 [MITNC-1.0](https://github.com/billow-css/BaseGravity/blob/main/LICENSE)。已发布的 `@billow-css/basegravity@0.1.0` 仍适用 Apache-2.0。使用安装包时请查看包内的 `dist/LICENSE` 和第三方运行时声明 `dist/world-runtime.txt`。
 
 ## 从 GitHub Packages 安装
 

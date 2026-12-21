@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [接入说明](../doc/technical/kernel.md) · [源码结构](../doc/development/source-layout.md) · [技术文档](../doc/technical/physics.md)
 
-更新于 2026-12-20。本目录包含通用求解器的 JavaScript 源码、C++ 批量内核及编译工具，使用根目录的 Apache 2.0 许可。
+更新于 2026-12-21。本目录包含通用求解器的 JavaScript 源码、C++ 批量内核及编译工具。项目自有代码采用 [MITNC-1.0](../LICENSE)，第三方运行时保留[各自的许可](../licenses/world-runtime.txt)。
 
 ## 目录职责
 

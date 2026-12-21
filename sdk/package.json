@@ -2,7 +2,7 @@
   "name": "@billow-css/basegravity",
   "version": "0.1.0",
   "description": "BaseGravity physics SDK for PMX ragdolls, active characters and deformable surfaces in browsers and Node.js.",
-  "license": "Apache-2.0",
+  "license": "SEE LICENSE IN dist/LICENSE",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

@@ -20,6 +20,8 @@ try{
  }
  const pkg=JSON.parse(fs.readFileSync(path.join(dir,'package.json')));
  assert.equal(pkg.name,meta.name);assert.equal(pkg.version,meta.version);
+ assert.equal(pkg.license,'SEE LICENSE IN dist/LICENSE');
+ assert.deepEqual(fs.readFileSync(path.join(dir,'dist/LICENSE')),fs.readFileSync(path.join(__dirname,'..','LICENSE')));
  fs.copyFileSync(path.join(dir,'examples/ball.mjs'),path.join(project,'sample.mjs'));
  run(process.execPath,['sample.mjs']);
  const fixture=require('../tests/pmx-fixture.cjs');
