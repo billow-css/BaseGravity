@@ -15,17 +15,30 @@ function draw() {
   }
   ctx.setTransform(ov.width / w, 0, 0, ov.height / h, 0, 0);
   cam = camera(w, h);
+  const editor = window.anchorEditor;
+  if (editor?.active) cam = editor.nav.project(cam);
   if (!window.pmxPlay || document.body.classList.contains("details")) meter();
   const grid = $("grid").checked;
   video?.frame(grid);
+  if (editor?.active) editor.detail.render();
   gpu.draw(cam, grid);
-  overlay();
-  window.petHand?.draw();
+  if (window.anchorEditor?.active) window.anchorEditor.draw();
+  else {
+    overlay();
+    window.petHand?.draw();
+  }
   $("time").textContent = now.toFixed(2) + " s";
   return true;
 }
 
 async function tick(t) {
+  if (window.anchorEditor?.active) {
+    const elapsed = clamp((t - last) / 1000, 0, 0.1);
+    last = t;
+    window.anchorEditor.tick(elapsed);
+    requestAnimationFrame(tick);
+    return;
+  }
   if (window.studio?.editing) {
     worldFPS.sample(false);
     last = t;

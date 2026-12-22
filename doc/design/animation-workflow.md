@@ -2,7 +2,7 @@
 
 **讨论稿 · 更新于 2026-12-16**　[项目首页](../../README.md) · [开发路线图](../development/roadmap.md) · [混合布娃娃物理体系](../technical/physics.md) · [求解器说明](../technical/kernel.md)
 
-本文描述后续设计，不是当前功能清单。主世界场景保存、Liver 参数与部件编辑、VMD 播放、截图和[玩家视角录像](../../README.md#玩家视角录像)已有实现；[Baker 首版](../technical/pose-lab.md#baker-全骨骼导出)支持录制和全骨骼导出。姿势库、机位收藏、现场回放与时间轴编辑仍是提案。当前功能以[项目首页](../../README.md)为准，源码入口见[结构说明](../development/source-layout.md)。
+本文描述后续设计，不是当前功能清单。主世界场景保存、Liver 参数与部件编辑、VMD 播放、截图和[玩家视角录像](../../README.md#玩家视角录像)已有实现；[Baker 首版](../technical/pose-lab.md#baker-全骨骼导出)支持录制和全骨骼导出。[Anchor 物理动画摄影表](../technical/anchor.md)已单独存档，主程序不再提供入口。姿势库、机位收藏、完整现场录像回放与多片段时间轴编辑仍是提案。当前功能以[项目首页](../../README.md)为准，源码入口见[结构说明](../development/source-layout.md)。
 
 ## 1. 建议先做什么
 
@@ -10,7 +10,7 @@
 
 Camera 机位收藏暂缓，当前通过玩家视角直接录制视频。Pose 姿势库和 Liver 表情预设仍为候选。随后验证 Recorder 的录制成本，再决定是否扩展时间轴。需要新增求解能力的 Anchor、动态物件和自动平衡另设原型。
 
-本文仅讨论候选方案，不单独排期。已进入开发的任务及优先级统一在[开发路线图](../development/roadmap.md)维护。完整的 Anchor、Animate 和多片段烘焙继续暂缓，本文给出它们各自值得先验证的部分。
+本文仅讨论候选方案，不单独排期。已进入开发的任务及优先级统一在[开发路线图](../development/roadmap.md)维护。下文的 Anchor 约束指动态物件连接，区别于已存档的[角色动画摄影表](anchor.md)。动态物件约束、Animate 和多片段烘焙继续暂缓，本文给出它们各自值得先验证的部分。
 
 ## 2. 目标工作流示例（尚未完整实现）
 

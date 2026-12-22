@@ -151,6 +151,12 @@ Work 和 Explore 都可点顶栏相机旁的录像按钮。Mac 用 Option，Wind
 - [牵引与步态互动台](https://github.com/billow-css/BaseGravity/releases/download/2612LTS/BaseGravity-Sandbox-2612LTS.zip) 解压后运行 `node kernel/lab/sandbox.cjs`，打开终端显示的本机地址。源码目录也可运行 `npm run lab:sandbox`。需要 Node.js 26、C++17 编译器 clang++ 和 WebGL 2。默认使用程序生成人偶，可自带角色。左键拖动圆点，滚轮调整深度，空格暂停，R 重置。[更多操作](doc/technical/kernel-lab.md#实时沙盒)
 - [VMD 动作对照台](https://github.com/billow-css/BaseGravity/releases/download/2612LTS/BaseGravity-Motion-2612LTS.html) 下载后用浏览器打开，内含合成动作。支持导入自己的 PMX 和 VMD，对比原动作、兼容结果和 2.0 物理执行。
 
+## Anchor 独立存档
+
+[下载 Anchor 物理动画摄影表（ZIP）](https://github.com/billow-css/BaseGravity/raw/refs/heads/main/archives/BaseGravity-Anchor-2026-12-22.zip) · [操作说明](doc/technical/anchor.md)
+
+主程序保留 Work 和 Explore。要体验已暂停开发的 Anchor 原型，请先解压，用桌面版 Edge 或 Chrome 打开 `BaseGravity-Anchor.html`。按 **Q** 导入自己的角色，保存 Liver 设置后，点顶栏 **Anchor**。包内含离线页面、源码和测试，不含模型或动作文件。
+
 ## Baker 动作导出
 
 在 **Work → 属性 → 动作 → Baker** 操作当前选中的角色。

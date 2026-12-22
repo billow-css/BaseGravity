@@ -327,8 +327,7 @@ function createWorldKernel(automatic=false){
    map.handLimits(s,next)
   }
   let frame=null;
-  // Finish any requested support change first. A full-body clip
-  // imported while sitting starts after a normal return to standing.
+  // Finish returning to standing before starting a full-body clip.
   const full=!!a?.clip?.fullBody;
   if(full&&active&&s.loaded!==a.clip&&record.pose<0&&s.info?.stance)record.pose=0;
   s.loaded=a?.clip;
@@ -343,6 +342,9 @@ function createWorldKernel(automatic=false){
     if(f.hand===s.g.arms[side].d)frame.digits[i]=0
    })
   }else s.clip=null;
+  if(!frame&&active&&!transitioning&&r.extensions.anchorMotion){
+   frame=r.extensions.anchorMotion;contact??=[0,0];contact.splice(2,0,...frame.packet)
+  }
   const control=map.controls(s,drag,dt);
   if(control){contact??=[0,0];contact.splice(2,0,...control)}
   const cmd=[2,id,...target,config.gain,r.drive.enabled?r.drive.strength:0,

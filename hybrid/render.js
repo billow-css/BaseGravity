@@ -34,16 +34,18 @@ function renderer(canvas,{antialias=true}={}){
   if(!table.has(n))table.set(n,gl.getUniformLocation(p,n));
   return table.get(n)
  }
- const cam=`uniform vec3 eye, rightV, upV, forwardV;uniform vec2 scaleV;`;
+ const cam=`uniform vec3 eye, rightV, upV, forwardV;uniform vec2 scaleV;uniform bool ortho;`;
  const ground=program(`out vec2 nd;
  void main(){nd=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(nd,0.,1.);}`,
  cam+`in vec2 nd;out vec4 frag;
  uniform vec4 contacts[20];uniform int amount;uniform bool grid,darkWorld;
  float lines(vec2 p){vec2 v=abs(fract(p-.5)-.5)/max(fwidth(p),vec2(.001));return 1.-min(min(v.x,v.y),1.);}
  void main(){
- vec3 ray=forwardV+rightV*nd.x/scaleV.x+upV*nd.y/scaleV.y;
+ vec3 offset=rightV*nd.x/scaleV.x+upV*nd.y/scaleV.y;
+ vec3 origin=ortho?eye+offset:eye;
+ vec3 ray=ortho?forwardV:forwardV+offset;
  vec3 bg=mix(vec3(.85,.888,.942),vec3(.973,.982,.998),clamp(nd.y*.55+.57,0.,1.));
- float t=-eye.y/min(ray.y,-.0001);vec2 p=eye.xz+t*ray.xz;
+ float t=-origin.y/min(ray.y,-.0001);vec2 p=origin.xz+t*ray.xz;
  float fade=1.-smoothstep(2.,9.,t);
  float g=lines(p*4.)*.095+lines(p)*.105;
  // A soft horizon anchored to the world stays level as the camera turns.
@@ -85,7 +87,8 @@ function renderer(canvas,{antialias=true}={}){
   norm+=(turn+cross(bend.xyz,turn)/(1.+max(0.,bend.w)))*smoothstep(0.,.006,pressure)*smoothstep(-.3,.25,bend.w);
  }
  vec3 v=world-eye;float z=dot(v,forwardV);
- gl_Position=vec4(vec2(dot(v,rightV),dot(v,upV))*scaleV,z*1.001-.06,z);
+ vec2 xy=vec2(dot(v,rightV),dot(v,upV))*scaleV;
+ gl_Position=ortho?vec4(xy,z*.02-1.0001,1.):vec4(xy,z*1.001-.06,z);
  }`,`in vec2 coord;in vec3 norm,world;in float pressure;uniform bool heat;uniform bool isBall;uniform int shading;out vec4 frag;
  uniform vec4 tint;uniform sampler2D diffuse;uniform vec3 eye;uniform int regionMark;
  vec3 marked(vec3 c){
@@ -112,6 +115,7 @@ function renderer(canvas,{antialias=true}={}){
  function camera(p,c){
   gl.useProgram(p);
   for(let key of ['eye','rightV','upV','forwardV'])gl.uniform3fv(loc(p,key),c[key]);
+  gl.uniform1i(loc(p,'ortho'),c.ortho?1:0);
   gl.uniform2fv(loc(p,'scaleV'),c.scaleV)
  }
  function texture(img){
@@ -202,7 +206,7 @@ function renderer(canvas,{antialias=true}={}){
   }
  }
  function remove(r){objects.get(r)?.dispose();objects.delete(r)}
- function draw(c,grid,clean=false,width=canvas.width,height=canvas.height){
+ function draw(c,grid,clean=false,width=canvas.width,height=canvas.height,only=null){
   gl.viewport(0,0,width,height);gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.bindVertexArray(null);
   camera(ground,c);
@@ -216,7 +220,8 @@ function renderer(canvas,{antialias=true}={}){
   gl.uniform4fv(loc(ground,'contacts[0]'),contacts);
   gl.uniform1i(loc(ground,'amount'),amount);gl.uniform1i(loc(ground,'grid'),grid);
   gl.drawArrays(gl.TRIANGLES,0,3);
-  for(const obj of objects.values())obj.paint(c,clean)
+  if(only)objects.get(only)?.paint(c,clean);
+  else for(const obj of objects.values())obj.paint(c,clean)
  }
  // Draw just this object into a temporary target. Never capture the HUD,
  // other actors, or the player's current camera in a library thumbnail.

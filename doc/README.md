@@ -20,6 +20,9 @@
 | `development/` | [源码结构](development/source-layout.md) | 函数拆分、加载顺序、构建与维护规则 |
 | `development/` | [开发路线图](development/roadmap.md) | 唯一的任务与优先级清单，含待验收和暂缓项 |
 | `development/` | [完成记录](development/completed.md) | 原有实现及历史验证记录，不代表本次重新验收或发布 |
+| `technical/` | [Anchor 存档版操作与执行](technical/anchor.md) | 全身摆姿、模型参考系、视图导航、记帧回看、增量烘焙和文件边界 |
+| `design/` | [Anchor 2.0 草案（暂缓）](design/anchor-2.md) | 同帧摆姿、参考系、牵引与辅助支撑目标 |
+| `design/` | [Anchor 物理动画摄影表（存档）](design/anchor.md) | 空间锚、状态锚、绑定、特殊锚与运行语义 |
 | `design/` | [姿态优化求解器](design/pose-optimization.md) | VMD 跨体型让位、动作意图、有限肌力、连续轨迹与原型验证路线，理论稿 |
 | `design/` | [桌面工作区与快捷键](design/workspace.md) | Work 与 Explore、侧边抽屉、快捷键与 Liver 首版布局，已本地实施 |
 | `design/` | [动作创作提案](design/animation-workflow.md) | 姿势库、摄影、录制、约束和动画导出的候选方案 |

@@ -2,7 +2,7 @@
 
 [项目首页](../../README.md) · [文档目录](../README.md) · [内核构建](../../kernel/README.md)
 
-更新于 2026-12-20。本文对应函数拆分后的工作区。
+更新于 2026-12-22。本文对应函数拆分后的工作区。
 
 项目源代码单文件上限为 500 行。`npm run check:source` 检查网页入口、JavaScript、C++、头文件、样式、Swift、Python 和 Rust；`npm test` 自动执行同一检查。检查包含生成的 JavaScript；`node_modules`、模型及二进制资产不在检查范围内。
 
@@ -116,6 +116,7 @@ Liver 模块通过会话的访问器读取和更新当前状态，支持撤销�
 - `hybrid/app/face.js` 将表情手势转换成头部局部锚点和视平面目标。`kernel/js/rig/traction.js` 解析表情与附属链的支撑、力臂和行程，供经典积分与 `desktop/world.js` 共用。2.0 的传力入口在 `kernel/lab/world.cpp` 和 `traction.h`。
 - `kernel/js/rig/chains.js` 的 `stepChains` 在被动模式下处理全部附属链。主动时由 `desktop/world-map.js` 预检主尾链，`desktop/world.js` 将合格的主尾链交给 2.0，其余链继续调用经典步进。修改经典链与快照恢复需要重建 `solver.wasm` 与离线副本。
 - `desktop/park/video.js` 负责玩家视角的倒计时、画面采集、编码和下载。`hybrid/app/frame.js` 在主视口绘制前复用 WebGL 上下文绘制固定分辨率画面。
+- [Anchor 存档原型](../technical/anchor.md) 的源码、测试和[离线 ZIP](../../archives/BaseGravity-Anchor-2026-12-22.zip)随仓库保留。主程序的 `index.html` 不加载该模块的脚本和样式。以下加载顺序仅适用于存档版。原型使用 `desktop/anchor/` 下的经典脚本。`view.js` 在主输入之前安装事件分派，`editor.js` 在工作区加载后创建入口。`pose.js` 管理全身摆姿、参考系换算与临时绘制，`sheet.js` 管理同部位轨道复用、普通帧与钉固帧对的采样及校验。`ik.js` 联合求解身体目标，须在 `physics.js` 之前加载，并随物理脚本进入后台 Worker。`physics.js` 管理局部坐标、手臂驱动和单点钉固，`player.js` 负责试算与物理执行。`desktop/world.js` 在没有 VMD 帧且角色可以接受驱动时读取本子步的 `anchorMotion`，沿用 LTS 分区动作接口。`cache.js` 管理状态及失效范围，`bake.js` 创建独立物理场景和后台任务，`transport.js` 管理自动增量烘焙、播放与拖帧。两个场景共用 `desktop/scene.js` 的接触准备逻辑。`timeline.js` 与 `panel.js` 负责轨道和检查面板。`navigation.js` 与 `detail.js` 管理导航和第二视口，复用 `hybrid/render.js` 的正交投影和单角色绘制。`handles.js` 与 `gizmo.js` 处理手指、面部、空间锚视图旋转和场力操控。样式在 `desktop/anchor.css`，测试见 [Anchor 回归](../../tests/anchor.test.cjs)、[全身 IK 和参考系](../../tests/anchor-ik.test.cjs)与[自动演算回归](../../tests/anchor-transport.test.cjs)。
 - `desktop/baker.js` 负责采样、局部变换、骨名映射和 VMD 写入。`desktop/baker-panel.js` 负责主世界录制、停止与下载。[Baker 回归](../../tests/baker.test.cjs)检查格式、切换与后台采样。
 - `desktop/scene.js`、`desktop/studio.js` 负责注册与释放。`hybrid/app/frame.js` 协调渲染和固定步长。接口及限制见[主世界双内核](../technical/kernel.md#主世界双内核)。
 
