@@ -1,4 +1,5 @@
  function step(dt,g,drag,fingerDrag,carry,eye,palms,environment){
+  extensions.sideFace=null;
   if(tracing)motionFrame=null;
   if(!drive.enabled||statue){stopPreview();action.reach=null}
   if(statue)resetRecovery();
@@ -32,7 +33,8 @@
    animation(dt,g,lead?load:drag,carry,palms);
    look(dt,drag,carry,eye,fingerDrag||palms?.size||drive.recovery?.busy);
   }
-  sideRest(dt,g,carry,drag||fingerDrag||palms?.size);
+  const gesture=sideRest(dt,g,carry,drag||fingerDrag||palms?.size);
+  const sideHand=gesture?sides[gesture.arm].palm:null;
   const support=carriedNeck(carry,drag);
   // A low hand trapped against the floor can prop up the entire pelvis.
   // Let it slide during a side roll and regain traction as the turn ends.
@@ -40,7 +42,7 @@
   const handFriction=.82-.70*rolling;
   for(const limb of limits)if(!limb.isLeg){
    const held=drag?.arms?.includes(limb)&&(!carry||carry.lying||len(sub(limb.d.p,drag.eye))<.67);
-   const facing=held?drag.eye:palms?.has(limb)?eye:null;
+   const facing=held?drag.eye:palms?.has(limb)?eye:sideHand===limb.d?gesture.face:null;
    limb.tip.toEye=facing?unit(sub(facing,mid(limb.c.p,limb.d.p))):null
   }
   if(drag){
@@ -214,11 +216,11 @@
   orient(rootRotation,dt);
   orientPalms(dt);
   const grasping=drive.rise?.help?.grasp?sides[drive.rise.help.index].palm:null;
-  if(grasping||action.clip||action.fingers||hands.digits.some(f=>f.track||f.bend||f.splay)){
+  if(sideHand||grasping||action.clip||action.fingers||hands.digits.some(f=>f.track||f.bend||f.splay)){
    for(const f of hands.digits){
     const rows=drive.enabled&&action.clip&&action.fade?action.fingers:null;
     const ref=hands.reference(f,rows,rows?action.fade*action.clip.weight:0);
-    f.bend=grasping===f.hand?Math.max(.54,ref.bend):ref.bend;
+    f.bend=sideHand===f.hand?sideCurl(gesture,f):grasping===f.hand?Math.max(.54,ref.bend):ref.bend;
     f.splay=grasping===f.hand?0:ref.fan;
     f.track=grasping!==f.hand&&ref.turns?ref:null
    }
@@ -254,6 +256,7 @@
     f.play?{weight:f.play.weight,angles:f.play.angles.map(v=>v.slice())}:null])}
  }
  function restore(state){
+  extensions.sideFace=null;
   motionFrame=null;leaders=null;
   resetRecovery();
   drive.legs=null;drive.legTrial=false;drive.coordinate=false;drive.adaptive=false;drive.footing=null;drive.predictSteps=false;for(const q of soles)q.traction=null;

@@ -22,11 +22,11 @@
     state.x=clamp(state.x+dt*state.v,0,1);
     if(Math.abs(state.target-state.x)<.0001&&Math.abs(state.v)<.003){state.x=state.target;state.v=0}
    },
-   draw(){
-    if(!state.x||(state!==preset&&manualRows.has(rows)))return;
-    if(kernel)return kernel.morph(rows,pose,out,rig.scale,state.x);
+   draw(weight=state.x){
+    if(!weight||(state!==preset&&manualRows.has(rows)))return;
+    if(kernel)return kernel.morph(rows,pose,out,rig.scale,weight);
     for(const [i,x,y,z] of rows)for(let k=0;k<4;k++){
-     const j=i*16+k,w=data[j+12]*rig.scale*state.x,b=data[j+8]*16;
+     const j=i*16+k,w=data[j+12]*rig.scale*weight,b=data[j+8]*16;
      if(!w||b>=pose.length)continue;
      for(let axis=0;axis<3;axis++)
       out[i*4+axis]+=w*(x*pose[b+axis]+y*pose[b+4+axis]+z*pose[b+8+axis])
@@ -180,6 +180,28 @@
  if(!idleEyes.length){
   const both=makeMorph(model.presets?.get('闭眼'));
   if(both)idleEyes.push(both)
+ }
+ // Render-only carry gestures never become a preset or a dynamics channel.
+ // PMX upper controls can alias winks. Use only explicit bilateral slots
+ // or a complete pair of conventional left/right channels.
+ function sideShapes(slot,label,stem,split){
+  function shape(key,rows){
+   if(model.expressionCatalog)rows=faceSlots.get(key);
+   if(!rows?.length||rows.length>32000||rows.some(([i])=>!headMask[i]))return null;
+   return makeMorph(rows,.065)
+  }
+  const both=shape(slot,model.presets?.get(label));
+  if(both)return [both];
+  const pair=['left','right'].map(side=>shape(stem+side,split?.[stem+side]));
+  return pair.every(Boolean)?pair:[]
+ }
+ let sideEyes,sideSmile;
+ function drawSideFace(face){
+  if(preset||hook||second||trail.some(c=>c.s.head)||morphs.some(m=>m.x||m.target))return;
+  sideEyes??=sideShapes('blink','闭眼','eyeblink',model.upper);
+  sideSmile??=sideShapes('mouthsmile','微笑','mouthsmile',model.corners);
+  for(const shape of sideEyes)shape.draw(clamp(face.blink,0,1));
+  for(const shape of sideSmile)shape.draw(clamp(face.smile,0,1))
  }
 // #include "regions.js"
  const morphs=jaw?[jaw,...expressions]:expressions;

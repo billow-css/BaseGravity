@@ -80,6 +80,7 @@ function nearHands() {
       arms: [arm],
       other,
       sign,
+      sideTilt: sideTouchReady() ? carry.tilt : 0,
       since: now,
       aim: [x, y],
     };

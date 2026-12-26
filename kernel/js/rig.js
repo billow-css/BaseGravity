@@ -217,6 +217,7 @@ function rig(model,normalized=false,geometry=null){
  tune(jointPresets.natural);
  function wake(){grip=null;drive.armSample=null}
 // #include "rig/attention.js"
+// #include "rig/side-rest.js"
 // #include "rig/animation.js"
  const drive={enabled:false,strength:1,phase:'off',gain:0,arms:0,idle:0,plan:null,time:0,cool:0,rise:null,clock:0,autoRise:true};
  const stance=mid(L.f.r,R.f.r),baseAxis=sub(L.f.r,R.f.r);
@@ -230,6 +231,7 @@ function rig(model,normalized=false,geometry=null){
 // #include "rig/footing.js"
 // #include "rig/balance.js"
  function reset(height=0,rootX=hip[0]){
+  extensions.sideFace=null;
   motionFrame=null;leaders=null;
   resetRecovery();drive.lead=null;drive.walk=null;
   drive.heading=null;drive.gain=0;drive.arms=0;drive.phase="off";drive.plan=null;drive.cool=0;drive.time=0;drive.triedHelp=false;drive.idle=0;drive.rise=null;drive.clock=0;

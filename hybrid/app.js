@@ -271,7 +271,7 @@ window.addEventListener("keyup", (e) => {
     handAt = null;
     seeking = false;
     if (drag?.arms) {
-      attachPalms();
+      if (!drag.sideTilt) attachPalms();
       release();
     } else if (player) {
       updateState();

@@ -26,7 +26,8 @@
   if(hook)paint(hook,hook.s.layer?layerTotal:headTotal);
   if(second)paint(second,second.s.layer?layerTotal:headTotal);
   for(const shape of morphs)shape.draw();
-  if(live&&rig.drive?.enabled&&rig.drive.phase==='stand'&&!preset&&!hook&&
+  if(live&&rig.drive?.enabled&&rig.extensions?.sideFace)drawSideFace(rig.extensions.sideFace);
+  else if(live&&rig.drive?.enabled&&rig.drive.phase==='stand'&&!preset&&!hook&&
      !expressions.some(m=>m.x>.001||m.target)){
    const phase=(rig.drive.idle||0)%4.35;
    if(phase>3.65&&phase<3.88)for(const eye of idleEyes){

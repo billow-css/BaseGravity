@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [接入说明](../doc/technical/kernel.md) · [源码结构](../doc/development/source-layout.md) · [技术文档](../doc/technical/physics.md)
 
-更新于 2026-12-20。本目录包含通用求解器的 JavaScript 源码、C++ 批量内核及编译工具，使用根目录的 Apache 2.0 许可。
+更新于 2026-12-26。本目录包含通用求解器的 JavaScript 源码、C++ 批量内核及编译工具，使用根目录的 Apache 2.0 许可。
 
 ## 目录职责
 
@@ -91,6 +91,8 @@ npm test
 完整约定见[源码结构](../doc/development/source-layout.md)。修改源码后重建两份模块并运行测试，避免只更新离线字节或桥接的一部分。
 
 ## 验证入口
+
+预览构建 47 的[侧躺互动](../doc/technical/kernel.md#侧躺主动互动)使用通用求解器。修改后执行 `npm run build:kernel`，同步 [校验清单](../platforms/versions.json)，用 `node --test tests/side-*.test.cjs` 检查手掌输入、手指、搭腿和表情。
 
 ### 独立实验
 

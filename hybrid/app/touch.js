@@ -27,6 +27,7 @@ function makeRightTouch() {
     if (!p) return;
     const old = p;
     p = null;
+    if (old.carry?.sidePress) old.carry.sidePress = old.carry.sideTap = null;
     if (old.surface.hook?.stroke) {
       old.surface.end();
       settling = 0.85;
@@ -68,6 +69,7 @@ function makeRightTouch() {
     stop();
     handAt = null;
     mouthHover = null;
+    if (sideTouchReady()) beginSidePress(hit, null, sim.hands?.pick(hit));
     p = {
       surface: sim.surface,
       carry,
@@ -134,6 +136,12 @@ function makeRightTouch() {
     const same = hit && (!owner || owner.r === sim);
     const connected =
       same && p.depth !== null && Math.abs(hit.d - p.depth) < 0.18;
+    // A slow stroke may travel across several regions in small increments
+    // without tripping the single-sample swipe threshold.
+    if (p.carry?.sidePress) {
+      p.travel = (p.travel || 0) + len(delta);
+      if (!connected || p.travel > 0.04) p.carry.sidePress = p.carry.sideTap = null;
+    }
     if (!connected) {
       if (s.hook?.stroke) {
         s.end();
@@ -163,6 +171,7 @@ function makeRightTouch() {
     if (valid() && p.moved) tick();
     const tap = valid() && !p.swipe && Date.now() - p.began < delay;
     const old = p;
+    if (valid() && !p.swipe) finishSidePress();
     stop();
     if (tap) sim.action?.touch(old.hit.p);
     if (tap && old.surface.nudge(old.hit, old.dir, strength) && !running)

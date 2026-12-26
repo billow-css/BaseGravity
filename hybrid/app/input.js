@@ -84,6 +84,7 @@ stage.onpointerdown = (e) => {
     }
     // Keep the original contact for the entire gesture, even if the body moves.
     const a = targetPart(x, y, hit, c.s);
+    beginSidePress(hit, c, digit);
     const selected = !held.has(turnCode) && mouthTarget(x, y, hit);
     c.faceControl = !!selected;
     pointer = {

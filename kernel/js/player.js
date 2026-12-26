@@ -111,6 +111,63 @@ function makeCarry(sim,style){
   return {eye:eyeAt,up:vertical,forward:add(mul(face,co),mul(right,si)),
    right:sub(mul(right,co),mul(face,si)),q,turn,rollSpeed:bankSpeed*q}
  }
+ // The player's upper leg is a stationary support in the reclined frame.
+ // Only the free leg on top moves. Never shift the camera or drag the hips
+ // toward an unreachable support. The idle session owns the entire gesture.
+ function restLeg(dt,idle){
+  const v=state.view,m=state.restMotion;
+  let cue=idle.legCue;
+  idle.legCue=false;
+  if(!state.tilt||state.tilt!==idle.tilt||state.lowering||state.allowWrap!==true||
+     !sim.drive.enabled||!sim.drive.strength||sim.statue||sim.pose.fixed.size||
+     v.turn*state.tilt<1.36||Math.abs(v.rollSpeed)>.16){
+   idle.drape=null;return
+  }
+  if(m?.kind==='hug'&&!m.legChecked&&m.time>.95){
+   m.legChecked=true;
+   cue=cue||Math.random()<.35
+  }
+  if(!idle.drape&&!cue)return;
+  const upper=legs[0].a.p[1]>legs[1].a.p[1]?0:1;
+  const leg=legs[upper],hip=leg.a.p,length=leg.l1+leg.l2;
+  const forward=unit([v.forward[0],0,v.forward[2]]);
+  const depth=dot(sub(hip,v.eye),forward);
+  if(!idle.drape){
+   if(depth<.20||depth>.8*length)return;
+   idle.drape={upper,time:0,release:3.4+Math.random()*1.6,blocked:0,
+    kneeHeight:leg.b.p[1],heelHeight:leg.c.p[1]}
+  }
+  const d=idle.drape;
+  d.time+=dt;
+  if(d.upper!==upper||depth>.85*length||depth<.15||d.time>=d.release+1.65){
+   idle.drape=null;return
+  }
+  const across=carryBlend(.26,1.75,d.time)*(1-carryBlend(d.release,d.release+1.65,d.time));
+  const lift=carryBlend(0,.85,d.time)*(1-carryBlend(1.1,1.98,d.time));
+  const weight=carryBlend(0,.75,d.time)*(1-carryBlend(d.release+.65,d.release+1.65,d.time));
+  // Tilt the thigh farther than the shin so the knee stays flexed.
+  // Sweep over the support, settle on it, then let the ankle slide off.
+  const reach=clamp((depth-.035)/length,.18,.78);
+  function end(start,bone,advance,y){
+   const dy=clamp((y-start[1])/bone,-.45,.45);
+   const back=Math.sqrt(Math.max(0,1-dy*dy-advance*advance));
+   const direction=sub(mul(up,dy),add(mul(v.up,back),mul(forward,advance)));
+   return add(start,mul(unit(direction),bone))
+  }
+  const knee=end(hip,leg.l1,reach+.11,.38+.11*lift);
+  const heel=end(knee,leg.l2,reach-.10,.24+leg.c.radius+.15*lift);
+  if(!prone){
+   knee[1]=d.kneeHeight+(knee[1]-d.kneeHeight)*weight;
+   heel[1]=d.heelHeight+(heel[1]-d.heelHeight)*weight
+  }
+  d.knee=knee;d.heel=heel;d.across=across;d.weight=weight;
+  if(across>.8){
+   const blocked=len(sub(leg.b.p,knee))>.16||len(sub(leg.c.p,heel))>.19;
+   d.blocked=blocked?d.blocked+dt:0;
+   if(d.blocked>.24){idle.drape=null;return}
+  }
+  return d
+ }
  function step(dt,eye,right,aspect){
   elapsed+=dt;
   // Rotate as a single arm span on sudden camera turns. Moving each
@@ -186,10 +243,21 @@ function makeCarry(sim,style){
    const delta=sub(next,p.center);
    p.previous=p.center;
    // Bound pad travel even after a large mouse movement or a slow frame.
-   p.center=add(p.center,mul(delta,Math.min(1,dt*3.3/(len(delta)||1))))
+   const speed=elapsed<p.slowUntil?.8:3.3;
+   p.center=add(p.center,mul(delta,Math.min(1,dt*speed/(len(delta)||1))))
   }
   const at=p=>add(center,applyR(basis,p.delta));
   const idle=state.idlePose;
+  const drape=idle&&lying?restLeg(dt,idle):null;
+  function guideLeg(p,goal,target,rise){
+   if(!target)return move(p,mix(p.point.p,goal,carryBlend(0,.38,q)));
+   // A new drag cancels the gesture immediately. Let the pad return
+   // slowly, so the leg cannot snap back when its target disappears.
+   p.slowUntil=elapsed+1.1;
+   const next=mix(goal,target,drape.across);
+   next[1]+=Math.max(0,drape.weight-drape.across)*rise;
+   move(p,next)
+  }
   const shifted=(p,k)=>idle?add(at(p),mul(state.view.forward,-idle.shift*k)):at(p);
   move(chest,shifted(chest,.044));
   if(q>0){
@@ -213,13 +281,14 @@ function makeCarry(sim,style){
     const thighAxis=bend?unit(sub(axis,mul(state.view.forward,bend))):axis;
     const goal=add(waist,mul(thighAxis,length));
     goal[1]=Math.max(goal[1],knee.point.radius+.015);
-    move(knee,mix(knee.point.p,goal,carryBlend(0,.38,q)));
+    const over=drape&&h===spans[drape.upper].hip;
+    guideLeg(knee,goal,over&&drape.knee,.17);
     // Guide the heels away from the hips during the forward lean,
     // before floor friction can trap the feet underneath the pelvis.
     if(ankle){
      const heel=add(goal,mul(bend?unit(add(axis,mul(state.view.forward,bend*.86))):axis,shin));
      heel[1]=Math.max(heel[1],ankle.point.floor);
-     move(ankle,mix(ankle.point.p,heel,carryBlend(0,.38,q)))
+     guideLeg(ankle,heel,over&&drape.heel,.23)
     }
    }else if(t>0){
     const bend=t*1.7;
@@ -229,6 +298,19 @@ function makeCarry(sim,style){
   }
  }
  function solve(){
+  const d=state.idlePose?.drape;
+  if(d&&!prone){
+   // A backward recline has no ankle pad. Give the free leg a soft
+   // one-sided support while keeping the existing floor contacts.
+   const leg=legs[d.upper];
+   for(const q of [leg.b,leg.c]){
+    const target=q===leg.b?d.knee:d.heel;
+    const delta=sub(target,q.p);
+    delta[0]*=d.across;delta[2]*=d.across;
+    delta[1]=Math.max(0,delta[1])-6*(q.p[1]-q.old[1]);
+    q.p=add(q.p,mul(delta,d.weight*Math.min(.018,.0007/(len(delta)||1))))
+   }
+  }
   if(prone&&recline>0){
    // A compliant guide turns the shoulder and hip pairs together;
    // cap corrections and leave the final contact to the floor.
