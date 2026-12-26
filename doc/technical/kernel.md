@@ -245,6 +245,12 @@ console.log(sim.top.p);
 
 抱持支撑 `makeCarry` 的调用与状态字段见 [`kernel/js/player.js`](../../kernel/js/player.js) 及 [`tests/active.test.cjs`](../../tests/active.test.cjs)。`setStatue` 等内核能力仍保留，当前桌面上下文菜单不提供雕像化入口。头部反应使用朝向调整，不额外设计眼球运动。
 
+### 衣物接触与配件切换
+
+本地构建 48 的 [衣物接触](physics.md#运动中的衣物接触)更新了批量内核接口。`garments` 接收裤装顶点支撑标记缓冲区，返回是否发生顶点修正。`layers` 增加只向外分离的参数。配件显隐改变时，桥接通过 `replaceLayers` 更新可见配对，超出预留容量时使用通用路径。集成时请配套更新 `desktop/physics.js`、`physics.wasm`、`solver.wasm` 和 `physics-data.js`。
+
+预览构建 49 的[肩袖与长手套](physics.md#肩袖与长手套)在每个衣物顶点的类别字段中保留低三位，较高位为从 1 开始的手臂胶囊索引，0 表示未指定。批量分层的材质标志位 0 表示跳过，位 1 表示手套支撑。桥接和两份求解器须配套更新。
+
 ### 侧躺主动互动
 
 预览构建 47 沿用托举期间的 1.x 兼容路径。[侧躺控制](../../kernel/js/rig/side-rest.js)在主动驱动有力、没有冻结、侧转角沿目标方向至少 1.36 rad 且滚转速度绝对值不超过 0.16 rad/s 时运行。桌面的 `carry.allowWrap` 启用主动互动。动作与计时归属本次托举，回正、翻向另一侧或放下会结束当前动作。

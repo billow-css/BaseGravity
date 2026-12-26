@@ -12,7 +12,8 @@
  }
  let projectedTick=0,outputVersion=0,lastCloth,lastStiffness,lastLive;
  function needsDisplay(live){
-  return lastCloth!==settings.cloth||lastStiffness!==settings.stiffness||lastLive!==live
+  return lastCloth!==settings.cloth||lastStiffness!==settings.stiffness||lastLive!==live||
+   contactLayers.some((layer,i)=>activeLayers[i]!== (mats[i].hidden?0:layer))
  }
  function display(live){
   outputVersion++;lastCloth=settings.cloth;lastStiffness=settings.stiffness;lastLive=live;
@@ -41,7 +42,10 @@
   if(retain&&kernel?.captureCloth)kernel.captureCloth(out);
   else if(retain)for(const id of clothIds){const i=4*id,j=3*id;layerDelta[j]=out[i];layerDelta[j+1]=out[i+1];layerDelta[j+2]=out[i+2]}
   separateLayers();
-  if(live&&settings.cloth)guardGarments();
+  if(live&&settings.cloth&&looseIds.length){
+   const moved=guardGarments();
+   if(guardPanels()||moved)separateLayers(true)
+  }
   if(retain)retainClothProjection();
   residual=0;
   if(live&&kernel){residual=kernel.floor(base,out,rig.ball?.115:.042);return}

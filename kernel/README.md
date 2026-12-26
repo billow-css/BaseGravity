@@ -94,6 +94,8 @@ npm test
 
 预览构建 47 的[侧躺互动](../doc/technical/kernel.md#侧躺主动互动)使用通用求解器。修改后执行 `npm run build:kernel`，同步 [校验清单](../platforms/versions.json)，用 `node --test tests/side-*.test.cjs` 检查手掌输入、手指、搭腿和表情。
 
+构建 48、49 的[衣物接触与配件切换](../doc/technical/kernel.md#衣物接触与配件切换)涉及两份内核及批量桥接。重建后用 `node --test tests/garment.test.cjs tests/layers.test.cjs tests/side-skirt.test.cjs tests/arm-garment.test.cjs` 验证合成衣片、材质显隐、侧躺搭腿、肩袖与长手套。
+
 ### 独立实验
 
 需要 Node 和 C++17 编译器。项目根目录下执行 `npm run lab:kernel` 运行 K0–K5。下表列出 K6 的入口，需传入资产时使用 `npm run lab:命令 -- "模型路径"`，可追加多个本机文件。参数、输出目录、样本和限制见[实验报告与旧编号](../doc/technical/kernel-lab.md#k6-目录与旧编号)。回放内嵌模型几何和蒙皮，仅留本机。

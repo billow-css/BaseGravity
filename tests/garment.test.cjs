@@ -26,12 +26,65 @@ function fixture(build,label='Skirt',normal=1,rest=.12,pocket=false){
   s.advance(1/120,true);
   for(const q of [a,b]){q.old=q.p.slice();q.p[2]=z}
   m[14]=shift;s.sync();s.display(true);
-  return s.pt(22)[2]-shift
+  return s.pt(model.nv>22?22:0)[2]-shift
  }
  return {s,move,model}
 }
 for(const portable of [false,true]){
  const build=new Function(kernel(portable)+';return hybridSurface')();
+ test('an oblique skirt normal must clear the new closest point on the shin '+portable,()=>{
+  const {s,move}=fixture((model,rig)=>{
+   for(let i=0;i<model.nv;i++)model.data.set([0,.8,.6],i*16+3);
+   return build(model,rig)
+  });
+  move(0);
+  const z=move(.11);
+  assert.ok(s.pt(22)[1]>.73&&s.pt(22)[1]<.85);
+  assert.ok(z>=.195-1e-5,'remaining overlap '+(.195-z))
+ });
+ test('moving a skirt also raises the visible panel over it '+portable,()=>{
+  for(const outer of ['Uniform','Skirt']){
+   const {s,move,model}=fixture((m,rig)=>{
+    const count=m.nv;
+    const panel=m.data.slice();
+    for(let i=0;i<count;i++)panel[16*i+2]+=.012;
+    m.data=new Float32Array([...m.data,...panel]);
+    m.nv+=count;
+    m.mats.push({...m.mats[0],label:outer,start:m.faces.length});
+    m.faces=new Uint32Array([...m.faces,...m.faces.map(i=>i+count)]);
+    return build(m,rig)
+   });
+   move(0);const inside=move(.07),outside=s.pt(67)[2];
+   assert.ok(inside>=.155-1e-5&&outside>=inside+.0029,[inside,outside]);
+   model.mats[1].hidden=true;
+   s.display(true);
+   assert.ok(s.pt(22)[2]>=.155-1e-5)
+  }
+ });
+ test('large cloth triangles clear a limb even when their corners already do '+portable,()=>{
+  const {s,move}=fixture((m,rig)=>{
+   const v=m.data.slice(0,48);
+   for(const [i,x] of [-.075,.05,.05].entries())v.set([x,.6+.05*i,.12],16*i);
+   m.data=v;m.faces=new Uint32Array([0,1,2]);m.mats[0].size=3;m.nv=3;
+   return build(m,rig)
+  });
+  move(0);move(.044);
+  const z=(s.pt(0)[2]+s.pt(1)[2]+s.pt(2)[2])/3;
+  assert.ok(z>.1235&&z<=.128001,'centroid '+z)
+ });
+ test('outerwear classification and shorts smoothing retain limb clearance '+portable,()=>{
+  for(const label of ['外套','Shorts','短裤']){
+   const {s,move}=fixture(build,label);
+   assert.equal(s.renderLayers[0],3);
+   move(0);
+   for(let i=1;i<=48;i++){
+    const target=.2*Math.min(i/32,1);
+    const dz=move(target)-target;
+    const gap=Math.hypot(s.pt(22)[0],dz);
+    assert.ok(dz>0&&gap>=.085-1e-5,label+' gap '+gap)
+   }
+  }
+ });
  test('shorts share motion with pocket trim on a separate sheet '+portable,()=>{
   const {s,move}=fixture(build,'Shorts',1,.12,true);
   assert.ok(Math.abs(move(0)-.12)<1e-6);

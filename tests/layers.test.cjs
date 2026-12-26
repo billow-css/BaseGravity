@@ -91,6 +91,41 @@ test('a sleeve with different bone weights pushes the inner surface, unless hidd
  assert.ok(Math.abs(depths()[0]-.10)<.00001);
  assert.ok(Math.abs(depths()[1]-.11)<.00001)
 });
+for(const portable of [false,true])test('hidden middle layer reconnects skin and sleeve '+(portable?'portable':'native'),()=>{
+ const [build,native]=new Function(require('./kernel.cjs').kernel(portable)+';return [hybridSurface,createSurfaceKernel]')();
+ let calls=0;
+ if(native){
+  const bind=native.bindLayers;
+  native.bindLayers=(...args)=>{calls++;return bind(...args)}
+ }
+ const {s,matrices,depths,mats}=panels(['Skin','Inner','Sleeve'],false,1,(model,rig)=>{
+  model.mats[1].hidden=true;
+  return build(model,rig)
+ });
+ assert.equal(s.backend,portable?'portable':'wasm');
+ matrices[46]=-.028;s.sync();s.display(false);
+ const exposed=depths();
+ assert.ok(exposed[2]-exposed[0]>.007,'sleeve penetrated skin '+exposed);
+ assert.ok(Math.abs(exposed[1]-.11)<.00001);
+ // Keep the pose fixed: new pairs must refresh normals even without sync().
+ for(let i=0;i<2;i++){
+  mats[1].hidden=false;
+  assert.equal(s.needsDisplay(false),true);
+  s.display(false);
+  assert.equal(s.needsDisplay(false),false);
+  const [skin,inner,outer]=depths();
+  assert.ok(skin<inner&&inner<outer,'lost layer order '+depths());
+  mats[1].hidden=mats[2].hidden=true;s.display(false);
+  assert.ok(Math.abs(depths()[0]-.10)<.00001);
+  mats[2].hidden=false;s.display(false);
+  assert.deepEqual(depths(),exposed);
+  assert.deepEqual(s.renderLayers,[1,2,3])
+ }
+ const before=calls;
+ if(native)assert.ok(before>0);
+ s.sync();s.display(false);s.display(false);
+ assert.equal(calls,before,'rebuilt the bind pose without a visibility change')
+});
 test('compression follows a rotating joint during a sideways grab',()=>{
  const {s,matrices,depths,centres}=panels(['Body','Inner','Jacket']);
  const hit=s.pick([0,1,.6],[0,0,-1]),grip={target:[0,1,.116]};
