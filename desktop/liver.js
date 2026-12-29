@@ -67,18 +67,12 @@ function liverFrame(points,w,h,height){
 }
 function liverPreview(win,panel){
  const {startPart,finishPart,partEditor,draftChanged,startAccessory,exitDraft,finishDraft,deleteAccessoryButton,accessoryEditor,accessoryListPanel,navigate}=createLiverParts({
-  get button(){return button},
-  get choose(){return choose},
-  get draft(){return draft},
-  get inspect(){return inspect},
-  get list(){return list},
-  get meshSelection(){return meshSelection},
-  get meshTab(){return meshTab},
-  get partData(){return partData},
-  get playing(){return playing},
-  get record(){return record},
-  get redraw(){return redraw},
-  get renderParts(){return renderParts},
+  get button(){return button},get choose(){return choose},
+  get draft(){return draft},get inspect(){return inspect},
+  get list(){return list},get meshSelection(){return meshSelection},
+  get meshTab(){return meshTab},get partData(){return partData},
+  get playing(){return playing},get record(){return record},
+  get redraw(){return redraw},get renderParts(){return renderParts},
   get reveal(){return reveal},
   get run(){return run},
   get scope(){return scope},get search(){return search},
@@ -221,7 +215,7 @@ function liverPreview(win,panel){
  function snapshot(){
   const chainConfig={...session.chainConfig};
   if(!Object.keys(chainConfig.joints||{}).length)delete chainConfig.joints;
-  return JSON.stringify({...meshVisibility(session.model.mats),favorites:session.favorites,faceBindings:session.faceBindings,title:$('assetTitle').value,accessories:session.accessories,namedParts:session.namedParts,manualParts:session.manualParts,chainConfig,custom:session.custom,values:session.values,active:$('autoDrive').checked})
+  return JSON.stringify({behavior:session.behavior,...meshVisibility(session.model.mats),favorites:session.favorites,faceBindings:session.faceBindings,title:$('assetTitle').value,accessories:session.accessories,namedParts:session.namedParts,manualParts:session.manualParts,chainConfig,custom:session.custom,values:session.values,active:$('autoDrive').checked})
  }
  function modified(){return !!session&&(snapshot()!==baseline||draftChanged())}
  function updateCaption(){
@@ -252,7 +246,7 @@ function liverPreview(win,panel){
    input.oninput()
   }
   experiments.setStage(session.values.driveStage=item.values.driveStage);tuneActor(session.r,session.values);
-  inspect();historyUI();updateCaption()
+  session.behavior=item.behavior;behavior.refresh();inspect();historyUI();updateCaption()
  }
  undo.onclick=()=>seek(cursor-1);redo.onclick=()=>seek(cursor+1);
  panel.addEventListener('change',e=>{
@@ -285,6 +279,11 @@ function liverPreview(win,panel){
  const focus=button('聚焦',()=>frameView(false)),home=button('全身',()=>frameView(true));
  lvTool(focus,'focus','聚焦选区 · F');lvTool(home,'home','查看全身 · Home');
  const bar=document.createElement('div');bar.className='lvViewportBar';actions.append(density,focus,home);bar.append(actions);viewport.append(bar);
+ const behavior=window.pad?.direct?{tick(){},reset(){},refresh(){},close(){}}:installLiverBehavior(win,tabs,{
+  session:()=>session,record,dirty:updateCaption,time:()=>steps/120,playing:()=>playing,redraw(){redraw=true},
+  camera:()=>view,renderer:()=>gpu,
+  play(){if(!playing)run(true)},pause(){if(playing)run(false)}
+ });
  function bonePoint(i){
   const [x,y,z]=session.model.bones[i].pos,m=session.r.surface.matrices,j=i*16;
   return [0,1,2].map(k=>m[j+k]*x+m[j+4+k]*y+m[j+8+k]*z+m[j+12+k])
@@ -321,7 +320,7 @@ function liverPreview(win,panel){
   for(const c of [canvas,overlay])if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
   const c=view.cam=cameraFor(w,h),{model,r}=session;
   canvas.liverHighlight=tab===meshTab?{selected:new Set([...meshSelection].map(id=>model.mats[id])),hover:hover?.material}:null;
-  gpu.draw(c,true);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.lineCap='round';
+  gpu.draw(c,!canvas.hideGrid);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.lineCap='round';
   function line(a,b,color,width){
    if(!a||!b||Math.min(a[2],b[2])<.04)return;
    ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0]+.01,b[1]);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()
@@ -351,7 +350,7 @@ function liverPreview(win,panel){
   else if(feet?.pace&&feet.count&&session.r.drive.armSample&&!session.r.drive.armSample.release)status.textContent+=' · 对抗';
   if(feet)status.title+=' · 左 / 右支撑估计 '+feet.left.toFixed(1)+' / '+feet.right.toFixed(1)+' · 落脚误差 '+(feet.error?.toFixed(3)??'—');
   if(session.r.drive.legs)status.title+=' · 垂直辅助降低 '+Math.round(session.r.drive.legs.relief*100)+'%';
-  painted=true;redraw=false
+  behavior.paint?.(ctx,c,w,h,status);painted=true;redraw=false
  }
  const previewGrip=activeGripResponse();
  let demo=null;
@@ -371,7 +370,7 @@ function liverPreview(win,panel){
  function advance(n){
   const {r}=session,s=r.surface;
   for(let i=0;i<n;i++){
-   const grip=demo?demo():grab;
+   behavior.tick();const grip=demo?demo():grab;
    if(grip===false){run(false);break}
    if(window.worldKernel)window.worldKernel.preview(r,grip,previewGrip,assist.checked);
    else{s.advance(1/120,true);previewGrip.step(r,1/120,s.settings.g,grip,assist.checked)}
@@ -402,7 +401,7 @@ function liverPreview(win,panel){
  }
  play.onclick=()=>run(!playing);step.onclick=()=>advance(1);
  reset.onclick=()=>{
-  run(false);steps=0;const {r}=session;r.reset();r.surface.reset();r.drive.enabled=$('autoDrive').checked;tuneActor(r,session.values);
+  behavior.reset();run(false);steps=0;const {r}=session;r.reset();r.surface.reset();r.drive.enabled=$('autoDrive').checked;tuneActor(r,session.values);
   view={az:.15,el:.08,d:Math.max(2.9,r.height*1.65),target:[r.origin()[0],Math.max(.8,r.height*.5),r.origin()[2]]};paint()
  };
  $('autoDrive').onchange=()=>{session.r.drive.enabled=$('autoDrive').checked;redraw=true};
@@ -488,7 +487,8 @@ function liverPreview(win,panel){
   const r=rig(model,true);r.scale=a.r.scale;r.surface=hybridSurface(model,r,a.args[2]);
   r.surface.settings.g=a.r.noGravity?0:+$('grav').value;
   gpu.upload(model,r,a.args[2]);selected=new Set();meshSelection.clear();
-  draft=null;activePart=null;session={r,model,faceBindings:Array.isArray(a.profile.faceBindings)?a.profile.faceBindings.slice(0,24):[],favorites:Array.isArray(a.profile.favorites)?a.profile.favorites.filter(k=>model.presets?.has(k)):[],namedParts:liverNamedParts(a.profile.namedParts,model.bones),accessories:accessoryList(model.mats,parts,a.profile.accessoryGroups),surfaces:liverRegions(model),roles,images:a.args[2],manualParts:model.manualParts||[],values:liverSettings(a.profile),custom:structuredClone(a.profile.customGroups||{}),chainConfig:structuredClone(a.profile.chainConfig||{})};
+  draft=null;activePart=null;session={r,model,format:window.pad?.direct?'':workFormat(a),library:liverRules.resources(a.r.assetId),grants:liverRules.permissions(a.r.assetId),behavior:liverRules.normalize(a.profile.behavior),
+   faceBindings:Array.isArray(a.profile.faceBindings)?a.profile.faceBindings.slice(0,24):[],favorites:Array.isArray(a.profile.favorites)?a.profile.favorites.filter(k=>model.presets?.has(k)):[],namedParts:liverNamedParts(a.profile.namedParts,model.bones),accessories:accessoryList(model.mats,parts,a.profile.accessoryGroups),surfaces:liverRegions(model),roles,images:a.args[2],manualParts:model.manualParts||[],values:liverSettings(a.profile),custom:structuredClone(a.profile.customGroups||{}),chainConfig:structuredClone(a.profile.chainConfig||{})};
   window.worldKernel?.bind({r,model});experiments.setStage(session.values.driveStage);
   applyChainSettings(r,session.chainConfig);
   for(const [key,input] of Object.entries(controls)){
@@ -496,5 +496,5 @@ function liverPreview(win,panel){
   }
   history=[];cursor=0;baseline=snapshot();record();tab=0;search.value="";scope=null;renderParts();reset.click();choose([]);overlay.focus();raf=requestAnimationFrame(frame);
   return session
- },close(){draft=null;canvas.liverHighlight=null;showHint(null);cancelAnimationFrame(raf);if(session){window.worldKernel?.dispose(session.r);gpu.remove(session.r)}session=pointer=grab=rows=projected=null;list.replaceChildren()}}
+ },close(){behavior.close();draft=null;canvas.liverHighlight=null;showHint(null);cancelAnimationFrame(raf);if(session){window.worldKernel?.dispose(session.r);gpu.remove(session.r)}session=pointer=grab=rows=projected=null;list.replaceChildren()}}
 }

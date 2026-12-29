@@ -71,6 +71,25 @@ struct World {
         if(t)handles.push_back(-1);
         if(rd.at<rd.count)importWorldPose(a,tail,rd);
     }
+    // Script-authored local references use the same motors as marker poses.
+    // A packet has no root coordinates, external support or solver handles.
+    void localTracks(Reader& rd,int id){
+        int tag;rd>>tag;
+        clip=VmdMotion{};
+        clip.heading=a.q[3];clip.angle=a.q;
+        const int held=id<0||id>14?-1:id<2?1:id==2?0:2+3*((id-3)/6)+((id-3)%6>=3?2:0);
+        for(int j=6;j<N;j++){
+            double angle,rate,weight;
+            rd>>angle>>rate>>weight;
+            if(std::abs(angle)>7||std::abs(rate)>10||weight<0||weight>1)invalidState("local track");
+            int region=JointEnvelope::region(j);
+            if(!weight||region==held||((region==3||region==6)&&held==region-1)||
+               (contacts.manual.frozen&(1<<region)))continue;
+            clip.weight[j]=weight;clip.angle[j]=angle;clip.speed[j]=rate;
+        }
+        a.envelope.projectGoal(clip.angle);
+        for(double& roll:a.s.roll)roll*=std::exp(-h*12);
+    }
     // Read host interaction impulses and environment samples once.
     double travel=0,strength=1;
     V lever{},anchor{};
@@ -79,7 +98,8 @@ struct World {
         int hits,n;rd>>hits>>n;
         if(controls)contacts.manual.read(rd,a.now);
         if(motion){
-            clip.read(rd,a,id,steps,drive,contacts.manual.frozen);
+            if(rd.at<count&&input[rd.at]==8192)localTracks(rd,id);
+            else clip.read(rd,a,id,steps,drive,contacts.manual.frozen);
             if(a.observer)a.observer->frame(clip.home,clip.heading);
             a.animation=&clip;
         }

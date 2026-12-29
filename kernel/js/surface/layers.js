@@ -1,15 +1,15 @@
  // Sample from both sides: a fine garment can dent through the middle
  // of a coarse skin triangle without covering any of its vertices.
  const inferred=new Set();
- function bindLayers(){
-  if(!layers.some(Boolean))return [];
+ function bindLayers(visibleLayers=contactLayers){
+  if(!visibleLayers.some(Boolean))return [];
   const hash=new Map(),cell=.018,reach=.055;
   const code=(x,y,z)=>(x*2048+y)*2048+z;
   const bin=v=>Math.floor(v/cell);
   // Keep UV seams, lining and loose panels distinct even if an exporter
   // assigned a single material to the body and its clothing.
   const group=new Int32Array(nv).fill(-1);
-  for(let i=0;i<nv;i++)if(group[i]<0&&layers[material[i]]){
+  for(let i=0;i<nv;i++)if(group[i]<0&&visibleLayers[material[i]]){
    let n=1;queue[0]=i;group[i]=i;
    for(let j=0;j<n;j++)for(let e=heads[queue[j]];e>=0;e=links[e]){
     const b=to[e];
@@ -17,20 +17,20 @@
    }
   }
   if(typeof createSurfaceKernel==='function'&&createSurfaceKernel.bindLayers){
-   const packed=createSurfaceKernel.bindLayers(model,material,layers,headMask,group,mask);
+   const packed=createSurfaceKernel.bindLayers(model,material,visibleLayers,contactMask,group,mask);
    if(packed){
     for(const {id,mi} of packed){
-     if(layers[material[id]]<0)inferred.add(mats[material[id]]);
-     if(layers[mi]<0)inferred.add(mats[mi])
+     if(visibleLayers[material[id]]<0)inferred.add(mats[material[id]]);
+     if(visibleLayers[mi]<0)inferred.add(mats[mi])
     }
     return packed
    }
   }
   for(const [mi,m] of mats.entries()){
-   if(!layers[mi])continue;
+   if(!visibleLayers[mi])continue;
    for(let j=m.start;j<m.start+m.size;j+=3){
     const a=faces[j],b=faces[j+1],c=faces[j+2];
-    if(headMask[a]||headMask[b]||headMask[c])continue;
+    if(contactMask[a]||contactMask[b]||contactMask[c])continue;
     const p=rest(a),q=rest(b),r=rest(c);
     const lo=p.map((v,k)=>bin(Math.min(v,q[k],r[k]))),hi=p.map((v,k)=>bin(Math.max(v,q[k],r[k])));
     if(hi.some((v,k)=>!Number.isSafeInteger(v)||!Number.isSafeInteger(lo[k])||v-lo[k]>32))continue;
@@ -47,8 +47,8 @@
   // scanning the whole enclosing box on high-density outfits.
   const bins=new Int32Array(3),step=new Int32Array(3),next=new Float64Array(3),stride=new Float64Array(3);
   for(let id=0;id<nv;id++){
-   const mi=material[id],layer=layers[mi];
-   if(!layer||headMask[id])continue;
+   const mi=material[id],layer=visibleLayers[mi];
+   if(!layer||contactMask[id])continue;
    const j=id*16,p=rest(id),nx=data[j+3],ny=data[j+4],nz=data[j+5];
    const norm=nx*nx+ny*ny+nz*nz;
    if(!(norm>.5&&norm<=1.1))continue;
@@ -66,7 +66,7 @@
     const k=next[0]<next[1]?(next[0]<next[2]?0:2):(next[1]<next[2]?1:2);
     if(bucket)for(const t of bucket){
      if(t.last===id)continue;t.last=id;
-     const other=layers[t.mi],{a,b,c,u,v}=t;
+     const other=visibleLayers[t.mi],{a,b,c,u,v}=t;
      if(mi===t.mi&&group[id]===group[a])continue;
      if(layer===1&&other===1&&mi!==t.mi)continue;
      const px=ny*v[2]-nz*v[1],py=nz*v[0]-nx*v[2],pz=nx*v[1]-ny*v[0];
@@ -95,13 +95,34 @@
    for(const pair of [below,above])if(pair){
     pairs.push(pair);
     if(layer<0)inferred.add(mats[mi]);
-    if(layers[pair.mi]<0)inferred.add(mats[pair.mi])
+    if(visibleLayers[pair.mi]<0)inferred.add(mats[pair.mi])
    }
   }
   return pairs
  }
- const covered=bindLayers();
- const layerCount=covered.length;
+ // A long glove is a support for its sleeve, never a contact target for
+ // the fingers. Keep authored gaps and the original openings at rest.
+ function bindVisible(visible){
+  const pairs=bindLayers(visible);
+  if(contactMask===headMask)return pairs;
+  return pairs.filter(t=>{
+   const source=material[t.id],target=t.mi;
+   const inner=t.sign>0?source:target,outer=t.sign>0?target:source;
+   if(contactLayers[outer]!==layers[outer])return false;
+   if(contactLayers[inner]===layers[inner])return true;
+   if(!(garmentKind[outer]&2))return false;
+   const first=guardCode[t.id]>>3,second=guardCode[t.a]>>3;
+   if(!first||!second||guards[first-1].group!==guards[second-1].group)return false;
+   const p=rest(t.id),a=rest(t.a),b=rest(t.b),c=rest(t.c),j=t.id*16;
+   const q=add(mul(a,t.A),add(mul(b,t.B),mul(c,t.C)));
+   const gap=t.sign*dot(sub(q,p),[data[j+3],data[j+4],data[j+5]]);
+   t.margin=Math.min(.003,gap*.75);
+   return gap>.0001
+  })
+ }
+ // Bind all layers first for material inference and native buffer sizing.
+ const activeLayers=contactLayers.slice();
+ let covered=bindVisible(activeLayers),layerCount=covered.length;
  // Pads are separate PMX meshes on top of skin. Give both sides of the
  // interface the same deformation, without binding the pad as clothing.
  const padMaterials=new Set(mats.filter(m=>/paws?|肉球|肉垫|肉墊|足裏|掌垫/i.test(m.label)));
@@ -113,10 +134,24 @@
  }
 
  let normalVersion=-1;
- function separateLayers(){
+ // A hidden neighbour must not block the next visible hit on the same ray.
+ function refreshLayerContacts(){
+  let changed=false;
+  for(let i=0;i<mats.length;i++){
+   const layer=mats[i].hidden?0:contactLayers[i];
+   if(activeLayers[i]!==layer){activeLayers[i]=layer;changed=true}
+  }
+  if(!changed)return;
+  covered=bindVisible(activeLayers);
+  layerCount=covered.length;
+  if(kernel&&kernel.replaceLayers(covered))covered.length=0;
+  normalVersion=-1
+ }
+ function separateLayers(outward=false){
+  refreshLayerContacts();
   if(!layerCount)return;
-  if(kernel){
-   kernel.layers(pose,base,out,normalVersion!==poseVersion);
+  if(kernel&&!covered.length){
+   kernel.layers(pose,base,out,normalVersion!==poseVersion,outward);
    normalVersion=poseVersion;return
   }
   // Transport the contact normal with the same weights as the vertex.
@@ -146,6 +181,7 @@
     const t=covered[pass===1?covered.length-1-n:n];
     const {id,a,b,c,A,B,C,nx,ny,nz}=t;
     if(mats[t.mi].hidden||mats[material[id]].hidden)continue;
+    if(outward&&(layers[t.mi]<2||layers[material[id]]<2))continue;
     const k=id*4;
     const dx=A*(base[a*3]+out[a*4])+B*(base[b*3]+out[b*4])+C*(base[c*3]+out[c*4])-base[id*3]-out[k];
     const dy=A*(base[a*3+1]+out[a*4+1])+B*(base[b*3+1]+out[b*4+1])+C*(base[c*3+1]+out[c*4+1])-base[id*3+1]-out[k+1];
@@ -155,7 +191,10 @@
     const slip2=Math.max(0,dx*dx+dy*dy+dz*dz-gap*gap);
     if(slip2>.0064||gap<-.085)continue;
     const push=Math.min(.02,t.margin-gap);
-    const share=t.sign>0 ? .9 : .1;
+    // A limb has already displaced the inner panel. Only move the outer
+    // panel in this pass so that it cannot press the lining into the limb.
+    const support=contactLayers[t.mi]!==layers[t.mi]||contactLayers[material[id]]!==layers[material[id]];
+    const share=outward||support?(t.sign>0?0:1):(t.sign>0?.9:.1);
     const own=push*share,face=push*(1-share)*t.inv;
     const u=A*face,v=B*face,w=C*face;
     out[k]-=nx*own;out[k+1]-=ny*own;out[k+2]-=nz*own;

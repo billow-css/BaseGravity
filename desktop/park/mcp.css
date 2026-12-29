@@ -1,0 +1,17 @@
+.park .wkFooter #bgMCP{font-weight:600;letter-spacing:.3px}
+.park .wkFooter #bgMCP[data-live=true]{color:var(--b)}
+.park .wkFooter #bgMCP[data-live=true]:before{content:'';width:6px;height:6px;border-radius:50%;background:#41ba92}
+.park .bgMCP{margin:auto;width:min(420px,94vw);padding:20px;border:1px solid var(--edge);border-radius:14px;background:var(--panel);color:var(--ink);box-shadow:0 20px 60px #0004;font:13px/1.55 system-ui}
+.bgMCP::backdrop{background:#0c122167}
+.park .bgMCP :is(h2,footer,.mcpAccess){display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0}
+.park .bgMCP h2{font-size:17px;font-weight:650}
+.park .bgMCP :is(p,footer){color:var(--muted)}
+.park .bgMCP .mcpAccess{justify-content:start;margin:14px 0}
+.park .bgMCP input[type=checkbox]{accent-color:var(--cta);margin:0}
+.park .bgMCP :is(section,div) label{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;margin:12px 0}
+.park .bgMCP input[readonly],.park .bgMCP input[type=password]{grid-column:1;min-width:0;width:100%;border:1px solid var(--edge);border-radius:6px;padding:8px;background:var(--well);color:var(--ink);font:12px ui-monospace,monospace;user-select:text}
+.park .bgMCP button{background:var(--field);color:var(--ink);padding:7px;border:0;border-radius:6px;box-shadow:none;flex:none}
+.park .bgMCP footer{margin-top:18px;padding-top:14px;border-top:1px solid var(--edge)}
+.park .bgMCP footer button{background:var(--cta);color:#fff;padding:8px 14px}
+.park .bgMCP button:hover{filter:brightness(1.12)}
+@media(max-width:460px){.park .wkFooter span:first-child{display:none}}

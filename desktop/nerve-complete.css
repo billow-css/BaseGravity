@@ -1,0 +1,6 @@
+.nvSuggest{position:absolute;z-index:6;box-sizing:border-box;width:min(345px,96%);overflow:auto;overscroll-behavior:contain;border:1px solid var(--edge,#46566a);border-radius:7px;background:var(--bar,#142238);color:var(--ink,#edf6ff);box-shadow:0 6px 20px #02132b40;font:13px/1.6 Menlo,Consolas,monospace}
+.nvSuggest[hidden]{display:none}
+.nvSuggest>div{display:flex;align-items:center;justify-content:space-between;cursor:pointer;gap:14px;padding:3px 10px;white-space:nowrap}
+.nvSuggest>div:hover{background:#579ffd29}
+.nvSuggest>div[aria-selected=true]{color:#fff;background:#3066c7}
+.nvSuggest>div>small{font:12px system-ui;color:inherit;opacity:.8;overflow:hidden;text-overflow:ellipsis}

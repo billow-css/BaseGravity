@@ -1,4 +1,4 @@
-.park.nativeBar{--strip:0px}
+.park.nativeBar,.park.workDesk.nativeBar{--strip:0px}
 .park.nativeBar header{display:none!important}
 .park #desktopUpdate{position:relative}
 .park #desktopUpdate[data-notice=true]:after{content:'';position:absolute;top:2px;right:2px;background:var(--b);width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 2px var(--bar)}

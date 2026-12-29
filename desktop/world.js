@@ -1,6 +1,4 @@
 'use strict';
-// There is one reactor per fitted actor. Rig objects, picking, mesh surfaces
-// and scene ownership stay in the host, including when the solver changes.
 function createWorldKernel(automatic=false){
  const check=(ok,text)=>{if(!ok)throw Error(text)};
  function swing(base,rest,aim){
@@ -342,8 +340,8 @@ function createWorldKernel(automatic=false){
     if(f.hand===s.g.arms[side].d)frame.digits[i]=0
    })
   }else s.clip=null;
-  if(!frame&&active&&!transitioning&&r.extensions.anchorMotion){
-   frame=r.extensions.anchorMotion;contact??=[0,0];contact.splice(2,0,...frame.packet)
+  if(!frame&&active&&!transitioning&&(frame=r.extensions.anchorMotion||(r.extensions.exploreMotion||r.extensions.workMotion)?.(dt,drag))){
+   contact??=[0,0];contact.splice(2,0,...frame.packet)
   }
   const control=map.controls(s,drag,dt);
   if(control){contact??=[0,0];contact.splice(2,0,...control)}
@@ -403,7 +401,7 @@ function createWorldKernel(automatic=false){
  }
  function ensure(a){
   const r=a.r,st=state.get(r);
-  if(!st||!enabled(r,st))return null;
+  if(!st||r.extensions.nerveOwner||!enabled(r,st))return null;
   if(st.reason&&(!st.resume||st.resume.clear<2||blocked(r)))return null;
   if(st.session)return st.session;
   try{
@@ -421,7 +419,7 @@ function createWorldKernel(automatic=false){
   const reset=r.reset,push=r.push,restore=r.restore;
   const st={};state.set(r,st);resetState(r);
   if(automatic)map.installParts(r);
-  r.reset=(height,...args)=>{r.extensions.bake?.stop();resetState(r,height);return reset(height,...args)};
+  r.reset=(height,...args)=>{r.extensions.nerveOwner?.stop();r.extensions.bake?.stop();resetState(r,height);return reset(height,...args)};
   r.restore=data=>{
    r.extensions.bake?.stop();resetState(r);restore(data);
    if(automatic)st.live=true;
@@ -434,6 +432,7 @@ function createWorldKernel(automatic=false){
   const legacy=r.step;
   r.useWorld=()=>api.using(r);
   r.step=(...args)=>{
+   if(r.extensions.nerveOwner){if(args[2]||args[3]||args[4]||args[6]?.size||r.pose.fixed.size)r.extensions.nerveOwner.stop();else return}
    if(run(...args))return;
    st.height=0;st.live=automatic;
    if(st.reason&&r.surface)r.surface.settings.g=args[1];

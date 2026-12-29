@@ -163,7 +163,7 @@ window.addEventListener("keydown", (e) => {
   }
   if (e.code === "KeyG" && player) {
     e.preventDefault();
-    if (canLead()) handAt = (e.timeStamp ?? last) + 350;
+    if (!e.repeat && canLead()) handAt = (e.timeStamp ?? last) + 350;
     return;
   }
   if (!desktopMode && (e.code === "ShiftLeft" || e.code === "ShiftRight")) {
@@ -271,7 +271,7 @@ window.addEventListener("keyup", (e) => {
     handAt = null;
     seeking = false;
     if (drag?.arms) {
-      attachPalms();
+      if (!drag.sideTilt && (!window.explore || carry)) attachPalms();
       release();
     } else if (player) {
       updateState();

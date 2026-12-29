@@ -1,0 +1,346 @@
+#liverWindow{container-name:liverWindow}
+#liverWindow:not(.lvBehavior) :is(.lvModes,.bhSide,.bhProps,.bhInputs),
+#liverWindow:not(.lvDebug) .nvEditor,.lvBehavior .lvTree>:not(.bhSide,.lvTabs),
+#liverWindow.lvBehavior :is(#liver,.lvSides),.lvDebug .bhProps,.lvDebug :is(.bhBrief,.bhPad),
+#liverWindow:not(.lvDebug) .bhInputs :is(select,.nvPrimary,.nvConsole){display:none!important}
+.lvBehavior .lvModes{margin-right:auto;border-radius:6px;border:1px solid var(--edge);padding:2px;background:var(--well)}
+#liverWindow .lvModes button{width:auto;padding:0 13px;white-space:nowrap}
+.lvWorkspace .lvTree{display:grid;grid-template-columns:54px minmax(0,1fr);padding:0;gap:0;grid-area:1/1}
+#liverWindow.lvWorkspace .lvTabs{display:flex;flex-direction:column;gap:7px;margin:0;padding:10px 4px;background:var(--lv-bar);border-right:1px solid var(--edge);border-bottom:none}
+#liverWindow.lvBehavior .lvTabs button:not(#lvBehaviorTab){background:none;color:var(--muted)}
+.lvWorkspace .lvCenter{grid-area:1/2}
+.bhSide,.bhProps,.bhInputs{min-height:0;min-width:0;background:var(--panel);color:var(--ink)}
+.bhSide{display:flex;flex-direction:column;padding:0 10px}
+#liverWindow .bhSide .nvHead button{padding:4px;color:var(--muted)}
+.bhList{flex:1;min-height:0;overflow:auto;padding-top:10px}
+#liverWindow .bhList button{width:100%;min-width:0;justify-content:space-between;text-align:left;margin-bottom:4px;padding:9px}
+.bhList .nvFile{font-weight:600}
+.bhList small{display:block;padding-left:25px;color:var(--muted);font:10.5px/1.7 ui-monospace,Menlo,monospace;overflow:hidden;text-overflow:ellipsis}
+.bhList i{width:6px;height:6px;background:var(--muted);border-radius:50%;flex:none}
+.bhList [data-on=true] i{background:#58cfb7}
+.bhFoot{border-top:1px solid var(--edge);padding:15px 5px 18px}
+#liverWindow :is(.bhFoot,.bhSection) label{display:flex;align-items:center;justify-content:space-between;min-width:0;gap:5px;min-height:32px;font-size:12px;line-height:1.5}
+.bhFoot small{color:var(--muted);font-size:11px}
+#liverWindow :is(.bhFoot,.bhSection) input[type=checkbox]{appearance:none;width:27px;height:16px;border-radius:10px;cursor:pointer;position:relative;background:#707986;flex:none;margin:0}
+#liverWindow :is(.bhFoot,.bhSection) input[type=checkbox]:checked{background:var(--cta)}
+.bhFoot input:before,.bhSection input[type=checkbox]:before{content:"";width:12px;height:12px;background:#fff;position:absolute;top:2px;left:2px;border-radius:50%}
+#liverWindow :is(.bhFoot,.bhSection) input[type=checkbox]:checked:before{left:13px;transform:none;background:white}
+#liverWindow .bhProps .nvHead>button{padding:4px;color:var(--muted)}
+.bhProps{grid-area:1/3;overflow:auto;border-left:1px solid var(--edge)}
+.bhProps .nvHead{border-bottom:1px solid var(--edge);padding:3px 10px 3px 16px}
+.bhSection{padding:12px 16px 16px;display:grid;gap:7px}
+.bhSection label{color:var(--muted)}
+#liverWindow .bhSection :is(input:not([type=checkbox]),select){width:56%;padding:5px 8px;color:var(--ink);background:var(--field)}
+#liverWindow .bhSection button{background:var(--field);overflow:hidden}
+.bhProps details{border-top:1px solid var(--edge)}
+.bhInputs{border-top:1px solid var(--edge);padding:10px 15px}
+.bhSim,.bhPad,.bhAllow,.bhSim label{display:flex;align-items:center;gap:7px}
+.bhSim{white-space:nowrap;font-size:11px}
+.bhSim strong{margin-right:auto;font-size:12px}
+.bhSim>svg{color:var(--b)}
+.bhSim label,.bhAllow{color:var(--muted);cursor:pointer}
+.bhSim span{width:46px;text-align:right;font:11px ui-monospace,Menlo,monospace}
+#liverWindow .bhSim input[type=range]{width:24%;min-width:42px}
+.bhPad{padding:10px 0 4px;display:grid;grid-template-columns:repeat(8,1fr)}
+#liverWindow .bhPad button{height:35px;background:var(--field);padding:0 4px}
+#liverWindow .bhPad button:is(:hover,[aria-pressed=true]){color:var(--selectedInk);background:var(--selection);outline:1px solid var(--cta)}
+.bhBrief{font-size:11px;color:var(--muted);display:block;height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lvDebug .nvEditor{grid-area:1/2;border-right:1px solid var(--edge)}
+.lvDebug .lvCenter{grid-area:1/3}
+.lvDebug .bhInputs{padding:0}
+.lvDebug .bhSim{padding:10px 14px;border-bottom:1px solid var(--edge)}
+#liverWindow.lvDebug .bhSim :is(label,input,span){display:none}
+#liverWindow .bhSim select{width:38%}
+/* All desktop tabs share one asset workspace. */
+#liverWindow.lvWorkspace .lvTitle>button,#liverWindow.lvBehavior .lvTools button:nth-child(-n+3),
+#liverWindow.lvWorkspace .lvViewport .viewportFPS,#liverWindow.lvBehavior .lvViewport .lvHint,#liverWindow.lvBehavior .lvViewActions select,
+#liverWindow.lvWorkspace .lvTransport>svg,.lvDebug .bhSim small{display:none}
+.park #liverWindow.lvWorkspace{
+ --foot:calc(30*var(--unit));--lv-bar:var(--bar);--lv-surface:var(--panel);--lv-line:var(--edge);--lv-cta:var(--cta);--lv-well:var(--well);--lv-active:var(--selection);--lv-accent:var(--b);--lv-text:var(--ink);--lv-dim:var(--muted);
+ left:0!important;top:0!important;width:100vw!important;height:100dvh!important;max-width:100vw;max-height:100dvh;resize:none;border:0;border-radius:0;font-size:var(--ui)
+}
+.lvWorkspace .lvTitle{position:relative;cursor:default;height:calc(60*var(--unit));padding:0 calc(20*var(--unit));gap:10px;border-color:var(--separator)}
+.lvWorkspace .lvTitle strong{font-size:calc(20*var(--unit));padding:0 18px 0 0;border-right:1px solid var(--edge)}
+.lvWorkspace .lvTitle>svg{color:var(--muted);margin-left:4px}
+#liverWindow.lvWorkspace .lvTitle>span{flex:none;max-width:17%;padding:0 5px 0 0;color:var(--ink);border:0;font-weight:550}
+.bhFormat{padding:1px 7px;background:var(--field);color:var(--muted);border-radius:5px}
+.lvWorkspace .lvHistory{margin-left:auto;gap:8px}
+.lvWorkspace .lvSave{padding-left:21px;gap:13px}
+#liverWindow.lvWorkspace .lvSave button{padding:0 20px;min-height:calc(34*var(--unit));background:var(--field);color:var(--ink);gap:10px}
+#liverWindow.lvWorkspace .lvSave #saveEdit{background:var(--cta);color:white}
+.lvBehavior .lvModes{position:absolute;left:50%;transform:translateX(-50%);border-radius:8px}
+#liverWindow.lvBehavior .lvModes button{height:calc(34*var(--unit));width:calc(125*var(--unit));gap:9px;color:var(--muted)}
+#liverWindow.lvBehavior .lvModes button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #78a9ff50;color:var(--selectedInk)}
+.lvWorkspace .lvBody{height:calc(100% - 90*var(--unit));grid-template-columns:max(235px,21.375%) minmax(0,1fr) max(256px,20.875%)}
+.lvDebug .lvBody{grid-template-columns:max(210px,18.25%) minmax(0,43fr) minmax(0,38.75fr)}
+.lvWorkspace .lvTree{grid-template-columns:calc(66*var(--unit)) minmax(0,1fr);border-color:var(--separator)}
+#liverWindow.lvWorkspace .lvTabs{gap:calc(9*var(--unit));padding:calc(12*var(--unit)) 5px;border-color:var(--separator)}
+#liverWindow.lvWorkspace .lvTabs button{position:relative;height:calc(61*var(--unit));font-size:var(--small)}
+#liverWindow.lvWorkspace .lvTabs svg{width:21px;height:21px}
+.lvWorkspace:not(.lvBehavior) .lvTabs button[aria-pressed=true]:before,#lvBehaviorTab[aria-pressed=true]:before{content:'';position:absolute;left:-5px;inset-block:7px;border-left:4px solid var(--b);border-radius:3px}
+.bhSide{padding-inline:calc(10*var(--unit))}
+.bhSide .lvSearch{margin:0 5px;font-size:var(--small)}
+#liverWindow .bhSide input[type=search]{height:calc(34*var(--unit));padding-left:34px}
+.bhSide .nvHead{min-height:calc(57*var(--unit));padding:0 0 0 8px;gap:8px}
+.bhSide .nvHead strong{font-size:calc(18*var(--unit))}
+#liverWindow .bhSide .nvHead button{color:var(--ink);width:30px}
+.bhList{padding-top:calc(10*var(--unit));scrollbar-width:thin}
+.bhList details+details{border-top:1px solid var(--edge);margin-top:14px}
+.bhList summary,.bhProps summary{list-style:none;cursor:pointer;font-weight:600;display:flex;align-items:center;gap:9px}
+.bhList summary::-webkit-details-marker,.bhProps summary::-webkit-details-marker{display:none}
+.bhGroup{justify-content:flex-start;padding:0 7px;height:calc(47*var(--unit));font-size:calc(var(--ui) - 1px);color:var(--ink)}
+.bhGroup span{margin-left:auto;min-width:20px;color:var(--muted);font-size:var(--small);font-weight:400}
+.bhList details:not([open]) svg,.bhProps details:not([open]) summary svg:last-child{transform:rotate(-90deg)}
+#liverWindow .bhList details button{padding:0 calc(17*var(--unit)) 0 calc(14*var(--unit));height:calc(59*var(--unit));margin-bottom:calc(6*var(--unit));gap:8px}
+#liverWindow .bhList [aria-pressed=true]{box-shadow:inset 0 0 0 1px #74a4ff66;color:var(--selectedInk)}
+.bhList .nvFile{position:relative;padding-left:calc(33*var(--unit));text-overflow:ellipsis}
+.bhList .nvFile:before{position:absolute;left:0;top:50%;transform:translateY(-50%);width:calc(20*var(--unit));height:calc(20*var(--unit));font-size:10px}
+.bhList .nvFile small{padding-left:0;font-size:var(--small)}
+.bhList i{height:7px;width:7px}
+#liverWindow .bhList button.nvFile{display:block;position:relative;padding:0 4px 0 calc(47*var(--unit));height:calc(39*var(--unit));margin:0;font:calc(var(--ui) - 1px) ui-monospace,monospace}
+.bhList button.nvFile:before{left:calc(14*var(--unit));width:16px;height:16px;font-size:9px}
+#liverWindow .bhList>button{justify-content:flex-start;color:var(--b);gap:12px;margin-top:8px;padding-left:12px;font-size:calc(var(--ui) - 1px)}
+.bhFoot{padding:calc(17*var(--unit)) 4px calc(21*var(--unit));margin-inline:6px}
+#liverWindow .bhFoot label{justify-content:flex-start;gap:10px;font-size:var(--ui);font-weight:500}
+.bhFoot svg,.bhCap svg,.bhProps summary svg:first-child{color:var(--b)}
+.bhFoot small{display:block;white-space:pre-line;line-height:1.8;margin-top:5px;font-size:calc(var(--ui) - 1px)}
+#liverWindow :is(.bhFoot,.bhSection) input[type=checkbox]{margin-left:auto;width:32px;height:18px}
+#liverWindow :is(.bhFoot,.bhSection) input[type=checkbox]:before{width:14px;height:14px}
+#liverWindow :is(.bhFoot,.bhSection) input[type=checkbox]:checked:before{left:16px}
+.lvWorkspace .lvCenter{--inputH:0px;position:relative;grid-template-rows:calc(48*var(--unit)) minmax(0,1fr) var(--inputH)}
+.lvBehavior .lvCenter{--inputH:calc(124*var(--unit))}
+.lvDebug .lvCenter{--inputH:min(37vh,calc(365*var(--unit)))}
+.lvWorkspace .lvViewportBar{background:var(--panel);padding:0 16px;flex-wrap:nowrap;justify-content:flex-end;min-height:0}
+.bhCap,.bhLive{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.bhCap{margin-right:auto;font-size:var(--ui);font-weight:600}
+.bhLive{border-left:1px solid var(--edge);padding-left:17px;margin-left:18px;color:var(--muted);font-weight:500;font-size:calc(var(--ui) - 1px)}
+.bhLive[data-on=true]{color:#4ac9b1}
+.lvWorkspace .lvTools{order:1}
+.lvWorkspace .lvTools button:nth-child(4){margin:0}
+#liverWindow.lvWorkspace :is(.lvTools,.lvViewActions) button{width:36px;color:var(--ink)}
+#liverWindow.lvWorkspace :is(.lvTools,.lvViewActions) button[aria-pressed=true]{color:var(--b);background:none}
+#liverWindow.lvWorkspace .lvTransport{position:absolute;bottom:calc(var(--inputH) + 21*var(--unit));left:calc(18*var(--unit));z-index:2;gap:3px;height:calc(43*var(--unit));padding:3px 6px;background:#222936ee;box-shadow:0 2px 5px #0001;border:1px solid #ffffff40;border-radius:9px}
+#liverWindow.lvWorkspace .lvTransport button{color:white;background:transparent}
+#liverWindow.lvWorkspace .lvTransport button:hover:enabled{background:#ffffff20}
+#liverWindow.lvWorkspace .lvTransport button:first-child{order:1}
+#liverWindow.lvWorkspace .lvTransport span{order:2;color:white;font:bold var(--ui)/1.6 ui-monospace,monospace;border-left:1px solid #ffffff44;padding:0 18px 0 15px;margin-left:4px}
+.bhInputs{padding:0 calc(20*var(--unit));border-color:var(--separator)}
+.bhSim{height:calc(56*var(--unit));font-size:var(--small);gap:10px}
+.bhSim strong{font-size:var(--ui)}
+.bhSim label,.bhSim small{font-size:calc(var(--ui) - 1px);color:var(--muted)}
+.bhSim span{font-size:calc(var(--ui) - 1px);width:60px}
+#liverWindow .bhSim input[type=range]{width:17%;margin:0 10px;accent-color:var(--b);height:4px}
+.bhPad{padding:0;gap:calc(12*var(--unit));grid-template-columns:repeat(6,minmax(0,1fr))}
+.lvBehavior:not(.lvDebug) .bhSim strong{display:none}
+.bhOptions{margin-right:auto}
+#liverWindow .bhOptions>button,.lvDebug .bhSim strong{display:flex;gap:10px;align-items:center;padding:0;font-size:var(--ui);font-weight:600}
+.bhOptions>button svg:first-child,.lvDebug .bhSim strong svg{color:var(--b)}
+.bhOptions>button svg:last-child{color:var(--muted)}
+.bhOptions label{padding:8px 11px;font-size:13px}
+#liverWindow .bhOptions .deskMenu{position:absolute;inset:auto auto calc(var(--inputH) - 4px) 15px!important}
+#liverWindow .bhOptions .deskMenu[hidden]{display:none}
+#liverWindow .bhPad button{height:calc(43*var(--unit));font-size:var(--ui);border:1px solid #a5b1cc20;gap:8px}
+#liverWindow .bhPad button svg{width:19px;height:19px}
+.bhStatus{overflow:hidden}
+.bhStatus span:first-child{margin-right:auto;overflow:hidden}
+.bhStatus .bhBrief{display:block;max-width:36vw;font-size:inherit;height:auto;color:var(--ink)}
+.bhStatus .bhBrief:empty{display:none}
+#liverWindow .bhStatus button{background:none;font-size:inherit;min-height:0;color:var(--muted);border-left:1px solid var(--edge);border-radius:0;padding:0 15px}
+#liverWindow .bhStatus button:hover{color:var(--ink)}
+.bhProps{border-color:var(--separator);scrollbar-width:thin}
+.bhProps .nvHead{height:calc(48*var(--unit));font-size:var(--ui);padding:0 calc(20*var(--unit))}
+.bhSection{padding:0 calc(20*var(--unit)) calc(14*var(--unit));gap:0}
+#liverWindow .bhSection label,.bhOwners label{font-size:var(--ui);min-height:calc(48*var(--unit));display:flex;align-items:center;justify-content:space-between}
+.bhProps>.bhSection{padding-block:calc(19*var(--unit));gap:calc(23*var(--unit))}
+.bhTile{display:grid;grid-template-columns:auto 1fr auto;gap:0 14px;align-items:center}
+.bhTile small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--small) ui-monospace,monospace;color:var(--muted)}
+.bhTile>div,.bhTile>input[type=checkbox]{grid-row:1/3}
+.bhTile>input[type=checkbox]{grid-column:3}
+.bhTile>div{display:grid;place-items:center;border-radius:9px;background:var(--selection);width:calc(44*var(--unit));height:calc(44*var(--unit));color:var(--b)}
+#liverWindow .bhTile svg{width:25px;height:25px}
+#liverWindow .bhSection .bhTile input[type=text]{font-size:calc(var(--ui) + 2px);font-weight:650;background:transparent;padding:0;height:auto;width:100%;border:0}
+#liverWindow .bhSection button{position:relative;height:calc(34*var(--unit));border:1px solid #a5b1cc20}
+.bhSection button svg{position:absolute;left:10px}
+#liverWindow .bhProps summary{height:calc(52*var(--unit));padding:6px calc(20*var(--unit)) 0}
+.bhProps summary svg:last-child{margin-left:auto;color:var(--muted)}
+#liverWindow .bhSection :is(select,.bhValue){width:59%;min-width:0}
+#liverWindow .bhSection :is(select,input[type=number]){height:calc(34*var(--unit));border:1px solid #a5b1cc20;font-weight:500}
+.bhValue{position:relative}
+#liverWindow .bhValue input[type=number]{width:100%;padding-right:25px}
+.bhValue small{position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none}
+.bhOwners label span{display:flex;align-items:center;gap:11px;width:33%;overflow:hidden;white-space:nowrap}
+.bhOwners span:before{content:'';width:7px;height:7px;flex:none;border-radius:50%;background:currentColor}
+.bhOwners label:last-child span{color:#4bc7a9}
+.bhOwners label{color:var(--ink)}
+.bhOwners span{color:var(--muted)}
+.bhOwners [data-busy=true]{color:var(--b)}
+.lvDebug .bhInputs{display:flex;flex-direction:column}
+.lvDebug .bhSim{height:calc(69*var(--unit));padding:0 calc(20*var(--unit));gap:14px}
+#liverWindow.lvDebug .bhSim :is(select,button){height:calc(35*var(--unit));font-size:var(--ui)}
+#liverWindow.lvDebug .bhSim select{width:49%;background:var(--field);padding:0 13px}
+.lvDebug .nvConsole{flex:1;font-size:var(--ui)}
+.lvDebug .nvConsole .nvHead{height:calc(52*var(--unit));font:inherit}
+#liverWindow .nvConsole .nvHead button[aria-pressed=true]{background:none;color:var(--ink);border-bottom:2px solid var(--b);border-radius:0;height:100%}
+.bhAllow{margin-left:auto;gap:3px;font-size:var(--small)}
+.bhAllow:has(input:disabled){display:none}
+.lvDebug .nvLogs,.nvConsole .bhOwners{padding:10px 20px;overflow:auto}
+.lvDebug .nvRow{font-size:var(--ui);grid-template-columns:85px 68px 1fr;padding:8px 0;color:var(--ink)}
+.lvDebug .nvRow b:before{content:'•';margin-right:9px}
+.lvDebug .nvRow time{font-size:var(--small)}
+.lvDebug .nvHead button:last-child{margin-left:auto}
+@container (max-width:580px){
+ .bhLive{margin-left:0;padding-left:8px}
+ .bhSim small{display:none}
+ #liverWindow .bhPad button svg{display:none}
+ #liverWindow.lvDebug .bhSim select{width:37%}
+}
+@container (max-width:430px){
+ .bhLive,.lvDebug .bhSim>svg{display:none}
+ .lvWorkspace .lvViewportBar{padding-inline:4px}
+ .lvDebug .bhSim{gap:4px}
+ .lvDebug .nvRow{grid-template-columns:60px 45px 1fr}
+}
+@container liverWindow (max-width:1020px){
+ #liverWindow.lvWorkspace .lvTitle>span,.lvWorkspace .lvTitle>svg,.bhFormat{display:none}
+ .lvWorkspace .lvSave{gap:5px;padding-left:5px}
+ #liverWindow.lvWorkspace .lvSave button{padding:0 9px}
+ .bhFoot{margin-inline:0}
+ .bhInputs{padding:0 7px}
+ #liverWindow .bhPad button{height:27px}
+ .bhSim{height:35px}
+ .bhSection{padding-inline:9px}
+}
+@container liverWindow (max-width:780px){
+ .lvBehavior .lvModes{position:static;transform:none}
+ #liverWindow.lvBehavior .lvModes button{width:auto}
+ .lvWorkspace .lvHistory{display:none}
+ .lvWorkspace .lvTitle{padding-inline:6px;gap:4px}
+ .lvDebug .lvCenter{--inputH:110px}
+ .lvDebug .bhInputs{flex-direction:row}
+ .lvDebug .bhSim{height:auto;flex-direction:column;padding:3px}
+ .lvDebug .bhSim strong{display:none}
+ .lvDebug .bhInputs .nvConsole{height:100%}
+}
+@container liverWindow (max-width:1020px){
+ .lvWorkspace .lvBody{grid-template-columns:188px minmax(0,1fr) 224px}
+ .lvDebug .lvBody{grid-template-columns:166px minmax(0,1fr) minmax(0,1fr)}
+ .lvWorkspace .lvTree{display:flex;flex-direction:column}
+ .bhSide{flex:1}
+ #liverWindow.lvWorkspace .lvTabs{display:grid;gap:0;padding:6px}
+ #liverWindow.lvWorkspace .lvTabs button{font-size:10px}
+ .bhPad{grid-template-columns:repeat(3,1fr);gap:4px}
+ .bhFoot{padding:6px}
+ .bhFoot small,.bhSim>svg,.lvDebug .bhSim strong,.bhAllow+button svg{display:none}
+ .lvDebug .nvTop .nvFile:before{display:none}
+ #liverWindow .lvModes button{padding:0 7px}
+ .bhSection{padding:8px}
+}
+@container liverWindow (max-width:680px){
+ .lvWorkspace .lvBody{grid-template-columns:40% 60%;grid-template-rows:52% 48%}
+ .lvWorkspace .lvBody .lvCenter{grid-area:1/1/2/-1!important}
+ .lvWorkspace .lvTree{grid-area:2/1}
+ .bhProps,.lvDebug .nvEditor{grid-area:2/2}
+ .lvDebug .nvConsole{height:88px}
+ #liverWindow .lvModes button svg,.lvWorkspace .lvHistory,.lvWorkspace .lvTitle>span{display:none}
+ .lvBehavior .lvModes{margin-left:auto}
+ .bhInputs{padding:4px 10px}
+ .bhPad{grid-template-columns:repeat(6,1fr);padding-top:5px}
+ #liverWindow .bhPad button{height:29px}
+}
+
+@container (max-width:470px){
+ .bhSim>svg,.lvDebug .bhSim strong{display:none}
+ .bhPad{grid-template-columns:repeat(3,1fr);gap:4px}
+ .bhAllow{font-size:10px}
+}
+@container (max-width:345px){.bhAllow{max-width:135px}.bhSim label{font-size:10px}.bhInputs{padding-inline:6px}}
+
+@container liverWindow (min-width:681px) and (max-width:900px){
+ .lvWorkspace .lvBody{grid-template-columns:155px minmax(0,1fr) 204px}
+ .lvDebug .lvBody{grid-template-columns:142px minmax(0,1fr) minmax(0,1fr)}
+ #liverWindow.lvWorkspace .lvTabs{margin:0;padding:4px 1px}
+ #liverWindow.lvWorkspace .lvTabs button{font-size:10px;flex-direction:column}
+ #liverWindow.lvWorkspace .lvTabs svg{width:16px;height:16px}
+ #liverWindow .bhFoot label{gap:6px;font-size:11px}
+ .bhFoot svg{display:none}
+ #liverWindow .bhProps .bhSection label{font-size:11px}
+ .lvWorkspace .lvTitle>span{display:none}
+ .lvBehavior .lvModes{margin-left:auto}
+ .lvWorkspace .lvTree{grid-area:1/1}
+ .lvWorkspace .lvBody .lvCenter{grid-area:1/2!important}
+ .lvDebug .lvBody .lvCenter{grid-area:1/3!important}
+ .bhSide{padding:0 6px}
+ .lvDebug .nvConsole{height:125px}
+ .lvDebug .nvConsole .nvHead strong,.lvDebug .nvConsole .nvHead>svg{display:none}
+ .lvDebug .nvHead{padding-inline:5px;justify-content:space-between}
+ .lvDebug .nvCode{--gutter:35px}
+ #liverWindow .nvCode :is(pre,textarea){font-size:11px;padding:8px 5px}
+ .lvDebug .nvLogs{padding-inline:5px}
+ .lvDebug .nvRow{gap:4px;grid-template-columns:56px 32px 1fr}
+}
+@container liverWindow (max-width:680px){
+ .lvWorkspace .lvBody{grid-template-rows:57% 43%}
+ .lvDebug .bhInputs{display:grid;grid-template-columns:40% minmax(0,1fr)}
+ .lvDebug .bhSim{flex-direction:column;gap:2px;padding:3px}
+ #liverWindow .lvDebug .bhSim select{width:100%}
+ #liverWindow .bhSim select{min-width:65px}
+ .lvDebug .nvConsole .nvHead strong,.lvDebug .nvConsole .nvHead>svg,.lvDebug .bhSim strong{display:none}
+}
+
+/* The asset tree, preview and inspector keep their positions across tabs. */
+.lvWorkspace:not(.lvBehavior) .lvTree{grid-template-rows:auto auto minmax(0,1fr) auto}
+.lvWorkspace .lvTree>.lvTabs{grid-row:1/-1;grid-column:1;overflow:auto;scrollbar-width:thin}
+.lvWorkspace .lvTree>:not(.lvTabs){grid-column:2;min-width:0}
+.lvWorkspace .lvSectionTitle{display:flex;align-items:center;min-height:calc(57*var(--unit));font-size:calc(18*var(--unit));padding:0 18px}
+.lvWorkspace .lvTree>.lvSearch{margin-inline:15px;font-size:var(--small)}
+#liverWindow.lvWorkspace .lvTree>.lvSearch input{height:calc(34*var(--unit));padding-left:34px}
+.lvWorkspace .lvList{margin-top:10px;padding-inline:10px}
+#liverWindow.lvWorkspace .lvList button{min-height:calc(37*var(--unit));font-size:var(--ui);border-radius:6px}
+#liverWindow.lvWorkspace .lvList button[aria-selected=true]{box-shadow:inset 0 0 0 1px #74a4ff66;color:var(--selectedInk)}
+#liverWindow.lvWorkspace .lvList summary{padding-block:11px}
+.lvWorkspace .lvTree:has(.lvTabs[hidden]){grid-template-columns:0 minmax(0,1fr)}
+#liverWindow.lvWorkspace #liver{--space:calc(20*var(--unit));padding:0 var(--space) 22px;border-color:var(--separator)}
+.lvInspectorTitle{display:flex;align-items:center;min-height:calc(48*var(--unit));font-size:var(--ui);border-bottom:1px solid var(--edge);margin:0 calc(-1*var(--space)) 10px;padding:0 var(--space)}
+#liverWindow.lvWorkspace #liver label{font-size:var(--ui);min-height:calc(40*var(--unit));color:var(--muted)}
+#liverWindow.lvWorkspace #liver :is(input:not([type=range],[type=checkbox]),select){min-height:calc(34*var(--unit));background:var(--field);color:var(--ink)}
+#liverWindow.lvWorkspace #liver button:not(.lvDeleteAccessory){min-height:calc(34*var(--unit))}
+#liverWindow.lvWorkspace #liver .lvAccessoryList{border-color:var(--edge)}
+#liverWindow.lvWorkspace .lvTransport span{max-width:32cqw;overflow:hidden;text-overflow:ellipsis}
+.lvWorkspace.lvNoTree .lvTree{display:none}
+.lvWorkspace.lvNoTree .lvCenter{grid-column:1/3}
+.lvWorkspace.lvNoPanel .lvCenter{grid-column:2/4}
+.lvWorkspace.lvNoTree.lvNoPanel .lvCenter{grid-column:1/-1}
+@container (max-width:650px){
+ #liverWindow.lvWorkspace:not(.lvBehavior) .lvViewportBar{padding-inline:6px;gap:3px;overflow:auto;scrollbar-width:thin}
+ #liverWindow.lvWorkspace:not(.lvBehavior) :is(.lvTools,.lvViewActions) button{width:26px}
+ .lvWorkspace:not(.lvBehavior) .bhLive{display:none}
+}
+@container (max-width:480px){
+ .lvWorkspace:not(.lvBehavior) .bhCap{display:none}
+ .lvWorkspace:not(.lvBehavior) .lvViewportBar{justify-content:flex-start}
+}
+@container liverWindow (max-width:1020px){
+ #liverWindow.lvWorkspace #liver{--space:10px}
+ .lvWorkspace .lvSectionTitle{padding-inline:12px}
+ .lvWorkspace .lvTree>.lvSearch{margin-inline:8px}
+ #liverWindow.lvWorkspace .lvTabs{grid-template-columns:repeat(3,minmax(0,1fr));border:0;border-bottom:1px solid var(--edge);flex:none}
+ #liverWindow.lvWorkspace .lvTabs button{height:32px;flex-direction:row;gap:3px;padding:0;font-size:11px}
+ #liverWindow.lvWorkspace .lvTabs button:before{display:none}
+ #liverWindow.lvWorkspace .lvTabs svg{width:14px;height:14px}
+ #liverWindow .bhSide .nvHead{gap:2px;padding-inline:6px}
+ #liverWindow .bhSide .nvHead strong{font-size:14px}
+}
+@container liverWindow (min-width:681px) and (max-width:900px){
+ .lvWorkspace .lvBody{grid-template-rows:minmax(0,1fr)}
+ .lvWorkspace #liver{grid-area:1/3}
+ .lvWorkspace.lvNoTree .lvBody .lvCenter{grid-column:1/3!important}
+ .lvWorkspace.lvNoPanel .lvBody .lvCenter{grid-column:2/4!important}
+ .lvWorkspace.lvNoTree.lvNoPanel .lvBody .lvCenter{grid-column:1/-1!important}
+}
+@container liverWindow (max-width:680px){
+ .lvWorkspace .lvTree>.lvSectionTitle{display:none}
+ .lvWorkspace .lvTree>.lvSearch{margin-top:6px}
+ .lvWorkspace #liver{grid-area:2/2}
+ .lvWorkspace.lvNoTree #liver,.lvWorkspace.lvNoPanel .lvTree{grid-column:1/-1}
+ .lvWorkspace.lvNoTree.lvNoPanel .lvBody .lvCenter{grid-row:1/-1!important}
+}

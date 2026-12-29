@@ -78,3 +78,9 @@ assets/
 
 # Standalone npm SDK build
 /sdk/dist/
+
+# Local iPad resources, signing preferences and Xcode user state
+/platforms/ipad/Generated/
+/platforms/ipad/Personal.xcconfig
+/platforms/ipad/*.xcodeproj/xcuserdata/
+/platforms/ipad/*.xcodeproj/project.xcworkspace/

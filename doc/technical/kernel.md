@@ -2,7 +2,7 @@
 
 [项目首页](../../README.md) · [文档目录](../README.md) · [源码与构建](../../kernel/README.md) · [物理原理](physics.md)
 
-更新于 2026-12-20。本文说明当前工作区的运行时接入。只想使用工作台时，请看[便携版快速开始](../../README.md#快速开始)，解压并双击 `BaseGravity.html`。独立的 kernel 压缩包用于自行集成求解器，不含工作台入口。
+更新于 2026-12-29。本文说明当前工作区的运行时接入。只想使用工作台时，请看[便携版快速开始](../../README.md#快速开始)，解压并双击 `BaseGravity.html`。独立的 kernel 压缩包用于自行集成求解器，不含工作台入口。
 
 ## npm 物理 SDK
 
@@ -36,6 +36,23 @@
 
 用 `worldKernel.using(r)` 判断当前角色是否在 2.0，读取 `worldKernel.status(r)` 的 `motion` 区分未在驱动（0）、局部动作（1）和全身动作（2）。`weights` 按左臂、左腿、右臂、右腿、躯干、颈部给出当前权重，未跟随时为 `null`。卸载后的收步由 `settling` 标识。后台批次返回后才刷新这些读数。
 
+## Nerve Runtime
+
+桌面 Work、Liver 预览与 Explore 使用同一份 `Program` 和 `stepPrograms`。操作与接口见[项目首页](../../README.md#nerve-runtime)。桌面加载[隔离脚本](../../src/nerve/worker.mjs)，在需要物理控制时创建[求解会话](../../src/nerve/session.mjs)。脚本入口、动作句柄、关节读取和物理回调在同一个 Worker 内执行。宿主通过专用消息通道提供输入和模拟时间。控制实例独立于图形刷新率。
+
+- 固定步长为 1/120 秒。每步依次运行控制器、准备双人连接、推进物理、清理临时驱动、处理结果和连接反馈。物理回调须同步执行。桌面的 `tick` 和 `after` 用模拟时钟，`tick` 最多约 30 Hz。一次收取的时间最多执行 12 步并保留至多 12 步余量，长时间阻塞可能丢失模拟时间。
+- 「当前场景」复制选中角色的骨架和当前姿态。静态碰撞网格在装载时复制，其他角色由只读胶囊样本提供邻近感知。普通模式不对其他角色施加双向约束。Work 双人模式在同一物理世界创建两名角色，`hand` 仅在牵手模式可用，`partner()` 用于面对面的协作。预设环境有独立起点。模块可导出 `wall` 墙距或 `route` 赛段序列。环境对象、动作文件和当前运行状态不会作为场景道具存档。
+- [桌面绑定](../../desktop/nerve-session.js)接收骨架点、关节方向、手指、表情和控制状态。接管时跳过原角色身体步进和被动并行池，显示仍用原模型。停止会清除控制标记和临时道具，保留停止时的身体状态。握持、冻结和手动编辑优先。玩家实际牵引时，局部轨道和表情通过[兼容接入](../../desktop/nerve-motion.js)交给原控制器执行。
+- `actor.play(动作句柄)` 使用物理动画。Liver 调度入口可用 `await actor.play(行为文件名, 事件)` 调用已启用的行为。行为文件、调度入口和共用函数分别按源码授权。工作区可在无响应时终止整个实例。
+
+## 脚本局部驱动
+
+普通图层在控制库内执行，按优先级从低到高混合。可使用关键帧轨道、带骨骼遮罩的动作片段或被动部位。同一轴上，高优先级权重为 1 时覆盖之前的目标。曲线按时间和值做三次 Hermite 插值，每条 2 至 128 帧，时间范围 0 至 120 秒，相邻至少 1/120 秒。可选速度以值每秒表示。
+
+- 角度轴按 [2.0 入口](../../kernel/lab/world.cpp)的第 6 至 39 号自由度排列。先按 `left`、`right` 分侧各排 `Side Hip Knee Ankle Bank Arm Elbow`，再排 `spine lean twist leftSpread rightSpread nod tilt turn`，然后分侧各排 `Clavicle Protract Twist Wrist Deviation`，末尾为 `leftSwivel rightSwivel`。例如右肘写作 `rightElbow`。
+- 牵引兼容路径沿用世界命令中的动作段，以 8192 为首值，后跟 34 组弧度、弧度每秒和权重，共 103 个数。零权重保留原驱动。输入不含根位置或骨盆支撑。手动占用和关节限位仍有效。现有 VMD 动作包与结果帧长度不变。
+- 手指与关节角度分开处理，分侧使用 `Thumb Index Middle Ring Pinky`，单指值优先于同侧 `Curl`。表情只通过[头部形态键](expressions.md#脚本表情)显示。切换角色、关闭控制或停止实例会清理所属轨道和表情。
+
 ## 主世界双内核
 
 构建 43 起，主世界通过 [`createWorldKernel(true)`](../../desktop/world.js) 为每个角色绑定独立入口。Liver 使用自己的角色和同步预览。每步按 `r.drive.enabled` 分配身体求解器。关闭时 1.x 负责身体，开启时由 2.0 负责姿态与运动。已有运动的角色通过姿势交接初始化，退回被动时保留当前位置和速度，清掉步态与驱动缓存，终止旧的主动线程。显式版本选择只保留给底层集成与对照试验。
@@ -68,7 +85,7 @@
 
 ### 独立预览包的最小接入
 
-按下方[经典脚本顺序](#运行时文件与顺序)加载基础运行时，再依次加载 `desktop/world-data.js`、`desktop/world-map.js`、`desktop/world.js`。浏览器需支持 WebAssembly SIMD。预览包另附 `desktop/world.wasm`，与 `world-data.js` 解码后的字节一致，默认浏览器入口无需额外下载。仅在完整工作台中加载 `world-panel.js`。
+按下方[经典脚本顺序](#运行时文件与顺序)加载基础运行时，再依次加载 `desktop/world-data.js`、`desktop/world-map.js`、`desktop/world.js`。浏览器需支持 WebAssembly SIMD。预览包另附 `desktop/world.wasm`，与 `world-data.js` 解码后的字节一致。本地[构建脚本](../../tools/build-world.cjs)仅在临时目录生成独立 WASM，浏览器直接使用 `world-data.js` 中的字节。仅在完整工作台中加载 `world-panel.js`。
 
 以下示例使用已导入且未实例化的人形模型。它在当前线程推进一秒，每次传入固定物理步长。
 
@@ -244,6 +261,20 @@ console.log(sim.top.p);
 主世界构建 33 起使用 [动作宿主](../../desktop/motion.js)。角色登记且应用配置后调用 `window.motionCompatibility.attach(r,clip,bytes)`。修改关节限位或材质显隐后调用 `clip.layer.refresh()`。替换动作、重建骨架和移除角色前先调用 `window.motionCompatibility.dispose(r)`，再清理旧的 `r.action.clip`。整段求解、交互优先级和复核边界见[主世界兼容轨迹](pose-lab.md#主世界兼容轨迹)。
 
 抱持支撑 `makeCarry` 的调用与状态字段见 [`kernel/js/player.js`](../../kernel/js/player.js) 及 [`tests/active.test.cjs`](../../tests/active.test.cjs)。`setStatue` 等内核能力仍保留，当前桌面上下文菜单不提供雕像化入口。头部反应使用朝向调整，不额外设计眼球运动。
+
+### 衣物接触与配件切换
+
+本地构建 48 的 [衣物接触](physics.md#运动中的衣物接触)更新了批量内核接口。`garments` 接收裤装顶点支撑标记缓冲区，返回是否发生顶点修正。`layers` 增加只向外分离的参数。配件显隐改变时，桥接通过 `replaceLayers` 更新可见配对，超出预留容量时使用通用路径。集成时请配套更新 `desktop/physics.js`、`physics.wasm`、`solver.wasm` 和 `physics-data.js`。
+
+预览构建 49 的[肩袖与长手套](physics.md#肩袖与长手套)在每个衣物顶点的类别字段中保留低三位，较高位为从 1 开始的手臂胶囊索引，0 表示未指定。批量分层的材质标志位 0 表示跳过，位 1 表示手套支撑。桥接和两份求解器须配套更新。
+
+### 侧躺主动互动
+
+预览构建 47 沿用托举期间的 1.x 兼容路径。[侧躺控制](../../kernel/js/rig/side-rest.js)在主动驱动有力、没有冻结、侧转角沿目标方向至少 1.36 rad 且滚转速度绝对值不超过 0.16 rad/s 时运行。桌面的 `carry.allowWrap` 启用主动互动。动作与计时归属本次托举，回正、翻向另一侧或放下会结束当前动作。
+
+- 自发动作按实际肩高选择上侧手。用 `carry.view` 定义玩家相对位置，限制肘、腕、掌的辅助目标距离。俯身时先朝腰侧扫出，后仰时先抬臂。手指按时差屈伸，[自动表情](expressions.md#侧躺自动表情)只参与显示。动作不会牵动玩家或驱动眼球。
+- 宿主在松开时记录一次 `carry.sideCue`。控制器只响应当前侧、未超过 0.75 秒的信号。触碰反应关闭后保留自发动作。抓取、按掌、单指操作和贴掌约束优先。主动侧躺的单手 G 操作只调整已有牵手目标，向胸前回拉最多 0.10 m，双手和手动偏移期间不追加回拉。
+- [托举支撑](../../kernel/js/player.js)用固定的玩家腿部位置估计落点，每次拥抱超过 0.95 秒后有一次 35% 的搭腿机会，腿部触碰也可触发。上侧腿按腿长与间距判断能否越过，受阻时退出。肩背、脸侧和手部同样使用几何参考点，未模拟完整玩家骨架、双向受力或逐指接触。
 
 ## 并行接入
 

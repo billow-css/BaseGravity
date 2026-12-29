@@ -1,5 +1,71 @@
 "use strict";
 // carry: functions share the classic-script application scope.
+function sideTouchReady() {
+  const v = carry?.view;
+  return player && running && carry?.attached && carry.lying && !carry.lowering &&
+    carry.allowWrap && sim.drive?.enabled && sim.drive.strength > 0 &&
+    sim.action?.response && !sim.pose.fixed.size &&
+    v && v.turn * carry.tilt >= 1.36 && Math.abs(v.rollSpeed) <= 0.16;
+}
+
+// Keep a press local to this roll. Use the original surface attachment:
+// another limb may cross the cursor while the player is holding still.
+function beginSidePress(hit, contact, digit) {
+  if (!sideTouchReady() || seeking || drag) return;
+  const s = contact?.s || sim.surface.support(hit);
+  const hand = digit?.hand || contact?.palm?.weights.keys().next().value?.hand;
+  const point = hand || s.weights.reduce((a, b) => a[1] > b[1] ? a : b)[0];
+  const arms = sim.limits.filter(l => !l.isLeg);
+  const owns = l => [l.a, l.b, l.c, l.d].includes(point);
+  const arm = arms.findIndex(owns);
+  let kind;
+  if (s.head || point === sim.top) kind = "head";
+  else if (arm >= 0) {
+    const l = arms[arm];
+    // A glove or a model without finger bones can have only a wrist
+    // binding. Include the distal part of that segment on either face.
+    if (digit) kind = "finger";
+    else if (point === l.d || (point === l.c &&
+      dot(sub(hit.p, l.c.p), unit(sub(l.d.p, l.c.p))) > 0.012)) kind = "palm";
+    else kind = point === l.a ? "shoulder" : "arm";
+  } else if (sim.limits.some(l => l.isLeg && owns(l))) kind = "leg";
+  if (!kind) {
+    carry.sideTap = null;
+    return;
+  }
+  if (digit || contact?.palm)
+    sim.hands?.tap?.(digit, contact?.palm, sim.surface.settings?.pressure ?? 1);
+  carry.sidePress = { kind, arm: arm < 0 ? undefined : arm, tilt: carry.tilt, began: Date.now() };
+}
+
+function finishSidePress(grab) {
+  const press = carry?.sidePress;
+  if (!press) return;
+  const lastTap = carry.sideTap;
+  carry.sidePress = carry.sideTap = null;
+  if (!sideTouchReady() || press.tilt !== carry.tilt || seeking || fingerDrag || jawDrag ||
+      (pointer && !sim.surface.hook)) return;
+  let { kind, arm, tilt } = press;
+  if (grab) {
+    if (grab.pair || grab.arms || grab.rotation) return;
+    const arms = sim.limits.filter(l => !l.isLeg);
+    arm = arms.findIndex(l => grab.a === l.c || grab.a === l.d);
+    if (arm < 0 || palmPins.has(arms[arm])) return;
+    // The shoulder is relative to the reclining player, independent of
+    // where they are looking. Never convert a face pin into a placement.
+    const v = carry.view;
+    const shoulder = add(sub(v.eye, mul(v.up, 0.29)), mul(v.right, v.right[1] > 0 ? 0.16 : -0.16));
+    if (len(sub(arms[arm].d.p, shoulder)) > 0.16 ||
+        len(sub(grab.a.p, grab.start)) < 0.055) return;
+    kind = "place";
+  }
+  const ended = Date.now(), held = ended - press.began >= 350;
+  const repeat = !held && kind !== "place" && lastTap?.kind === kind &&
+    lastTap.arm === arm && lastTap.tilt === tilt && ended - lastTap.ended <= 550;
+  if (!held && kind !== "place") carry.sideTap = { kind, arm, tilt, ended };
+  carry.sideCue = { kind, arm, time: carry.age, tilt, held, repeat };
+}
+
 function attachPalms() {
   if (!player || !drag || !sim.outsideEye) return;
   const view = camera();
@@ -259,6 +325,9 @@ function stepCarry(dt) {
     [Math.cos(yaw), 0, -Math.sin(yaw)],
     Math.max(0.35, aspect),
   );
+  if (carry.lying && !sideTouchReady()) {
+    carry.sidePress = carry.sideTap = carry.sideCue = null;
+  }
   if (carry.pitch != null) {
     const base = carry.lowering
       ? carry.pitch + (0.83 - carry.pitch) * carry.lower

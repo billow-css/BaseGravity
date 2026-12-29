@@ -10,8 +10,8 @@ function physicsInstance(pages,phase=()=>{}){
 function createSurfaceKernel(model,pairs,material,size,layout){
  const {heads,links,to,headMask,layerMask,nodes,edges,smooth,clothIds,looseIds,sewn,owner,guards,garmentKind,fur,points,capsules}=layout;
  if(typeof WebAssembly==='undefined'||typeof physicsBytes==='undefined'||!size)return null;
- const {nv,data,mats}=model,count=pairs.length;
- const pairStart=64,vertices=pairStart+count*96,matrices=vertices+data.byteLength;
+ const {nv,data,mats}=model,capacity=pairs.length;
+ const pairStart=64,vertices=pairStart+capacity*96,matrices=vertices+data.byteLength;
  const positions=matrices+size*4,offsets=positions+nv*12,flags=offsets+nv*16;
  const mask=flags+mats.length,head=Math.ceil((mask+nv)/8)*8,link=head+4*nv;
  const dest=link+links.byteLength,bend=dest+to.byteLength,state=Math.ceil((bend+4*nv)/8)*8;
@@ -25,7 +25,8 @@ function createSurfaceKernel(model,pairs,material,size,layout){
   const projectionWeight=projectionAccum+24*nodes.length;
   const limbs=projectionWeight+8*nodes.length,garmentIds=limbs+160*guards.length;
   const seams=garmentIds+16*looseIds.length;
-  const pages=Math.ceil((seams+16*sewn.length)/65536);
+  const pins=seams+16*sewn.length;
+  const pages=Math.ceil((pins+(looseIds.length?nv:0))/65536);
  if(pages>2048)return null;
  try{
   const {memory,api}=physicsInstance(pages);
@@ -55,7 +56,7 @@ function createSurfaceKernel(model,pairs,material,size,layout){
    }
   });
   sewn.forEach((pair,i)=>ints.set(pair,seams/4+4*i));
-  looseIds.forEach((id,i)=>ints.set([id,garmentKind[material[id]],material[id],owner[id]],garmentIds/4+4*i));
+  looseIds.forEach((id,i)=>ints.set([id,layout.guardCode[id],material[id],owner[id]],garmentIds/4+4*i));
   const pointIndex=new Map(points.map((point,i)=>[point,i]));
   const bodies=new Map();
   let cursor=anchors;
@@ -81,11 +82,18 @@ function createSurfaceKernel(model,pairs,material,size,layout){
    ints.set([i,pointIndex.get(a),pointIndex.get(b)],ptr/4);
    doubles.set([t,blend],ptr/8+2)
   });
-  pairs.forEach((t,i)=>{
-   const p=pairStart+96*i;
-   ints.set([t.id,t.a,t.b,t.c,material[t.id],t.mi],p/4);
-   doubles.set([t.A,t.B,t.C,t.inv,t.margin,t.sign],p/8+3)
-  });
+  let count=0;
+  function replaceLayers(contacts){
+   if(contacts.length>capacity)return false;
+   count=contacts.length;
+   contacts.forEach((t,i)=>{
+    const p=pairStart+96*i;
+    ints.set([t.id,t.a,t.b,t.c,material[t.id],t.mi],p/4);
+    doubles.set([t.A,t.B,t.C,t.inv,t.margin,t.sign],p/8+3)
+   });
+   return true
+  }
+  replaceLayers(pairs);
   const cached=new WeakMap();
   function batches(list,width,apply){
    let a=cached.get(list);
@@ -100,7 +108,7 @@ function createSurfaceKernel(model,pairs,material,size,layout){
    }
   }
   return {
-   cloth,targets,
+   cloth,targets,replaceLayers,
    morph(list,m,dst,scale,x){
     pose.set(m);out.set(dst);
     batches(list,4,count=>api.morph(rows,count,vertices,matrices,size,offsets,nv,scale,x));
@@ -152,8 +160,8 @@ function createSurfaceKernel(model,pairs,material,size,layout){
     });
     for(let i=0;i<mats.length;i++)hidden[i]=+!!mats[i].hidden;
     pose.set(m);base.set(src);out.set(dst);
-    api.garments(garmentIds,looseIds.length,limbs,guards.length,vertices,matrices,size,positions,offsets,flags,state,info,seams,sewn.length,head,link,dest);
-    dst.set(out)
+    const changed=api.garments(garmentIds,looseIds.length,limbs,guards.length,vertices,matrices,size,positions,offsets,flags,state,info,seams,sewn.length,head,link,dest,pins);
+    dst.set(out);return changed
    },
    compress(src,dst){
     points.forEach(({p},i)=>doubles.set(p,pts/8+i*3));
@@ -179,11 +187,14 @@ function createSurfaceKernel(model,pairs,material,size,layout){
    skin(m,dst){
     pose.set(m);api.skin(vertices,nv,matrices,size,positions);dst.set(base)
    },
-   layers(m,src,dst,refresh){
-    for(let i=0;i<mats.length;i++)hidden[i]=+!!mats[i].hidden;
+   layers(m,src,dst,refresh,outward){
+    for(let i=0;i<mats.length;i++){
+     const kind=layout.contactLayers[i];
+     hidden[i]=mats[i].hidden||outward&&layout.layers[i]<2?1:kind!==layout.layers[i]?2:0
+    }
     if(refresh){pose.set(m);base.set(src)}
     out.set(dst);
-    api.layers(pairStart,count,vertices,matrices,size,positions,offsets,flags,+refresh);
+    api.layers(pairStart,count,vertices,matrices,size,positions,offsets,flags,+refresh,+outward);
     dst.set(out)
    }
   }
@@ -318,8 +329,8 @@ function createRigKernel(body,springs,stops,links,contacts,limits,handPoints,nec
  }catch(e){console.warn('骨架约束使用通用 WASM 路径',e);return null}
 }
 
-// Pack the bind pose once. The temporary spatial index is discarded as
-// soon as the binary returns the sparse layer contacts.
+// Rebuild the bind-pose index only on import or layer visibility changes.
+// Discard it as soon as the binary returns the sparse layer contacts.
 createSurfaceKernel.bindLayers=function(model,material,layers,head,group,mask){
  const {faces,nv,data,mats}=model;
  if(faces.length%3||data.length!==nv*16||nv>300000)return null;

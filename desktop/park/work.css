@@ -1,0 +1,293 @@
+/* Keep the same WebGL stage, VMD rail and inspector when switching layouts. */
+.park.workDesk #viewModes{align-self:center;background:var(--well);border:1px solid var(--edge);border-radius:7px;gap:3px;padding:2px}
+.park.workDesk #viewModes button{border:0;border-radius:5px}
+.park.workDesk #viewModes button[aria-pressed=true]{background:var(--selection);color:var(--selectedInk)}
+.park #wkExport{width:auto;padding:0 12px;gap:6px;margin-left:6px;background:var(--cta);color:white}
+.workDesk:not(.povMode) .tools #inspectorSwitch{margin-left:2px}
+.park.workDesk main #inspector nav{padding:2px 7px 0;border-bottom:1px solid var(--edge);gap:0}
+.park.workDesk #inspector nav button{min-width:0;flex:1;justify-content:center;border:0;border-bottom:2px solid transparent;padding:0 4px;border-radius:0;height:38px}
+.park.workDesk #inspector nav button[aria-pressed=true]{background:none;border-color:var(--b)}
+.park.workDesk #inspector nav svg{display:none}
+.park.workDesk #inspector .subject:before{content:''}
+.park.workDesk #inspector .subjectBar{height:51px;font-size:14px}
+.park.workDesk #inspector #do-activeRag{margin:8px 12px}
+
+.wkNerve .wkOverview{display:grid;gap:8px;padding:2px 0 18px}
+.wkPart,.wkScript{display:flex;align-items:center;justify-content:space-between;color:var(--muted);gap:6px}
+.wkPart span{color:var(--ink);width:56%;padding:7px 10px;background:var(--field);border-radius:5px}
+.wkPart span[data-on=true]{color:var(--selectedInk);background:var(--selection)}
+.wkScript{padding:10px;background:var(--well);border:1px solid var(--edge);border-radius:5px}
+.wkStatus{font-size:11px;white-space:nowrap}
+
+.park.workDesk .sceneTree{padding:0}
+.park.workDesk #utility .sceneTree>button{font-size:11px;padding-block:6px}
+.park.workDesk #utility .sceneTree>#addFirstActor{display:none}
+
+.wkFilters{display:flex;gap:4px;padding:3px 0 9px;border-bottom:1px solid var(--edge)}
+.park .wkFilters button{flex:1;height:25px;font-size:11px}
+.park .wkFilters [aria-pressed=true]{background:var(--field);color:var(--ink)}
+.wkAssetList button span{overflow:hidden;text-overflow:ellipsis}
+.wkAssetList button :is(svg,small,i){flex:none}
+.park .wkAssetList button{width:100%;justify-content:start;gap:9px;color:var(--ink);padding-inline:6px;white-space:nowrap;overflow:hidden}
+.wkAssetList svg{color:var(--b)}
+.wkAssetList [data-icon=folder]{color:#ddb358}
+.wkAssetList small{margin-left:auto;color:var(--muted);font-size:10px}
+.park.workDesk:not(.povMode) #emptyScene{grid-area:1/3;max-width:calc(100% - 108px)}
+.wkEmptyActions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.park .wkEmptyActions button{pointer-events:auto;display:flex;align-items:center;gap:9px;font-size:13px;padding:10px 14px;border-radius:7px;
+ border:1px solid var(--edge);background:var(--panel);color:var(--ink);box-shadow:0 2px 10px #1118271a}
+.park .wkEmptyActions button:hover{background:var(--hover)}
+.park.workDesk #openAssets{background:var(--cta);border-color:transparent;color:white}
+.park.workDesk #openAssets svg{color:inherit}
+.park.workDesk #openAssets:hover{filter:brightness(1.08)}
+.park.workDesk #openAssets kbd{background:#ffffff21;border-color:#ffffff45;color:inherit}
+.park.workDesk #emptyScene.wkLight small{color:#556479}
+.park.workDesk.wkSplit #emptyScene{display:none}
+.park.workDesk:not(.povMode) main>:is(#inspector,#resizeRight){grid-row:1/3}
+.park.workDesk:not(.povMode) #worldControls{grid-area:1/3;align-self:end;justify-self:start}
+.park.workDesk #simInfo{display:flex;gap:9px;align-items:center;padding:0 12px 0 0;white-space:nowrap;border-right:1px solid #ffffff30}
+.workDesk #simInfo:before{content:"";width:7px;height:7px;border-radius:50%;background:#60d9ba}
+.workDesk #worldControls:has([id=do-play]:not([title^="暂停"])) #simInfo:before{background:#9baac4}
+.park.workDesk:not(.povMode) #transportShelf{grid-area:2/1/3/4;grid-template-columns:minmax(0,1fr);min-width:0}
+.park.workDesk:is(.clean,.povMode) :is(.wkTimeline,#wkEditor,.wkPreview,#wkScene,#wkExport),.park.clean.workDesk #worldControls,
+.park.workDesk:not(.wkSplit) :is(#wkEditor,.wkPreview),.park.workDesk.wkSplit:not(.povMode) :is(#workspaceRail,#utility,#inspector,.resizeGrip){display:none!important}
+.wkTimeline{min-width:0;background:var(--panel);font-size:12px;color:var(--ink)}
+.wkTabs{display:flex;align-items:center;gap:5px;height:40px;border-bottom:1px solid var(--edge);padding:0 10px}
+.park .wkTabs button{height:100%;border-radius:0;border-bottom:2px solid transparent}
+.park .wkTabs [aria-pressed=true]{color:var(--ink);border-color:var(--b)}
+.wkTabs [aria-pressed=true] svg{color:var(--b)}
+.wkRange{min-width:4em;text-align:right;font-size:var(--small);color:var(--muted);font-variant-numeric:tabular-nums}
+.park .wkTabs #wkevents{margin-right:auto}
+.wkPlayback{display:flex;align-items:center}
+.park .wkPlayback button{border:0}
+.park .wkTabs input[type=range]{width:85px;accent-color:var(--cta);margin:0}
+.wkChannels{overflow:auto;scrollbar-width:thin;--head:var(--side);background:var(--bar);max-height:calc(208*var(--unit))}
+.wkTimeline:has(#clipTransport:not(.noClip)) .wkChannels{max-height:calc(122*var(--unit))}
+.wkLane{display:grid;grid-template-columns:var(--head) 1fr;border-bottom:1px solid var(--edge);align-items:center;height:35px;font-size:11px}
+.wkLane:first-child{height:27px;background:var(--bar);position:sticky;top:0;z-index:1;color:var(--muted)}
+.wkLane>span{padding:0 15px}
+.park .wkLane button{justify-content:flex-start;overflow:hidden;gap:10px;padding:0 15px}
+.park .wkLane button[aria-pressed=true]{color:var(--selectedInk)}
+.wkTrack,.wkRuler{position:relative;display:flex;align-items:center;height:100%;background:repeating-linear-gradient(90deg,var(--edge) 0 1px,transparent 1px 10%)}
+.wkTrack:after,.wkRuler:after{content:'';position:absolute;top:0;bottom:0;width:1px;left:var(--at);background:#80a7ff}
+.wkRuler span{flex:1;font:10px ui-monospace,Menlo,monospace;padding-left:5px}
+.wkTrack span{position:absolute;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:23px;text-indent:9px;background:var(--field);box-shadow:inset 2px 0 var(--muted);border-radius:4px;min-width:2px}
+.wkTrack [data-type=active]{background:#214747;color:#8fe4d0;box-shadow:inset 2px 0 #56c5b0}
+.wkTrack [data-type=gesture]{background:#4d3869;color:#ecd9ff;box-shadow:inset 2px 0 #bc93eb}
+.wkTrack [data-type=clip]{background:#304770;color:#bed9ff;box-shadow:inset 2px 0 #76adff}
+.wkEmpty{padding:18px;color:var(--muted);font-size:11px}
+.park .wkTimeline #clipTransport{border-top:1px solid var(--edge);padding:6px 12px}
+.park .wkTimeline:has(.wkChannels[hidden]) #clipTransport,.park.wkFold .wkTimeline #clipTransport{display:none}
+.park.workDesk:not(.povMode).wkSplit:not(.clean) main{grid-template-columns:0 minmax(350px,43%) minmax(0,1fr) 0;grid-template-rows:41px minmax(0,1fr) auto}
+.park.workDesk:not(.povMode).wkSplit:not(.clean) #stage,.park.workDesk:not(.povMode).wkSplit:not(.clean) #worldControls{grid-area:2/3}
+.park.workDesk:not(.povMode).wkSplit:not(.clean) #transportShelf{grid-area:3/3}
+.park.workDesk:not(.povMode).wkSplit:not(.clean) #emptyScene{grid-area:2/3}
+#wkEditor{grid-area:1/2/4/3;border-right:1px solid var(--edge);container-type:inline-size}
+#wkEditor .nvCrumb{display:none}
+#wkEditor .nvRuntime>button:first-of-type{order:-1}
+#wkEditor .nvRuntime>select[hidden]+button{padding-inline:0}
+#wkEditor .nvRuntime>select[hidden]+button:after{content:attr(aria-label)}
+@container (max-width:500px){
+ .park #wkEditor .nvTop{padding-right:5px}
+ .park #wkEditor .nvTop>.nvFile{min-width:0;padding:0 6px 0 10px;flex-shrink:1}
+ .park #wkEditor .nvTop>button:not(.nvFile){padding:0 6px}
+ .park #wkEditor .nvTop>button.nvPrimary{padding:0 9px;margin-left:3px}
+ #wkEditor .nvFoot{height:29px;padding:0 10px;gap:8px}
+ #wkEditor .nvRuntime>select:last-of-type{margin-left:auto}
+}
+@container(max-width:385px){
+ #wkEditor .nvFile:before,#wkEditor .nvFoot span:last-child{display:none}
+ .park #wkEditor .nvTop>button.nvPrimary{font-size:0;gap:0}
+ #wkEditor .nvTop>button.nvPrimary svg{width:16px;height:16px}
+}
+.wkPreview{grid-area:1/3;display:flex;align-items:center;gap:10px;padding:0 14px;font-size:12px;background:var(--panel);border-bottom:1px solid var(--edge)}
+.wkPreview>svg{color:var(--b)}
+.wkTimeline .nvConsole{height:clamp(130px,23vh,260px)}
+.wkSplit .wkTabs{display:none}
+.wkSend{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--edge);background:var(--panel)}
+.park .wkSend :is(input,select){height:32px;padding:0 10px;font:inherit;border:1px solid var(--edge);border-radius:5px;color:var(--ink);background:var(--well);min-width:0}
+.park .wkSend input{flex:1}
+.park .wkSend select{width:24%;background:var(--field)}
+@media(max-width:1120px){
+ .park #wkExport{width:30px;padding:0;font-size:0;gap:0}
+ .park.workDesk:not(.povMode){--side:240px;--rail:260px}
+ .park.workDesk:not(.povMode) #readout{display:none}
+ .park.workDesk:not(.povMode) #viewportTools{margin-left:auto}
+}
+@media(max-width:800px),(max-height:650px){
+ .park .wkTabs input[type=range],.wkRange{display:none}
+}
+@media(max-width:800px){
+ .park.workDesk:not(.povMode).wkSplit:not(.clean) main{grid-template-columns:0 0 minmax(0,1fr) 0;grid-template-rows:37% minmax(0,1fr) auto}
+ #wkEditor{grid-area:1/3}
+ .wkPreview{display:none}
+ #wkScene,.park #wkExport{display:none}
+ .wkRuler span:nth-child(even){visibility:hidden}
+}
+@media(max-width:600px){
+ .park.workDesk:not(.povMode) .wkTabs{height:34px;gap:0}
+ .wkRuler span{padding:0;font-size:9px}
+}
+
+.park .wkNerve select{background:var(--field);width:56%;color:var(--ink);height:30px;padding-inline:8px;border-radius:4px;border:1px solid var(--edge);font-size:12px}
+.park.workDesk #worldPhysics p{display:none}
+.park.workDesk #worldPhysics .row{margin-block:6px}
+.park.workDesk #worldPhysics #worldOptions{margin-top:6px}
+.park.workDesk #worldPhysics #worldPoses{margin:8px 0}
+
+
+.park.workDesk #utility .wkAssets button:disabled{opacity:.45}
+.park .wkLane button{width:100%;justify-content:start;white-space:nowrap}
+
+/* Tree, state inspector and recorder dimensions match the 01 artboard. */
+.park.workDesk:not(.povMode) #utility[data-page=scene]{padding:0;overflow:hidden;border-color:var(--separator)}
+.park #utility[data-page=scene] .panelTop,.park.workDesk #utility .treeTitle,.park.workDesk #inspector .subject,.park.workDesk #closeInspector{display:none}
+.park #utility[data-page=scene] .sceneTree{display:flex;flex-direction:column;height:100%;margin:0;padding:0;gap:0;font-size:var(--ui)}
+.park .wkTreeHead,.park .wkAssets .nvHead{min-height:calc(50*var(--unit));flex:none;padding:0 calc(17*var(--unit));font-size:calc(var(--ui) + 1px);gap:9px}
+.wkTreeHead{border-bottom:1px solid var(--edge)}
+.park :is(.wkAssets,.wkTreeHead) .lvIcon{width:17px;height:17px}
+.park #utility .wkTreeHead button,.park #utility .wkAssets .nvHead button{background:none;border:0;color:var(--muted);height:28px;width:25px;padding:3px;box-shadow:none}
+.park .sceneTree>input{width:90%;margin:5px auto;padding:5px}
+.wkBranches{flex:1;overflow:auto;padding:7px 9px}
+.wkGroup{margin:0;min-width:0}
+.wkGroup summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;font-weight:600;color:var(--ink)}
+.wkGroup summary::-webkit-details-marker{display:none}
+.wkGroup summary svg{color:var(--muted);width:17px;height:17px}
+.wkGroup summary svg:last-of-type{margin-left:auto}
+.wkGroup:not([open]) summary svg:last-of-type{transform:rotate(-90deg)}
+.park #utility .wkBranches summary{height:calc(43*var(--unit));padding:0 8px;font-size:var(--ui)}
+.wkBranches summary svg:last-of-type{order:-1;margin:0}
+.wkBranches summary small{margin-left:auto;color:var(--muted);font-size:var(--small);font-weight:400}
+.park .wkBranches #sceneTools,.park .wkBranches #actorList{margin:0;padding:0;gap:3px}
+.park #utility .wkBranches .wkTreeRow,.park #utility .wkBranches .wkGroup>button{
+ display:flex;position:relative;align-items:center;gap:11px;height:calc(var(--unit)*35);width:100%;padding:0 9px 0 calc(52*var(--unit));margin:2px 0;
+ border-radius:5px;border:0;box-shadow:none;background:none;color:var(--ink);font:inherit;justify-content:flex-start
+}
+.wkBranches .wkTreeRow:before,.wkBranches .wkGroup>button:before{content:'';width:14px;height:100%;border-left:1px solid var(--edge);background:linear-gradient(var(--edge),var(--edge)) left center/100% 1px no-repeat;position:absolute;left:15px}
+.park #utility .wkBranches .wkTreeRow:has([aria-pressed=true]:first-child){background:var(--selection);color:var(--selectedInk)}
+.park #utility .wkBranches .wkTreeRow:hover,.park #utility .wkBranches .wkGroup>button:hover{background:var(--hover)}
+.park #utility #actorList .wkTreeRow button{padding:0;display:flex;align-items:center;gap:10px;color:inherit;background:none;border:0;font:inherit;min-width:0;box-shadow:none;height:100%}
+.park .wkTreeRow button:first-child{flex:1}
+.park .wkTreeRow button:last-child{width:21px}
+.park .wkTreeRow button span,.wkIdentity>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wkTreeRow small,.wkBranches .wkGroup>button svg+svg{margin-left:auto}
+.wkTreeRow small{color:var(--muted);font-size:var(--small)}
+.wkBranches .wkGroup>small{display:block;padding:6px 0 8px 52px;color:var(--muted)}
+.wkBranches .wkGroup>button .lvIcon+.lvIcon{margin-left:auto}
+.park .wkAssets{border-top:1px solid var(--separator);padding:0 0 9px;margin:0;overflow:auto;min-height:0;flex:0 0 min(43%,calc(239*var(--unit)))}
+.wkFilters{margin:0 14px}
+.park .wkFilters button{font-size:calc(var(--ui) - 1px)}
+.wkAssetList{margin:0 10px;padding-block:4px}
+.park .wkAssetList button{height:calc(35*var(--unit));font-size:var(--ui);gap:14px;padding:0 11px}
+.wkAssetList [data-icon=bone]{color:#b99aee}
+.wkAssetList [data-icon=physics]{color:#63d6ba}
+.wkAssetList small{font-size:var(--small)}
+.nvBadge{border-radius:3px;background:#f6db70;color:#28251e;font:800 10px/18px Arial,sans-serif;text-align:center;width:18px;flex:none}
+.park.workDesk #inspector{border-color:var(--separator)}
+.park.workDesk #inspector .subjectBar{height:calc(70*var(--unit));gap:11px;padding:0 calc(18*var(--unit));background:var(--panel);border:0}
+.wkAvatar{display:grid;place-items:center;width:calc(38*var(--unit));height:calc(38*var(--unit));background:var(--selection);color:var(--b);border-radius:9px;flex:none}
+.wkAvatar .lvIcon{width:22px;height:22px}
+.wkIdentity{display:grid;gap:4px;flex:1;min-width:0;font-size:calc(var(--ui) + 2px)}
+.wkIdentity small{color:var(--muted);font-size:var(--small)}
+.wkLamp,.wkStatus,.wkStatusCount,.bhLive{display:flex;align-items:center;gap:7px;white-space:nowrap;color:var(--muted);font-size:var(--small)}
+.wkLamp[data-active=true]{color:#55c9af}
+.wkLamp[data-state=compat]{color:#dc9334}
+.park .wkLamp[data-state=compat]:before{background:currentColor}
+.park.workDesk #inspector #editCurrent{background:none;color:var(--muted);width:26px;padding:0}
+.park.workDesk #inspector #editCurrent svg{width:19px;height:19px}
+.park.workDesk #inspector #editCurrent:hover{background:var(--hover);color:var(--ink)}
+.park.workDesk #inspector nav button{font-size:var(--ui);height:calc(45*var(--unit));padding:0}
+.park.workDesk #inspector .wkNerve{padding:0;margin:0 calc(-18*var(--unit));border:0;font-size:var(--ui)}
+.park.workDesk #inspector .propBody{padding-inline:calc(18*var(--unit))}
+.wkNerve .wkGroup{padding:0 calc(18*var(--unit)) calc(17*var(--unit));border-bottom:1px solid var(--edge)}
+.wkNerve .wkGroup:not([open]){padding-bottom:0}
+.wkNerve .wkGroup summary{height:calc(51*var(--unit))}
+.park .wkNerve .wkPart{min-height:calc(35*var(--unit));gap:6px;font:inherit}
+.wkNerve>.wkGroup>.wkPart+.wkPart{margin-top:calc(7*var(--unit))}
+.wkPoses{display:flex;gap:1px;padding:3px;background:var(--well);border-radius:6px}
+.park .wkPart .wkPoses button{flex:1;margin:0;height:calc(26*var(--unit));padding:0 3px;font-size:calc(var(--ui) - 1px)}
+.park .wkPoses [aria-pressed=true]{background:var(--selection);color:var(--selectedInk)}
+.park #inspector .wkNerve .wkPart :is(select,span,.wkPoses){width:66%;font:inherit;font-size:calc(var(--ui) - 1px);color:var(--ink);border:none;border-radius:6px;min-width:0;height:calc(32*var(--unit));padding-block:0}
+.park .wkPart .wkPoses{align-items:center}
+.park #inspector .wkOverview .wkPart :is(select,span){width:60%;padding-left:25px;background:radial-gradient(circle at 14px 50%,var(--tint,#60d9bd) 3px,transparent 3.4px),var(--field);line-height:calc(32*var(--unit))}
+.wkOverview .wkPart:nth-child(2){--tint:#f8c67a}
+.wkOverview .wkPart:nth-child(3){--tint:#bc9afb}
+.park #inspector .wkNerve .wkOverview{padding:0 0 5px;gap:calc(var(--unit)*5)}
+.park .wkNerve .wkGroup>button{padding:0;color:var(--b);font-size:calc(var(--ui) - 1px);height:calc(30*var(--unit))}
+.park .wkNerve .wkGroup:last-child button{padding:0;width:100%;margin-top:10px;background:var(--selection);color:var(--selectedInk);height:calc(36*var(--unit))}
+.wkHands,.wkMeasure{display:flex;align-items:center;justify-content:space-between;color:var(--muted);gap:11px}
+.wkHands span{background:var(--field);color:var(--ink);border-radius:5px;text-align:center;flex:1;padding:7px}
+.wkMeasure{margin:calc(18*var(--unit)) 0 10px}
+.wkHands .lvIcon,.park #inspector .wkMeasure output,.wkNerve .wkGroup:nth-child(3) summary .lvIcon:first-child{color:#e9b75c}
+.wkNerve canvas{position:static;inset:auto;width:100%;height:auto;display:block;background:var(--well);border:1px solid var(--edge);border-radius:6px}
+.wkObject{display:grid;gap:9px}
+.park .wkObject button,.park.workDesk .wkObject #do-activeRag{margin:0!important;width:100%;height:32px}
+.wkObject .sceneActions{display:flex;gap:6px}
+.park .wkTimeline #clipTransport.noClip{display:none!important}
+.park .wkTimeline .wkTabs{height:calc(54*var(--unit));gap:calc(6*var(--unit));font-size:var(--ui);padding-inline:12px}
+.wkLane{height:calc(43*var(--unit));font-size:var(--ui);background:var(--panel)}
+.wkLane:first-child{height:calc(36*var(--unit))}
+.wkLane b,.wkLane small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wkLane small{font-size:var(--small);color:var(--muted)}
+.wkLane [data-type=active] svg{color:#60d9bd}
+.wkLane [data-type=gesture] svg{color:#bc9afb}
+.wkTrack span{line-height:calc(29*var(--unit));font-size:calc(var(--ui) - 1px)}
+.wkRuler span{font-size:var(--small)}
+.wkRuler output{position:absolute;left:clamp(26px,var(--at),calc(100% - 26px));transform:translateX(-50%);z-index:1;border-radius:4px;background:var(--cta);color:white;font:600 var(--small)/1.4 ui-monospace,monospace;padding:0 6px}
+.wkRuler output:after{position:absolute;content:'';top:100%;left:calc(50% - 4px);border:4px solid transparent;border-top-color:var(--cta)}
+.wkTimeline .wkTrack{overflow:hidden}
+.park .wkLane .wkTrackName{display:flex;align-items:center;min-width:0;padding-right:13px}
+.park .wkTrackName button+button{padding:3px;width:22px;flex:none}
+.park .wkTrackName button+button svg{width:15px}
+.park .wkTrackName button:first-child{min-width:0;flex:1}
+.wkBreakdown .lvIcon{width:16px;height:16px;vertical-align:middle;color:var(--b);margin-right:7px}
+.wkBreakdown>div:nth-child(odd) .lvIcon{color:#60d9bd}
+.park.workDesk:not(.povMode).wkSplit:not(.clean) main{grid-template-rows:calc(51*var(--unit)) minmax(0,1fr) auto}
+.park .wkPreview{font-size:var(--ui);padding-inline:17px}
+.wkPreview strong{height:100%;align-content:center;border-bottom:2px solid var(--b)}
+.wkStatusCount{margin-left:auto}
+.wkSplit .wkTimeline .nvConsole{height:clamp(155px,23vh,245px)}
+.wkTimeline .nvConsole{display:grid;grid-template-columns:62% 38%;grid-template-rows:auto minmax(0,1fr) auto}
+.wkTimeline .nvConsole .nvHead{display:flex;grid-column:1/-1;min-height:calc(50*var(--unit));font-size:var(--ui)}
+.wkTimeline .nvHead button:nth-child(2){margin-right:auto}
+.wkTimeline .nvHead button[aria-pressed=true]{color:var(--ink);border-bottom:2px solid var(--b);border-radius:0;height:100%}
+.wkTimeline .nvLogs{font-size:var(--ui)}
+.wkTimeline .nvRow b{text-align:center;background:var(--selection);border-radius:4px;padding:2px 4px;font-size:var(--small)}
+.wkTimeline .nvRow{grid-template-columns:72px 50px 1fr;gap:15px;padding:6px 0}
+.wkBreakdown{grid-column:2;padding:8px 17px;border-left:1px solid var(--edge);overflow:auto}
+.wkBreakdown>div{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:center;padding:13px 0;border-bottom:1px solid var(--edge);font-size:var(--ui)}
+.wkBreakdown>div:first-child{font-size:var(--small);color:var(--muted);padding:6px 0}
+.wkBreakdown span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wkSend{grid-column:1/-1;min-height:calc(75*var(--unit));gap:10px}
+.park .wkSend :is(button,input,select){height:calc(39*var(--unit));font-size:var(--ui);border-radius:6px}
+.wkSend input{border-color:var(--b)}
+.wkTimeline .wkMessages .nvRow:not([data-kind=输入],[data-kind=脚本]){display:none}
+.park .wkTimeline .nvConsole.wkCollapsed{height:calc(50*var(--unit));grid-template-rows:auto}
+.wkCollapsed>:not(.nvHead){display:none}
+@media (max-width:1100px){
+ .wkTabs .wkRange{display:none}
+ .wkSend>button:last-of-type{display:none}
+ .wkPreview .wkStatusCount{font-size:0}
+ .wkTimeline .nvRow{gap:7px;grid-template-columns:58px 42px 1fr}
+}
+@media(max-width:800px){
+ .park.workDesk:not(.povMode).wkSplit:not(.clean) main{grid-template-rows:37% minmax(0,1fr) auto}
+ .wkSplit .wkTimeline .nvConsole{height:138px}
+ .wkTimeline .nvConsole{grid-template-columns:1fr}
+ .wkBreakdown,.wkPlayback{display:none}
+ .park.workDesk:not(.povMode) main>:is(#utility,#inspector){
+  position:absolute;inset-block:0;grid-area:1/1/3/-1;z-index:5;box-shadow:0 0 16px #0003
+ }
+ .park.workDesk:not(.povMode) main>#utility{left:0}
+ .park.workDesk:not(.povMode) main>#inspector{right:0}
+ .wkChannels{--head:clamp(100px,30vw,174px)}
+ .park .wkTimeline .wkTabs{padding-inline:5px;gap:0}
+ .park .wkTimeline .wkTabs button{padding-inline:6px}
+ .wkTimeline .nvConsole .nvHead{min-height:30px}
+ .wkSend{padding:6px;min-height:42px}
+}
+@media(max-height:650px){
+ .wkTimeline .wkChannels{max-height:82px}
+ .wkSplit .wkTimeline .nvConsole{height:136px}
+ .wkSend{min-height:40px;padding-block:5px}
+}

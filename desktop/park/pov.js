@@ -1,6 +1,8 @@
 "use strict";
 function installPovMouse(reticle,clearPanel,refresh){
+ if(window.pad?.direct)return {active:false,enter(){},leave(){},sync(){},resize(){}};
  let active=false,pending=false,free=false,press=false,x=0,y=0;
+ let serial=0,nativeSession=0;
  const tether=document.createElement('span');
  tether.className='faceTether';tether.hidden=true;reticle.append(tether);
  const editingDetail=()=>jawDrag||fingerDrag||pointer?.digit||pointer?.contact?.faceControl;
@@ -11,18 +13,24 @@ function installPovMouse(reticle,clearPanel,refresh){
   tether.style.width=distance+'px';
   tether.style.transform='rotate('+Math.atan2(dy,dx)+'rad)'
  }
- const locked=()=>document.pointerLockElement===stage;
+ const webLocked=()=>document.pointerLockElement===stage;
+ const locked=()=>webLocked()||!!nativeSession&&active;
  const ready=()=>player&&!carry&&$('holdMenu').hidden&&clearPanel();
  function centre(){
   x=stage.clientWidth/2;y=stage.clientHeight/2;cursor=[x,y];
   tether.hidden=true;reticle.style.left=reticle.style.top='50%'
  }
  function leave(){
+  window.explore?.leave();
+  if(nativeSession){
+   const session=nativeSession;nativeSession=0;
+   window.BGDesktop.captureMouse(session,null).catch(()=>{})
+  }
   if(active||pending){
    active=pending=free=press=false;
    held.clear();release();cursor=null
   }
-  if(locked())document.exitPointerLock();
+  if(webLocked())document.exitPointerLock();
   tether.hidden=true;reticle.hidden=true;stage.classList.remove('aiming')
  }
  function sync(){
@@ -32,18 +40,43 @@ function installPovMouse(reticle,clearPanel,refresh){
   stage.classList.toggle('aiming',active)
  }
  function fallback(){
-  if(!pending||!ready())return;
+  if(!pending||nativeSession||!ready())return;
+  if(window.BGBundle?.platform==='macos'){leave();refresh();return}
   pending=false;active=free=true;centre();refresh()
+ }
+ async function enterNative(session){
+  const rect=stage.getBoundingClientRect();
+  const point={x:(rect.left+rect.width/2)/innerWidth,y:(rect.top+rect.height/2)/innerHeight};
+  let captured=false;
+  try{captured=await window.BGDesktop.captureMouse(session,point)}catch{}
+  // A panel, blur or a later session may have superseded the request.
+  if(nativeSession!==session)return;
+  if(!captured||!ready())leave();
+  else{pending=false;active=true;centre()}
+  refresh()
+ }
+ function nativeLost(session){
+  if(!nativeSession||session!==nativeSession)return;
+  nativeSession=0;leave();refresh()
+ }
+ function nativeMotion(session,movementX,movementY){
+  if(!nativeSession||session!==nativeSession)return false;
+  if(active)motion({movementX,movementY});
+  return true
  }
  function enter(){
   if(!ready()||pending||active)return;
   pending=true;centre();
+  if(window.BGDesktop?.captureMouse){
+   nativeSession=++serial;enterNative(nativeSession);return
+  }
   if(!stage.requestPointerLock){fallback();return}
   try{stage.requestPointerLock()?.catch(fallback)}catch{fallback()}
  }
  document.addEventListener('pointerlockerror',fallback);
  document.addEventListener('pointerlockchange',()=>{
-  if(locked()){
+  if(nativeSession){if(webLocked())document.exitPointerLock();return}
+  if(webLocked()){
    if(!ready()||(!pending&&!active)){document.exitPointerLock();return}
    pending=free=false;active=true;centre()
   }else if(active&&!free)leave();
@@ -53,6 +86,8 @@ function installPovMouse(reticle,clearPanel,refresh){
  let alt=null;
  const releaseAlt=()=>{alt=null;if(active||pending){leave();refresh()}};
  window.addEventListener('blur',releaseAlt);
+ window.addEventListener('pagehide',releaseAlt);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseAlt()});
  window.addEventListener('keydown',e=>{
   if(e.code==='AltLeft'||e.code==='AltRight'){
    if(active||pending){e.preventDefault();if(!e.repeat)alt=e.code}
@@ -76,6 +111,7 @@ function installPovMouse(reticle,clearPanel,refresh){
  function motion(e){
   if(!ready()||!active)return;
   let dx=e.movementX||0,dy=e.movementY||0;
+  if(window.explore?.move(dx,dy))return;
   if(press&&!drag&&!pointer&&!jawDrag&&!fingerDrag)press=false;
   if(press&&!drag?.crosshair){
    x=clamp(x+dx,0,stage.clientWidth);y=clamp(y+dy,0,stage.clientHeight);
@@ -134,10 +170,10 @@ function installPovMouse(reticle,clearPanel,refresh){
   if(e.button===2&&ready()&&!press){centre();rightTouch.start(e,x,y,centre);return}
   if(e.button===0)grab()
  });
- document.addEventListener('mousemove',e=>{if(locked())motion(e)});
+ document.addEventListener('mousemove',e=>{if(webLocked()&&!nativeSession)motion(e)});
  document.addEventListener('mouseup',e=>{if(locked()&&e.button===0)drop()});
  for(const type of ['mouseup','auxclick'])document.addEventListener(type,e=>{
   if(e.button===4&&active&&player)e.preventDefault()
  },true);
- return {enter,leave,sync,resize(){if(active&&!press)centre()},get active(){return active}}
+ return {enter,leave,sync,nativeLost,nativeMotion,resize(){if(active&&!press)centre()},get active(){return active}}
 }

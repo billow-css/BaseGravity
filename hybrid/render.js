@@ -38,7 +38,8 @@ function renderer(canvas,{antialias=true}={}){
  const ground=program(`out vec2 nd;
  void main(){nd=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(nd,0.,1.);}`,
  cam+`in vec2 nd;out vec4 frag;
- uniform vec4 contacts[20];uniform int amount;uniform bool grid,darkWorld;
+ uniform vec4 contacts[20];uniform int amount;uniform bool grid,darkWorld,lightStage;
+ uniform vec3 ring;
  float lines(vec2 p){vec2 v=abs(fract(p-.5)-.5)/max(fwidth(p),vec2(.001));return 1.-min(min(v.x,v.y),1.);}
  void main(){
  vec3 offset=rightV*nd.x/scaleV.x+upV*nd.y/scaleV.y;
@@ -58,6 +59,14 @@ function renderer(canvas,{antialias=true}={}){
   vec2 uv=nd*vec2(.76,1.);
   bg*=1.-.13*smoothstep(.28,1.6,dot(uv,uv));
   if(grid)bg=mix(bg,vec3(.49,.55,.65),g*fade);
+ }else if(lightStage){
+  bg=mix(vec3(.949,.96,.978),vec3(.879,.912,.968),smoothstep(-.9,.35,nd.y));
+  if(grid)bg=mix(bg,vec3(.48,.62,.82),g*fade*.76);
+  if(ring.z>0.&&ray.y<0.){
+   float d=distance(p,ring.xy)-ring.z;
+   float w=clamp(fwidth(d),.0001,.025);
+   bg=mix(bg,vec3(.31,.52,.99),.07*step(d,0.)+.54*(1.-smoothstep(.0,w,abs(d))));
+  }
  }else if(grid)bg=mix(bg,vec3(.38,.48,.65),g*fade);
  float sh=0.;
  if(t<12.)for(int i=0;i<20;i++){
@@ -210,8 +219,11 @@ function renderer(canvas,{antialias=true}={}){
   gl.viewport(0,0,width,height);gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.bindVertexArray(null);
   camera(ground,c);
-  gl.uniform1i(loc(ground,'darkWorld'),canvas.ownerDocument?.body?.dataset.theme==='dark');
-  const actors=[...objects.keys()].filter(r=>r.P.length);
+  gl.uniform1i(loc(ground,'darkWorld'),!canvas.lightStage&&canvas.ownerDocument?.body?.dataset.theme==='dark');
+  gl.uniform1i(loc(ground,'lightStage'),!!canvas.lightStage);
+  const ring=canvas.ring,center=ring?.origin();
+  gl.uniform3f(loc(ground,'ring'),center?.[0]||0,center?.[2]||0,ring?ring.height*.35:0);
+  const actors=[...objects.keys()].filter(r=>r.P.length&&!r.extensions?.workHidden);
   const quota=Math.max(1,Math.floor(20/actors.length));
   let amount=0;
   for(const r of actors)for(let i=0;i<quota&&i<r.P.length&&amount<20;i++){
@@ -221,7 +233,7 @@ function renderer(canvas,{antialias=true}={}){
   gl.uniform1i(loc(ground,'amount'),amount);gl.uniform1i(loc(ground,'grid'),grid);
   gl.drawArrays(gl.TRIANGLES,0,3);
   if(only)objects.get(only)?.paint(c,clean);
-  else for(const obj of objects.values())obj.paint(c,clean)
+  else for(const [r,obj] of objects)if(!r.extensions?.workHidden)obj.paint(c,clean)
  }
  // Draw just this object into a temporary target. Never capture the HUD,
  // other actors, or the player's current camera in a library thumbnail.

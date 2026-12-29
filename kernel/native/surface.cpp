@@ -28,7 +28,7 @@ static inline double gapAxis(const Pair& t,const float* base,const float* out,in
   return t.A*point(t.a)+t.B*point(t.b)+t.C*point(t.c)-base[t.id*3+k]-out[t.id*4+k];
 }
 EXPORT(layers) void layers(Pair* pairs,int count,const float* data,const float* pose,int size,
-                            const float* base,float* out,const unsigned char* hidden,int refresh) {
+                            const float* base,float* out,const unsigned char* hidden,int refresh,int outward) {
   if (refresh) for(int i=0;i<count;i++) {
     Pair& t=pairs[i];
     const float* v=data+16*t.id;
@@ -49,11 +49,13 @@ EXPORT(layers) void layers(Pair* pairs,int count,const float* data,const float* 
     bool changed=false;
     for(int i=0;i<count;i++) {
       const Pair& t=pairs[pass==1?count-i-1:i];
-      if(hidden[t.source] || hidden[t.other])continue;
+      const int flags=hidden[t.source]|hidden[t.other];
+      if(flags&1)continue;
       const double x=gapAxis(t,base,out,0),y=gapAxis(t,base,out,1),z=gapAxis(t,base,out,2);
       const double gap=x*t.nx+y*t.ny+z*t.nz;
       if(gap>=t.margin-.00001 || gap<-.085 || x*x+y*y+z*z-gap*gap>.0064)continue;
-      const double push=t.margin-gap<.02?t.margin-gap:.02,share=t.sign>0?.9:.1;
+      const double push=t.margin-gap<.02?t.margin-gap:.02;
+      const double share=outward||(flags&2)?(t.sign>0?0:1):(t.sign>0?.9:.1);
       const double face=push*(1-share)*t.inv;
       auto move=[&](int j,double v){
         out[4*j]+=v*t.nx;out[4*j+1]+=v*t.ny;out[4*j+2]+=v*t.nz;

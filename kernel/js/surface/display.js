@@ -12,7 +12,8 @@
  }
  let projectedTick=0,outputVersion=0,lastCloth,lastStiffness,lastLive;
  function needsDisplay(live){
-  return lastCloth!==settings.cloth||lastStiffness!==settings.stiffness||lastLive!==live
+  return lastCloth!==settings.cloth||lastStiffness!==settings.stiffness||lastLive!==live||
+   contactLayers.some((layer,i)=>activeLayers[i]!== (mats[i].hidden?0:layer))
  }
  function display(live){
   outputVersion++;lastCloth=settings.cloth;lastStiffness=settings.stiffness;lastLive=live;
@@ -26,7 +27,10 @@
   if(hook)paint(hook,hook.s.layer?layerTotal:headTotal);
   if(second)paint(second,second.s.layer?layerTotal:headTotal);
   for(const shape of morphs)shape.draw();
-  if(live&&rig.drive?.enabled&&rig.drive.phase==='stand'&&!preset&&!hook&&
+  if(live&&rig.drive?.enabled&&rig.extensions?.sideFace)drawSideFace(rig.extensions.sideFace);
+  else if(live&&rig.extensions?.nerveFace?.active&&!preset&&!hook&&!second&&
+   !trail.some(c=>c.s.head)&&!morphs.some(m=>m.x||m.target))rig.extensions.nerveFace.draw();
+  else if(live&&rig.drive?.enabled&&rig.drive.phase==='stand'&&!preset&&!hook&&
      !expressions.some(m=>m.x>.001||m.target)){
    const phase=(rig.drive.idle||0)%4.35;
    if(phase>3.65&&phase<3.88)for(const eye of idleEyes){
@@ -40,7 +44,10 @@
   if(retain&&kernel?.captureCloth)kernel.captureCloth(out);
   else if(retain)for(const id of clothIds){const i=4*id,j=3*id;layerDelta[j]=out[i];layerDelta[j+1]=out[i+1];layerDelta[j+2]=out[i+2]}
   separateLayers();
-  if(live&&settings.cloth)guardGarments();
+  if(live&&settings.cloth&&looseIds.length){
+   const moved=guardGarments();
+   if(guardPanels()||moved)separateLayers(true)
+  }
   if(retain)retainClothProjection();
   residual=0;
   if(live&&kernel){residual=kernel.floor(base,out,rig.ball?.115:.042);return}

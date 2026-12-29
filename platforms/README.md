@@ -1,4 +1,8 @@
-# Desktop builds
+# BaseGravity builds
+
+The [3.0 source preview](../README.md#basegravity-30-源码预览) uses workspace build 50. The root package version identifies the source preview. The desktop shell, kernel, iPad app and SDK keep their own versions. Run `python3 -B platforms/desktop/build.py workspace` to assemble the current checkout as `platforms/dist/workspace.html`. The downloads below refer to earlier releases.
+
+For the local iPadOS build, see [iPad setup and touch controls](ipad/README.md). The app embeds the current workspace and has its own signing and installation process.
 
 ## Portable web app
 

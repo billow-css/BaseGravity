@@ -40,7 +40,7 @@ window.mountDesktop=({base,launch,save,call,native})=>{
    inspector:id('inspectorSwitch').getAttribute('aria-expanded')==='true'||pressed('inspector'),
    shade:pressed('wire')?0:pressed('solid')?1:2,phase:lamp.dataset.state||'empty',hint:lamp.title,
    video:movie.dataset.state,canRecord:!movie.disabled,load:!id('quick').hidden,notice,
-   dark:document.body.dataset.theme==='dark',locked:!!id('liverWindow')?.open||box.open,clean:document.body.classList.contains('clean')};
+   dark:document.body.dataset.theme==='dark',locked:!!id('liverWindow')?.open||!!document.querySelector('.bgMCP[open]')||box.open,clean:document.body.classList.contains('clean')};
   const token=JSON.stringify(state);
   if(token===last)return;
   last=token;
@@ -131,5 +131,7 @@ window.mountDesktop=({base,launch,save,call,native})=>{
   }
   reflect();if(auto.checked&&!launch.offline&&!window.bgSmoke)refresh()
  }
- return {action,ready,version:installed.build}
+ // Only the Mac host can guarantee relative input without a WebKit user gesture.
+ const captureMouse=native?(session,point)=>native.postMessage({op:'mouse',session,point}):null;
+ return {action,ready,captureMouse,version:installed.build}
 };

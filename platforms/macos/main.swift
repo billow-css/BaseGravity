@@ -2,10 +2,11 @@ import AppKit
 import WebKit
 
 @MainActor
-final class Preview: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate {
+final class Preview: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate {
     let testing = CommandLine.arguments.contains("--smoke")
     let controls = DesktopBar()
-    var window: NSWindow!
+    let mcp = WorkspaceMCP()
+    var window: ExploreWindow!
     var web: WKWebView!
     var downloads = [ObjectIdentifier:(URL,String)]()
     let root = Bundle.main.resourceURL!.appendingPathComponent("Web")
@@ -13,6 +14,10 @@ final class Preview: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigation
         let config = WKWebViewConfiguration()
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "baseGravity")
         config.preferences.isElementFullscreenEnabled = true
+        if mcp.available {
+            config.userContentController.addUserScript(WKUserScript(source:"window.bgNativeMCP=true;",
+                injectionTime:.atDocumentStart,forMainFrameOnly:true))
+        }
         if testing {
             config.websiteDataStore = .nonPersistent()
             config.preferences.inactiveSchedulingPolicy = .none
@@ -23,7 +28,8 @@ final class Preview: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigation
         web = WKWebView(frame:NSRect(x:0,y:0,width:1280,height:800),configuration:config)
         web.uiDelegate = self
         web.navigationDelegate = self
-        window = NSWindow(contentRect:web.bounds,styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
+        window = ExploreWindow(contentRect:web.bounds,styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
+        window.delegate = self
         controls.send = { [weak self] key in self?.command(key) }
         controls.install(window)
         window.title = "BaseGravity"
@@ -77,6 +83,15 @@ final class Preview: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigation
         guard let id = sender.representedObject as? String else {return}
         command(id)
     }
+    func applicationWillResignActive(_ notification: Notification) { window?.releaseMouse() }
+    func applicationWillTerminate(_ notification: Notification) { mcp.stop(); window?.releaseMouse() }
+    func windowWillBeginSheet(_ notification: Notification) { window.releaseMouse() }
+    func windowWillMiniaturize(_ notification: Notification) { window.releaseMouse() }
+    func windowWillMove(_ notification: Notification) { window.releaseMouse() }
+    func windowWillStartLiveResize(_ notification: Notification) { window.releaseMouse() }
+    func windowDidChangeScreen(_ notification: Notification) { window.releaseMouse() }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { mcp.stop(); window.releaseMouse() }
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { window.releaseMouse() }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool {true}
     func webView(_ view:WKWebView,runOpenPanelWith p:WKOpenPanelParameters,initiatedByFrame frame:WKFrameInfo,completionHandler:@escaping ([URL]?)->Void){
         let panel = NSOpenPanel()
@@ -133,11 +148,36 @@ final class Preview: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigation
         BGDesktop.action('grid');
         if($('grid').checked===before)throw Error('Control bridge');
         BGDesktop.action('grid');
+        const inspector=()=>$('inspectorSwitch').getAttribute('aria-expanded');
+        const expanded=inspector();
         BGDesktop.action('inspector');
-        if($('inspectorSwitch').getAttribute('aria-expanded')!=='true')throw Error('Inspector bridge');
+        if(inspector()===expanded)throw Error('Inspector bridge');
         BGDesktop.action('inspector');
+        if(inspector()!==expanded)throw Error('Inspector restore');
         if (!crypto.subtle || parseInt(getComputedStyle(document.querySelector('main')).top)!==0)
           throw Error('Update verification or native viewport unavailable');
+        const until=async (check,label)=>{
+          for(let i=0;i<80;i++){
+            if(check())return;
+            await new Promise(r=>setTimeout(r,20))
+          }
+          throw Error('Explore '+label)
+        };
+        const send=op=>webkit.messageHandlers.baseGravity.postMessage({op});
+        BGDesktop.action('explore');
+        await until(()=>povMouse.active&&!$('reticle').hidden,'capture');
+        const angle=yaw;
+        await send('smoke_motion');
+        await until(()=>Math.abs(yaw-angle+.25)<1e-6,'relative deltas');
+        await send('smoke_release');
+        await until(()=>!povMouse.active&&$('reticle').hidden,'native release');
+        BGDesktop.action('explore');
+        await until(()=>povMouse.active,'recapture');
+        BGDesktop.action('work');
+        if(povMouse.active||!$('reticle').hidden)throw Error('Explore Work release');
+        BGDesktop.action('explore');
+        await until(()=>povMouse.active,'recapture after Work');
+        BGDesktop.action('work');
         if(online){
           BGDesktop.action('updates');
           for(let i=0;i<120&&$('bgCheck').disabled;i++)await new Promise(r=>setTimeout(r,100));
@@ -145,13 +185,23 @@ final class Preview: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigation
           if(!$('updateSheet').open || $('bgCheck').disabled || text.includes('无法'))throw Error(text);
           $('bgClose').click()
         }
+        if(window.bgNativeMCP){
+          $('bgMCP').click();
+          const toggle=document.querySelector('.bgMCP footer button');
+          toggle.click();
+          await until(()=>!toggle.disabled,'MCP launch');
+          if($('bgMCP').dataset.live!=='true')throw Error('MCP '+document.querySelector('.bgMCP [role=status]').textContent);
+          const [url,key]=[...document.querySelectorAll('.bgMCP input[readonly]')].map(el=>el.value);
+          if(!url.startsWith('http://127.0.0.1:')||!key)throw Error('Missing local MCP endpoint');
+          toggle.click();document.querySelector('.bgMCP').close();
+        }
         await libraryStorage().list();
         const {model,sim:r}=makeBall();
         const s=r.surface=hybridSurface(model,r);
         for(let i=0;i<120;i++){s.advance(1/120,true);r.step(1/120,9.8);s.sync();s.display(true)}
         if(!gpu||!window.studio||!world.getContext('webgl2')||!r.top.p.every(Number.isFinite)||previewErrors.length)
           throw Error(JSON.stringify(previewErrors));
-        return (online?$('bgStatus').textContent+' + ':'')+'SwiftUI bridge + WebGL2 + IndexedDB + studio + '+s.backend+' 120 steps';
+        return (online?$('bgStatus').textContent+' + ':'')+'SwiftUI bridge + Explore capture + WebGL2 + IndexedDB + studio + '+s.backend+' 120 steps';
         """,arguments:["online":CommandLine.arguments.contains("--online")],in:nil,in:.page){result in
             switch result {
             case .success(let value): print(value);exit(self.controls.state != nil && String(describing:value).contains("120 steps") ? 0:1)

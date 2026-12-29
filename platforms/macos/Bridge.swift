@@ -10,6 +10,22 @@ extension Preview: WKScriptMessageHandlerWithReply {
             reply(nil, "Unknown desktop client"); return
         }
         switch op {
+        case "smoke_motion" where testing:
+            window.relativeMotion(30, 2)
+            window.relativeMotion(45, 3)
+            window.relativeMotion(25, -5)
+            reply(true, nil)
+        case "smoke_release" where testing:
+            window.releaseMouse()
+            reply(true, nil)
+        case "mouse":
+            guard let id = args["session"] as? Int else { reply(false, nil); return }
+            if let point = args["point"] as? [String:Double] {
+                reply(window.captureMouse(id, at: point), nil)
+            } else {
+                window.releaseMouse(id)
+                reply(true, nil)
+            }
         case "state":
             do {
                 let data = try JSONSerialization.data(withJSONObject: args["state"] as? [String:Any] ?? [:])
@@ -20,6 +36,14 @@ extension Preview: WKScriptMessageHandlerWithReply {
                 controls.state = next
                 reply(true, nil)
             } catch { reply(nil, error.localizedDescription) }
+        case "mcp_start":
+            Task {
+                do { reply(try await mcp.start(), nil) }
+                catch { reply(nil, error.localizedDescription) }
+            }
+        case "mcp_stop":
+            mcp.stop()
+            reply(true, nil)
         case "open_releases":
             NSWorkspace.shared.open(URL(string:"https://github.com/billow-css/BaseGravity/releases")!)
             reply(true, nil)

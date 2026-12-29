@@ -2,7 +2,7 @@
 
 [项目首页](../../README.md) · [文档目录](../README.md) · [内核构建](../../kernel/README.md)
 
-更新于 2026-12-22。本文对应函数拆分后的工作区。
+更新于 2026-12-29。本文对应函数拆分后的工作区。
 
 项目源代码单文件上限为 500 行。`npm run check:source` 检查网页入口、JavaScript、C++、头文件、样式、Swift、Python 和 Rust；`npm test` 自动执行同一检查。检查包含生成的 JavaScript；`node_modules`、模型及二进制资产不在检查范围内。
 
@@ -11,6 +11,7 @@
 | 位置 | 职责 |
 | --- | --- |
 | `index.html` | 最小 HTML 入口、样式引用及经典脚本加载顺序；不再内嵌应用界面。 |
+| [platforms/ipad/](../../platforms/ipad/README.md) | `App.swift` 管理窗口、WKWebView 和生命周期，`Files.swift` 与 `files.js` 管理文件交接。`controls.js`、`gestures.js` 和 `pad.css` 接入平板交互，`verification.js` 负责隔离检查。`prepare.py` 生成的离线副本不纳入行数检查。 |
 | `platforms/portable/` | 从指定 Git 标签读取网页依赖，核对内核哈希后内嵌脚本、样式和交互素材。便携包只包含离线页面、使用说明和许可文件。 |
 | `platforms/desktop/` | `build.py` 复用便携页资源清单。启动、控件同步和更新分别在 `boot.js`、`controls.js`、`update.js`，签名命令见[桌面平台说明](../../platforms/README.md#desktop-updates)。 |
 | `platforms/macos/`、`platforms/windows/` | SwiftUI 工具栏、WKWebView 宿主及 Tauri 2 / WebView2 宿主。用 `dmg.py` 制作 Mac 镜像，`installer.py` 和 `installer.nsi` 制作 Windows 安装程序。生成包位于 Git 忽略的 `platforms/dist/`。 |
@@ -28,6 +29,8 @@
 | `kernel/pose/sequence.cjs` | `reference.cjs` 与 `palm.cjs` 负责绑定和离线采样。`pmx-motion.cjs` 处理标准 PMX 父级、附加变换与腿部 IK，`pmx-skin.cjs` 将原始骨骼矩阵和预览修正组合。`sequence.cjs` 协调重叠窗口和动作事件，`path.cjs` 定义打包、重采样和循环变换，`audit.cjs` 复核最终曲线及回退结果。`hand-shell.cjs` 提取手指碰撞代理，`clearance.cjs` 规划大幅动作绕行，`clearance-audit.cjs` 检查深穿与回退条件。 |
 | `tools/`、`tests/` | 生成器、代码约束与程序化回归。 |
 | `doc/`、`licenses/` | 文档、任务规划和依赖许可。 |
+| `local/` | 本机开发输入、私有资料与预览，不随源码分发。重建 Nerve 所需路径见下文的构建入口。 |
+| `platforms/dist/` | 本地生成的工作台页面、桌面安装包与更新包。 |
 
 ## 浏览器交互
 
@@ -39,7 +42,8 @@
 | --- | --- |
 | `actions.js` | 应用动作分发与可选按钮绑定，不依赖按钮触发业务逻辑 |
 | `camera.js`、`navigation.js` | 相机投影、飞行及玩家移动 |
-| `carry.js`、`hands.js` | 抱持、掌心接触及牵手选择 |
+| `carry.js`、`hands.js` | 抱持、侧躺触碰识别、掌心接触及牵手选择。单手回拉目标在 `navigation.js` 更新 |
+| [gestures.js](../../hybrid/app/gestures.js) | 使用 [Nerve 手臂求解](../../hybrid/nerve-arms.js)生成局部关节目标与手指参考。`desktop/world.js` 在主动驱动可用时采样，已有动作优先 |
 | `grab.js`、`release.js` | 抓取、旋转、冻结及释放 |
 | `face.js`、`touch.js` | 表情拖动、右键推压和抚摸 |
 | `controls.js`、`parameters.js` | 主动模式状态及物理参数 |
@@ -67,9 +71,15 @@
 ## 桌面界面
 
 - `desktop/park.js`：工作区布局、工具栏和检查器初始化。
-- [工作区](../../desktop/park/workspace.js)管理 Work、Explore、抽屉、视口显示、键盘焦点和世界控制。样式在 `desktop/workspace.css`，显示模式与 Liver 共用 `desktop/liver-icons.js` 中的图标。
+- [工作区](../../desktop/park/workspace.js)管理 Work、Explore、抽屉、视口显示、键盘焦点和世界控制。样式在 `desktop/workspace.css`，视口工具和手势复用 [图标库](../../desktop/liver-icons.js)。Work 和 Explore 共用 [桌面入口](../../desktop/park.js)创建的像素立方体，应用图标构建也读取此图形。
+- [Work](../../desktop/park/work.js)与[同目录样式](../../desktop/park/work.css)管理空场景入口、脚本分栏、控制状态采样和时间轴折叠。[视口与相机](../../desktop/park/work-view.js)及[样式](../../desktop/park/work-view.css)管理 Work 与 Explore 共用的顶栏场景菜单、视口工具位置，以及 Work 相机、状态栏和投影标记。[面板](../../desktop/park/work-panels.js)组织场景树、控制器、手部距离和控制台。主循环分发更新，切换工作区时移交同一套世界播放控件。
+- [场景](../../desktop/scene.js)与[场景读写](../../desktop/studio.js)共同校验 `.bgscene` 中的手指姿态。每指前五项为屈伸、分指、两项速度和放松计时。第六项可省略、为空或保存播放权重与各指节的三维旋转向量。恢复前核对手指数和每指的有效关节数。
+- [脚本编辑与运行](../../desktop/nerve-editor.js)及[共用样式](../../desktop/nerve-editor.css)供 Work 和 Liver 复用，包含行号、着色、查找和可编辑的控制文件。[本地补全](../../desktop/nerve-complete.js)与[候选列表样式](../../desktop/nerve-complete.css)按文件和光标位置提示，不执行源码。[文件操作](../../desktop/nerve-files.js)与[样式](../../desktop/nerve-files.css)处理文件名、菜单和缩进。Work 在本机保留文件列表和上次保存的入口，兼容原单文件草稿。
+- [脚本模板与分派程序](../../desktop/liver/programs.js)生成 Work 独立示例、行为源码、`events.js` 和 `poses.js`，按文件选择已许可版本。[兼容接入](../../desktop/nerve-motion.js)处理玩家牵引时的局部轨道、表情和旧脚本请求。通信格式见[脚本局部驱动](../technical/kernel.md#脚本局部驱动)。
+- [行为页](../../desktop/liver/behavior.js)与[样式](../../desktop/liver/behavior.css)管理桌面六页共同布局、规则编辑、模拟玩家和独立预览。[规则](../../desktop/liver/rules.js)负责默认值、字段范围和当前窗口的脚本许可。行为脚本在 `rules[].source`，共用文件在 `shared`，`names` 保存共用模块的显示名或删除标记 `null`。这些字段属于角色的 `behavior`。`desktop/studio.js` 将 `profile.behavior` 随资产及场景保存。
 - [时间轴](../../desktop/park/timeline.js)将动作播放控件接入 `hybrid/motion.js`。RAW 和 OUTPUT 使用离线警告，[实时采样](../../kernel/pose/live-strip.cjs)通过 `world-frame.cjs` 加入动作包。
-- `desktop/park/pov.js` 管理 Explore 鼠标与准星。
+- [Explore 鼠标与准星](../../desktop/park/pov.js)管理捕获和释放。浏览器及 Windows 使用 Pointer Lock。Mac 通过 `platforms/desktop/controls.js` 和 `Bridge.swift` 调用 [ExploreWindow](../../platforms/macos/ExploreWindow.swift)，窗口合并相对位移，网页沿用同一套转向和抓取逻辑。
+- [Explore 互动](../../desktop/park/explore.js)处理邀请、手势和取消。玩家确认手势后向 `window` 派发可取消的 `basegravity:gesture` 事件，详情包含 `actor`、`gesture`、`grip` 和 `responding`。场景脚本调用 `preventDefault()` 可接管默认回应。[界面](../../desktop/park/explore-hud.js)和 [样式](../../desktop/park/explore.css)管理准星颜色、底栏反馈与手势轮盘。[第一人称手套](../../desktop/park/player-hands.js)复用主渲染器，不加入场景物理。
 - `desktop/park/context.js`：静态资产属性及角色上下文菜单。
 - [配件分组与显隐](../../desktop/groups.js)维护普通配件、备用材质、场景和资产档案的显隐字段。Liver 网格页和对象菜单共用这一规则。
 - `desktop/liver.js`：Liver 会话、历史记录、预览相机和模拟循环。
@@ -78,6 +88,18 @@
 - `desktop/liver/inspector.js`：选择项的物理属性与绑定编辑。
 
 Liver 模块通过会话的访问器读取和更新当前状态，支持撤销、重做或重绑定后替换选择及角色对象。每次打开预览都有独立模块实例；不要缓存一次性的 `session`、`selected` 或 `draft` 副本。
+
+## BaseGravity MCP
+
+- [Work 接入](../../desktop/park/mcp.js)和[面板样式](../../desktop/park/mcp.css)管理授权、场景读取和受限操作。脚本复用当前工作台的草稿、控制库和 Worker。单步请求在 [主循环](../../hybrid/app/frame.js)限制本次可推进的物理步数。
+- [服务入口](../../tools/mcp/server.mjs)只监听 IPv4 本机回环地址。[连接管理](../../tools/mcp/bridge.mjs)区分工作台配对与客户端令牌。[工具定义](../../tools/mcp/tools.mjs)限定参数和操作范围。浏览器入口只提供打包后的单文件页，macOS 由 [应用进程](../../platforms/macos/MCP.swift)按需启动服务。
+- 依赖和锁文件在 `tools/mcp/`，独立于主程序。连接与工具测试见 [test.mjs](../../tools/mcp/test.mjs)，运行方法见[操作指南](../../README.md#basegravity-mcp-服务)。
+
+## Nerve Runtime
+
+- [宿主和界面](../../desktop/nerve-session.js)管理动作库、场景、双人角色和返回的姿态。[Worker 入口](../../src/nerve/worker.mjs)装载脚本、路由事件并推进模拟时钟。[求解会话](../../src/nerve/session.mjs)将 Nerve 控制器和物理步接入主程序。见[运行机制](../technical/kernel.md#nerve-runtime)。
+- [构建入口](../../tools/build-nerve.cjs)从本机 `local/nerve-js`、`local/nerve-native`、`local/soma` 和 `local/animation-tracking` 读取控制库、构建依赖和物理模块。这些本机开发输入未纳入公共仓库。具备输入时运行 `npm run build:nerve` 生成 [desktop/nerve-data.js](../../desktop/nerve-data.js)。运行桌面页和测试已生成的 Worker 无需这些目录。不要手改生成文件或打包第三方角色与动作。
+- 调整控制库时同步核对补全与 [Worker 测试](../../tests/nerve-runtime.test.cjs)。运行 `node --test tests/nerve-runtime.test.cjs tests/nerve-controls.test.cjs` 可检查接口覆盖、控制交接、图层与脚本元数据。
 
 ## 物理内核
 
@@ -122,6 +144,8 @@ Liver 模块通过会话的访问器读取和更新当前状态，支持撤销�
 
 ### 桌面物理源码
 
+- [侧躺互动](../technical/kernel.md#侧躺主动互动)由 [side-rest.js](../../kernel/js/rig/side-rest.js) 选择动作并生成手臂、手指和表情目标。[step.js](../../kernel/js/rig/step.js) 处理手动接管，[player.js](../../kernel/js/player.js) 管理搭腿支撑。`surface/morphs.js` 和 `surface/display.js` 合成临时表情。
+
 - `rig/`：姿态锁定、手指、头颈、附属链、脊柱、蒙皮、雕像、注视、动画兼容、起身、支撑、平衡、碰撞、关节、抓取及积分步进。单臂试验在 [arm-drive.js](../../kernel/js/rig/arm-drive.js) 中实现，支撑估计、捕获点与步长限制见 [footing.js](../../kernel/js/rig/footing.js)，髋膝踝试验见 [leg-drive.js](../../kernel/js/rig/leg-drive.js)，步态协调见 [coordination.js](../../kernel/js/rig/coordination.js)，六阶段速度适配和蹬地见 [pace.js](../../kernel/js/rig/pace.js)，注视和头颈待机见 [attention.js](../../kernel/js/rig/attention.js)，手指交互、待机与 VMD 逐指节驱动见 [hands.js](../../kernel/js/rig/hands.js)。[手指测试](../../tests/finger-motion.test.cjs)覆盖不同节数、局部限位、拇指第 0 节、快速张手、手势接管与快照恢复。
 - E5 隔离实验（仅用于测试），地面姿势匹配、等待与起身退避见 [posture.js](../../kernel/js/rig/posture.js)，承压、落座、双手前放、收腿和脚部待机见 [seat.js](../../kernel/js/rig/seat.js)，分段起身见 [rise-route.js](../../kernel/js/rig/rise-route.js)。由 [posture-kernel.cjs](../../tests/posture-kernel.cjs) 单独组合；桌面内核不加载这三个片段。
 - `surface/`：形态键、外力、布料、层间接触、局部接触、显示输出及拾取。动态衣物接触分别见 [garment.js](../../kernel/js/surface/garment.js) 和 [garment.h](../../kernel/native/garment.h)。
@@ -157,7 +181,9 @@ npm test
 | --- | --- |
 | 应用交互或 Liver | `npm test`，并按操作路径检查真实界面。 |
 | 模型导入转换 | `npm run build`，再运行 `npm test`。 |
-| JavaScript / C++ 内核或桥接 | `npm run build:kernel`，再运行 `npm test`。 |
+| 1.x 通用内核、批量模块或桥接 | `npm run build:kernel`，再运行 `npm test`。 |
+| 2.0 主世界原生模块及其头文件 | `npm run build:world`，再运行 `node --test tests/world-kernel.test.cjs tests/world-auto.test.cjs`。 |
+| VMD 动作包的采样器或后台规划器 | `npm run build:motion`，再运行 `node --test tests/world-motion.test.cjs`。涉及多模块共享的标定或动作输入时，按[关节标定构建](../../kernel/README.md#关节标定构建)配套重建。 |
 | 仅更新 WASM 离线副本 | `npm run pack:physics`，核对 `tests/parallel.test.cjs` 的嵌入字节测试。 |
 | 仅文档 | 检查相对路径、章节锚点和 `git diff --check`；不需要重建内核。 |
 

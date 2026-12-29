@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [接入说明](../doc/technical/kernel.md) · [源码结构](../doc/development/source-layout.md) · [技术文档](../doc/technical/physics.md)
 
-更新于 2026-12-20。本目录包含通用求解器的 JavaScript 源码、C++ 批量内核及编译工具，使用根目录的 Apache 2.0 许可。
+更新于 2026-12-29。本目录包含通用求解器的 JavaScript 源码、C++ 批量内核及编译工具，使用根目录的 Apache 2.0 许可。
 
 ## 目录职责
 
@@ -62,6 +62,8 @@ npm test
 
 ## 主世界实验内核
 
+本地开发版支持[脚本局部驱动](../doc/technical/kernel.md#脚本局部驱动)。修改 `lab/world.cpp` 的局部角度包时需重新运行 `npm run build:world`，修改 `js/surface.js` 或 `js/surface/display.js` 的表情接入时需重建通用内核。变更影响控制库时，按 [Nerve Runtime 构建说明](../doc/development/source-layout.md#nerve-runtime)另行生成桌面脚本。一起更新宿主和离线字节，再执行 `node --test tests/nerve-runtime.test.cjs tests/nerve-controls.test.cjs tests/explore-input.test.cjs tests/explore-gestures.test.cjs`。
+
 从项目根目录执行 `npm run build:world`。已验证 Zig 0.14.1，可用 `ZIG` 指向可执行文件。[`tools/build-world.cjs`](../tools/build-world.cjs) 将 [world.cpp](lab/world.cpp) 及所引用的 K6 头文件编译为 C++17、WASM SIMD、WASI reactor 模块，检查导入和导出后生成 `desktop/world-data.js`。浏览器直接读取离线字节，无需启动互动台服务或安装编译器。三个文件描述符接口均返回不可用，不访问本机文件。
 
 修改共享头文件后重建此模块，并复测原生实验。只修改 1.x 通用或批量模块时沿用 `npm run build:kernel`。同时维护 [桌面校验清单](../platforms/versions.json) 及[工具链许可](../licenses/world-runtime.txt)。`node --test tests/world-kernel.test.cjs` 检查切换、线程交接、换姿请求、场景接触、掌部载荷与手指响应、起身打断和重试、1.x 附属链兼容与回退。[主世界帧与手指](../doc/technical/kernel.md#主世界双内核)说明本地开发版与预览包 1 的帧长度差异。主尾链随 `build:world` 编译。其他附属链的兼容入口位于 `solver.wasm`，修改 `js/rig/chains.js` 或 `js/rig/traction.js` 后须同时更新其离线副本。局部抓取的输入包和主体反力涉及两套产物，配套重建后用 `node --test tests/soft-grip.test.cjs tests/world-kernel.test.cjs` 验证。
@@ -92,9 +94,13 @@ npm test
 
 ## 验证入口
 
+预览构建 47 的[侧躺互动](../doc/technical/kernel.md#侧躺主动互动)使用通用求解器。修改后执行 `npm run build:kernel`，同步 [校验清单](../platforms/versions.json)，用 `node --test tests/side-*.test.cjs` 检查手掌输入、手指、搭腿和表情。
+
+构建 48、49 的[衣物接触与配件切换](../doc/technical/kernel.md#衣物接触与配件切换)涉及两份内核及批量桥接。重建后用 `node --test tests/garment.test.cjs tests/layers.test.cjs tests/side-skirt.test.cjs tests/arm-garment.test.cjs` 验证合成衣片、材质显隐、侧躺搭腿、肩袖与长手套。
+
 ### 独立实验
 
-需要 Node 和 C++17 编译器。项目根目录下执行 `npm run lab:kernel` 运行 K0–K5。下表列出 K6 的入口，需传入资产时使用 `npm run lab:命令 -- "模型路径"`，可追加多个本机文件。参数、输出目录、样本和限制见[实验报告与旧编号](../doc/technical/kernel-lab.md#k6-目录与旧编号)。回放内嵌模型几何和蒙皮，仅留本机。
+需要 Node 和 C++17 编译器。项目根目录下执行 `npm run lab:kernel` 运行 K0–K5。下表列出 K6 的入口。按实验选择脚本，例如用 `npm run lab:assets -- "模型路径"` 运行资产回放，可追加多个本机文件。参数、输出目录、样本和限制见[实验报告与旧编号](../doc/technical/kernel-lab.md#k6-目录与旧编号)。回放内嵌模型几何和蒙皮，仅留本机。
 
 | 阶段 | npm 脚本 | 用途 |
 | --- | --- | --- |
@@ -110,7 +116,7 @@ npm test
 
 ### 沙盒专项检查
 
-使用 `node kernel/lab/脚本名.cjs "模型路径"`。开关差异见[运行边界与测试覆盖](../doc/technical/kernel-audit.md#测试覆盖)。脚本在临时目录编译原生程序，不替换桌面 WASM。
+从项目根目录执行下表中的脚本，例如 `node kernel/lab/planner-check.cjs "模型路径"`。开关差异见[运行边界与测试覆盖](../doc/technical/kernel-audit.md#测试覆盖)。脚本在临时目录编译原生程序，不替换桌面 WASM。
 
 | 脚本 | 检查项 |
 | --- | --- |

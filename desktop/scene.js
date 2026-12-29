@@ -77,6 +77,19 @@ function prepareRigContacts(actors,platform,props){
   if((platform||props.length)&&a.r.drive?.enabled)a.r.environment.probe=planes(a,'probe')
  }
 }
+// BaseGravity/1 used five scalars per digit before joint playback was added.
+function validSceneFingers(rows,digits){
+ if(!Array.isArray(rows)||digits&&rows.length!==digits.length)return false;
+ return rows.every((f,i)=>{
+  if(!Array.isArray(f)||(f.length!==5&&f.length!==6)||!f.slice(0,4).every(Number.isFinite))return false;
+  if(f[4]!==null&&!Number.isFinite(f[4]))return false;
+  if(f.length===5||f[5]===null)return true;
+  const {weight,angles}=f[5]||{};
+  return Number.isFinite(weight)&&weight>=0&&weight<=1&&Array.isArray(angles)&&angles.length>0&&
+   angles.length<=6&&(!digits||angles.length===digits[i].parts.length)&&
+   angles.every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite))
+ })
+}
 function makeScene(){
  const kernel=window.worldKernel;
  const pool=typeof createRigPool==="function"?createRigPool():null;
@@ -150,6 +163,7 @@ function makeScene(){
    if(h&&h.d<best)hit=h
   }
   for(const a of actors){
+   if(a.r.extensions?.workHidden)continue;
    const h=a.r.surface.pick(eye,d);
    if(h&&h.d<best){best=h.d;owner=a;hit=h}
   }

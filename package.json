@@ -1,10 +1,12 @@
 {
   "name": "pmx-studio",
   "private": true,
-  "version": "2.0.0+2612lts.h.2.01x",
+  "version": "3.0.0-preview.1",
   "license": "Apache-2.0",
   "scripts": {
     "build": "esbuild tools/import.js --bundle --minify --supported:template-literal=false --legal-comments=linked --outfile=desktop/loaders.js",
+    "mcp": "python3 -B platforms/desktop/build.py workspace && node tools/mcp/server.mjs",
+    "test:mcp": "npm --prefix tools/mcp test",
     "pack:physics": "node tools/pack-physics.cjs",
     "test": "node tools/check-source.cjs && node --test tests/*.test.cjs",
     "check:source": "node tools/check-source.cjs",
@@ -12,6 +14,7 @@
     "lab:pose": "node kernel/pose/lab.cjs",
     "lab:kernel": "node kernel/lab/run.cjs",
     "build:motion": "node tools/build-motion.cjs",
+    "build:nerve": "node tools/build-nerve.cjs",
     "build:world": "node tools/build-world.cjs",
     "build:kernel": "node tools/build-kernel.cjs",
     "lab:assets": "node kernel/lab/assets.cjs",

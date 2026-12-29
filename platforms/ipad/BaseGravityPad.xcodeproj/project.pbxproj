@@ -1,0 +1,32 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 56;
+ objects = {
+  100000000000000000000001 = {isa = PBXProject; buildConfigurationList = 100000000000000000000002; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; knownRegions = (en, Base, "zh-Hans"); mainGroup = 100000000000000000000004; productRefGroup = 100000000000000000000005; projectDirPath = ""; targets = (100000000000000000000006,); };
+  100000000000000000000002 = {isa = XCConfigurationList; buildConfigurations = (100000000000000000000011,100000000000000000000012,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+  100000000000000000000003 = {isa = XCConfigurationList; buildConfigurations = (100000000000000000000013,100000000000000000000014,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+  100000000000000000000004 = {isa = PBXGroup; children = (100000000000000000000021,100000000000000000000022,100000000000000000000023,100000000000000000000024,100000000000000000000025,100000000000000000000005,); sourceTree = "<group>"; };
+  100000000000000000000005 = {isa = PBXGroup; name = Products; children = (100000000000000000000007,); sourceTree = "<group>"; };
+  100000000000000000000006 = {isa = PBXNativeTarget; name = BaseGravityPad; productName = BaseGravityPad; productReference = 100000000000000000000007; productType = "com.apple.product-type.application"; buildConfigurationList = 100000000000000000000003; buildPhases = (100000000000000000000008,100000000000000000000009,100000000000000000000010,); buildRules = (); dependencies = (); };
+  100000000000000000000007 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BaseGravityPad.app; sourceTree = BUILT_PRODUCTS_DIR; };
+  100000000000000000000008 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (100000000000000000000031,100000000000000000000032,); runOnlyForDeploymentPostprocessing = 0; };
+  100000000000000000000009 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+  100000000000000000000010 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (100000000000000000000033,100000000000000000000034,); runOnlyForDeploymentPostprocessing = 0; };
+  100000000000000000000011 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {SWIFT_OPTIMIZATION_LEVEL = "-Onone"; ONLY_ACTIVE_ARCH = YES; DEBUG_INFORMATION_FORMAT = dwarf; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; }; };
+  100000000000000000000012 = {isa = XCBuildConfiguration; name = Release; buildSettings = {SWIFT_COMPILATION_MODE = wholemodule; SWIFT_OPTIMIZATION_LEVEL = "-O"; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; }; };
+  100000000000000000000013 = {isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = 100000000000000000000025; buildSettings = {}; };
+  100000000000000000000014 = {isa = XCBuildConfiguration; name = Release; baseConfigurationReference = 100000000000000000000025; buildSettings = {}; };
+  100000000000000000000021 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+  100000000000000000000022 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Files.swift; sourceTree = "<group>"; };
+  100000000000000000000023 = {isa = PBXFileReference; lastKnownFileType = folder; path = Generated/Web; sourceTree = "<group>"; };
+  100000000000000000000024 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Generated/Assets.xcassets; sourceTree = "<group>"; };
+  100000000000000000000025 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
+  100000000000000000000031 = {isa = PBXBuildFile; fileRef = 100000000000000000000021; };
+  100000000000000000000032 = {isa = PBXBuildFile; fileRef = 100000000000000000000022; };
+  100000000000000000000033 = {isa = PBXBuildFile; fileRef = 100000000000000000000023; };
+  100000000000000000000034 = {isa = PBXBuildFile; fileRef = 100000000000000000000024; };
+ };
+ rootObject = 100000000000000000000001;
+}

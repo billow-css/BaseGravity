@@ -161,5 +161,5 @@ function installActorMenu(scene){
  menu.oncontextmenu=e=>e.preventDefault();
  window.addEventListener('resize',close);
  window.addEventListener('blur',()=>{option=false;close()});
- return {close}
+ return {close,open,openProp}
 }

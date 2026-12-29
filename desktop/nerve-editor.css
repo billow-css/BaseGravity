@@ -1,0 +1,63 @@
+/* Shared JS editor and event list in Work and Liver. */
+.park :is(.nvHead,.nvTop,.nvFoot,.nvCrumb){display:flex;gap:7px;align-items:center;padding:0 12px;min-width:0}
+.park .nvHead{min-height:39px;color:var(--ink);font-size:12px}
+.nvHead strong,.nvFoot span:first-child{margin-right:auto}
+.park :is(.nvEditor,.nvConsole){display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bar);font:12px/1.5 -apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;color:var(--ink);overflow:hidden}
+.park :is(.nvEditor,.nvConsole,.wkTimeline,.wkAssets,.wkNerve,.wkPreview) button{display:inline-flex;justify-content:center;align-items:center;gap:6px;padding:5px 9px;height:30px;border:none;border-radius:5px;background:none;font:inherit;box-shadow:none;color:var(--muted);white-space:nowrap}
+.park :is(.nvEditor,.nvConsole,.wkTimeline,.wkAssets,.wkNerve,.wkPreview) button:enabled:hover{background:var(--hover);color:var(--ink)}
+.park button.nvPrimary,#liverWindow button.nvPrimary{background:var(--cta);color:white;font-weight:550;padding:0 13px;height:30px}
+.park button.nvPrimary:hover:enabled,#liverWindow button.nvPrimary:hover:enabled{background:#487cf2;color:white}
+.park .nvTop{background:var(--panel);border-bottom:1px solid var(--edge);min-height:46px;gap:3px;padding:0 9px 0 14px;overflow:auto}
+.park .nvTop button{flex:none;padding:0 6px}
+.park .nvTop button:first-of-type{margin-right:auto}
+.nvFile{min-width:0;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nvFile:before{content:"JS";display:inline-grid;place-items:center;font:800 9px/1 Arial,sans-serif;background:#f4d86d;color:#292515;border-radius:3px;vertical-align:middle;margin-right:9px;width:16px;height:16px}
+.park .nvCrumb,.park .nvFoot{height:34px;flex:none;font-size:11px;color:var(--muted);border-bottom:1px solid var(--edge);overflow:hidden;white-space:nowrap}
+.park .nvFoot{border:0;border-top:1px solid var(--edge);gap:18px}
+.nvFoot span:first-child{overflow:hidden;text-overflow:ellipsis;color:var(--b)}
+.nvCode{position:relative;flex:1;min-height:0;background:var(--well);--gutter:48px}
+.park .nvCode :is(pre,textarea),#liverWindow .nvCode :is(pre,textarea){
+ position:absolute;box-sizing:border-box;display:block;inset:0 0 0 var(--gutter);width:calc(100% - var(--gutter));height:100%;margin:0;padding:12px;tab-size:2;
+ font:13px/1.72 ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-variant-ligatures:none;letter-spacing:0;white-space:pre;word-break:normal;
+ overflow:hidden;border:0;box-shadow:none;outline:0;background:none;color:var(--ink);resize:none;border-radius:0
+}
+.park .nvCode pre.nvLines,#liverWindow .nvCode pre.nvLines{inset:0 auto 0 0;width:var(--gutter);text-align:right;color:var(--muted);border-right:1px solid var(--edge)}
+.park .nvCode textarea,#liverWindow .nvCode textarea{overflow:auto;caret-color:var(--ink);color:transparent;scrollbar-color:var(--field) transparent}
+.nvCode textarea::selection{background:#6397ff55;color:transparent}
+.nvCode .arg{color:#ffc675}.nvCode .key{color:#d4a9ff}.nvCode .fn{color:#83bcff}.nvCode .str{color:#92dbba}.nvCode .note{color:#8c9cb6}
+[data-theme=light] .nvCode .arg{color:#945200}
+[data-theme=light] .nvCode .key{color:#7a37c4}
+[data-theme=light] .nvCode .fn{color:#1857b7}
+[data-theme=light] .nvCode .str{color:#08714d}
+[data-theme=light] .nvCode .note{color:#5c6883}
+.nvConsole .nvHead{border-bottom:1px solid var(--edge);background:var(--panel);flex:none}
+.nvConsole .nvHead>svg{color:var(--b)}
+.nvLogs{padding:6px 14px;overflow:auto;flex:1;min-height:0}
+.nvRow{display:grid;grid-template-columns:68px 42px minmax(0,1fr);gap:12px;align-items:baseline;padding:4px 0;overflow-wrap:anywhere}
+.nvRow time{font:11px ui-monospace,Menlo,monospace;color:var(--muted)}
+.nvRow b{font-weight:500;color:var(--b)}
+.nvRow:is([data-kind=接管],[data-kind=动作]) b{color:#4ebda7}
+.nvRow:is([data-kind=跳过],[data-kind=错误]) b{color:#ec8665}
+@media (forced-colors:active){.park .nvCode pre:not(.nvLines){visibility:hidden}.park .nvCode textarea,#liverWindow .nvCode textarea{color:CanvasText}}
+
+/* Script tabs and line metrics are shared between the two workspaces. */
+.workDesk .nvTop{height:calc(49*var(--unit));min-height:39px;padding:0 calc(14*var(--unit)) 0 0;flex:none;gap:0;font-size:var(--ui)}
+.workDesk .nvTop>.nvFile{font-size:var(--ui);font-weight:550;min-width:60px;max-width:32%;text-align:left;overflow:hidden;display:block;white-space:nowrap;text-overflow:ellipsis}
+.park.workDesk .nvTop>.nvFile,#liverWindow .nvTop>.nvFile{padding:0 12px 0 17px;line-height:calc(49*var(--unit))}
+.park.workDesk .nvTop>:is(button,.nvFile),#liverWindow .nvTop>:is(button,.nvFile){border-radius:0;height:100%;color:var(--muted)}
+.park.workDesk .nvTop>button:not(.nvFile),#liverWindow .nvTop>button:not(.nvFile){padding:0 9px}
+.park.workDesk .nvTop>button.nvPrimary,#liverWindow .nvTop>button.nvPrimary{height:calc(34*var(--unit));border-radius:6px;color:white;padding:0 15px;margin-left:10px}
+.park.workDesk .nvTop>button[aria-label=停止]:disabled,#liverWindow .nvTop>button[aria-label=停止]:disabled{display:none}
+.park.workDesk .nvEditor .nvTop>:nth-child(-n+2),#liverWindow .nvEditor .nvTop>:nth-child(-n+2){box-shadow:inset 0 2px var(--b);background:var(--well);color:var(--ink)}
+.workDesk .nvCrumb{height:calc(44*var(--unit));padding:0 17px;font-size:var(--small);background:var(--well);gap:11px}
+.workDesk .nvCrumb .nvFile{color:var(--ink)}
+.workDesk .nvCrumb :is(svg:not(:first-child)),#liverWindow .nvCrumb svg:not(:first-child){width:12px}
+.workDesk .nvFoot{height:calc(48*var(--unit));padding:0 18px;font-size:var(--small)}
+.workDesk .nvCode{--gutter:calc(57*var(--unit));--line:calc(25*var(--unit));--pad:calc(13*var(--unit))}
+.workDesk .nvCode::before{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(#6299ff22,#6299ff22) 0 calc(var(--pad) + var(--line)*var(--row,0) - var(--off,0px))/100% var(--line) no-repeat}
+.park.workDesk .nvCode :is(pre,textarea),#liverWindow.lvDebug .nvCode :is(pre,textarea){padding:var(--pad);font-size:var(--ui);line-height:var(--line)}
+.nvFind{position:absolute;top:6px;right:16px;background:var(--bar);padding:4px;border:1px solid var(--edge);border-radius:6px;display:flex;align-items:center;gap:4px;max-width:93%;box-shadow:0 4px 12px #0002}
+.nvFind[hidden]{display:none}
+.park .nvFind input,#liverWindow .nvFind input[type=search]{background:var(--field);color:var(--ink);border:none;border-radius:4px;height:29px;padding:5px 8px;min-width:0;width:150px}
+.nvFind small{white-space:nowrap;color:#ec8665}
+@container (max-width:455px){.park.workDesk .nvTop>button:not(.nvFile),#liverWindow .nvTop>button:not(.nvFile){padding:0 5px}.nvTop .nvFile:before{display:none}}

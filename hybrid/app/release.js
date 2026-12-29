@@ -1,6 +1,7 @@
 "use strict";
 // release: functions share the classic-script application scope.
 function releaseTouch() {
+  if (carry?.sidePress) carry.sidePress = carry.sideTap = null;
   fingerDrag = null;
   if (jawDrag?.second?.corner) jawDrag.second.corner.set(0, 0);
   else if (jawDrag?.second) sim.surface.jaw.target = 0;
@@ -40,7 +41,10 @@ function finishTouch(commit) {
     releaseTouch();
     return;
   }
-  if (commit) attachPalms();
+  if (commit) {
+    attachPalms();
+    finishSidePress(drag);
+  }
   release();
 }
 

@@ -84,7 +84,7 @@
   })
  }
  api.notice=(r,reason)=>{
-  if(r===sim&&!api.temporary(r))msg(reason+' · 当前角色进入兼容状态，可在场景面板重新接入',4200)
+  if(r===sim&&!api.temporary(r))msg(reason+' · 当前角色进入兼容状态，可在角色状态中重新接入',4200)
  };
  api.refresh=refresh;refresh()
 })();

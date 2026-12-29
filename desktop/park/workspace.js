@@ -10,6 +10,7 @@ function installWorkspace({button,svg,header,tools,sidebar,dock,sections,cast,gu
  };
  const rail=element('nav','workspaceRail','工作区'),modes=element('div','viewModes','工作区 · Tab');
  const compact=matchMedia('(max-width: 940px)');
+ let autoInspect=true;
  let panel=null,povPanel=null,inspecting=false,latest='left',lastPlayer=player;
  const leftPages={
   scene:[button('sceneSwitch','scene','场景树',()=>open('scene'),true),'场景树',tree],
@@ -20,7 +21,10 @@ function installWorkspace({button,svg,header,tools,sidebar,dock,sections,cast,gu
   trigger.setAttribute('aria-controls',sidebar.id);
   trigger.setAttribute('aria-expanded','false');rail.append(trigger)
  }
- const properties=button('inspectorSwitch','','属性面板',()=>inspect(!inspecting),true);
+ const properties=button('inspectorSwitch','','属性面板',()=>{
+  if(!player&&body.classList.contains('wkSplit')){window.workbench?.open('timeline');inspect(true)}
+  else inspect(!inspecting)
+ },true);
  properties.append(lvIcon('right'));properties.setAttribute('aria-controls',dock.id);tools.append(properties);
  dock.querySelector('.subjectBar').append(button('closeInspector','close','收起属性',()=>inspect(false),true));
  const flight=button('flightMode','','Work',()=>setView(false));
@@ -83,7 +87,12 @@ function installWorkspace({button,svg,header,tools,sidebar,dock,sections,cast,gu
  tree.append(add,undo,thaw);
  function refreshScene(){
   const actors=scene.actors,last=actors.at(-1);
-  empty.hidden=!!(last||scene.props.length||loading||panel||inspecting);
+  const work=body.classList.contains('workDesk'),occupied=!!(last||scene.props.length||scene.platform);
+  if(work&&autoInspect)inspecting=occupied&&!compact.matches&&!window.pad?.direct;
+  rightGrip.hidden=dock.hidden=player||!inspecting;
+  properties.setAttribute('aria-expanded',String(inspecting));
+  const covered=work&&!compact.matches?panel&&panel!=='scene':panel||inspecting;
+  empty.hidden=!!(occupied||loading||covered);
   undo.hidden=!last;undo.disabled=loading;
   if(last){
    const text='撤销放入 · '+(last.model.name||'PMX');
@@ -117,7 +126,7 @@ function installWorkspace({button,svg,header,tools,sidebar,dock,sections,cast,gu
   const tabName=player?'Work':'Explore';
   if($('keyTab').lastChild.nodeValue!==tabName)$('keyTab').lastChild.nodeValue=tabName;
   if(player!==lastPlayer){
-   lastPlayer=player;povPanel=null;layout()
+   lastPlayer=player;povPanel=null;window.workbench?.view();layout()
   }
  }
  function setView(next){
@@ -162,8 +171,7 @@ function installWorkspace({button,svg,header,tools,sidebar,dock,sections,cast,gu
  // Remember each side independently, including while hidden in POV.
  function layout(){
   const key=player?povPanel:panel;
-  rightGrip.hidden=dock.hidden=player||!inspecting;leftGrip.hidden=sidebar.hidden=!key;
-  properties.setAttribute('aria-expanded',String(inspecting));
+  leftGrip.hidden=sidebar.hidden=!key;
   for(const [page,[b]] of Object.entries(leftPages))b.setAttribute('aria-expanded',String(page===key));
   if(key&&sidebar.dataset.page!==key){
    const [trigger,title,page]=leftPages[key];
@@ -182,7 +190,13 @@ function installWorkspace({button,svg,header,tools,sidebar,dock,sections,cast,gu
   layout();focusStage();
   if(player&&reenter)window.povMouse.enter();hints('')
  }
+ function closeLibrary(){
+  if(player||window.pad?.direct){close();return}
+  if(panel!=='cast')return;
+  if(compact.matches)close();else open('scene')
+ }
  function open(key){
+  if(!player&&body.classList.contains('wkSplit'))window.workbench?.open('timeline');
   const prior=player?povPanel:panel;
   if(prior===key){close(true);return}
   rightTouch.stop();body.classList.remove('clean');
@@ -191,22 +205,23 @@ function installWorkspace({button,svg,header,tools,sidebar,dock,sections,cast,gu
    if(carry||!$('holdMenu').hidden)return;
    povPanel=key;window.povMouse.leave();held.clear();release();updateState()
   }else{
-   if(compact.matches)inspecting=false;
+   if(compact.matches||window.pad?.direct)inspecting=false;
    latest='left';panel=key
   }
   layout();focusStage();hints('')
  }
  function inspect(on){
-  if(on&&compact.matches)close();
-  inspecting=on;latest='right';layout();focusStage()
+  if(on&&(compact.matches||window.pad?.direct))close();
+  autoInspect=false;inspecting=on;latest='right';layout();focusStage()
  }
  compact.addEventListener('change',()=>{
   if(compact.matches&&inspecting&&panel){
    if(latest==='right')panel=null;else inspecting=false;
-   layout()
   }
+  layout()
  });
  function escape(){
+  if(window.explore?.cancel())return;
   if(body.classList.contains('clean'))toggleHUD();
   else if(!$('holdMenu').hidden){closeHolds();focusStage()}
   else if(drag||pointer||orbit||fingerDrag||jawDrag||rightTouch.held||seeking){release();updateState()}
@@ -249,5 +264,5 @@ function installWorkspace({button,svg,header,tools,sidebar,dock,sections,cast,gu
  document.addEventListener('focusin',e=>{
   if(e.target!==stage)held.clear();
  });
- layout();return {sync,hints,open,close,refreshScene,get povPanel(){return povPanel}}
+ layout();return {sync,hints,open,close,closeLibrary,inspect,refreshScene,get povPanel(){return povPanel}}
 }

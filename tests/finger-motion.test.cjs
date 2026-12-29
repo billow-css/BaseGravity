@@ -133,3 +133,26 @@ test('thumb opposition retains simultaneous extension and lateral rotation',asyn
  assert.deepEqual(r.hands.reference(f,keys,1),r.hands.reference(f,{'左親指0':{q:q.map(x=>-x)}},1));
  assert.ok(track(r,f,keys,{range:.4,weight:1})[0]<17)
 });
+
+test('scene files reopen both legacy finger rows and current joint playback',async()=>{
+ const valid=new Function('window',read('desktop/scene')+'\nreturn validSceneFingers')({});
+ const r=await hands(true),digits=r.hands.digits;
+ const angles=digits[0].parts.map((_,i)=>[.1,i*.05,0]);
+ digits[0].play={weight:.75,angles};
+ const state=JSON.parse(JSON.stringify(r.snapshot()));
+ assert.ok(valid(state.fingers)&&valid(state.fingers,digits));
+ r.hands.reset();r.restore(state);
+ assert.deepEqual(digits[0].play,{weight:.75,angles});
+ const legacy=state.fingers.map(f=>f.slice(0,5));
+ assert.ok(valid(legacy,digits));
+ r.restore({...state,fingers:legacy});
+ assert.equal(digits[0].play,null);
+ assert.ok(valid([],[]));
+ const row=legacy[0];
+ for(const play of [{weight:'1',angles},{weight:1,angles:[[0,0,NaN]]},{weight:1,angles:[]},{weight:1,angles:[[0,0]]},{}]){
+  assert.equal(valid([[...row,play]]),false)
+ }
+ assert.equal(valid(state.fingers,digits.slice(1)),false);
+ state.fingers[0][5].angles.pop();
+ assert.equal(valid(state.fingers,digits),false)
+});

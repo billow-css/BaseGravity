@@ -21,6 +21,7 @@ function hybridSurface(model,rig,images=[],alphaMasks=null){
   const name=(m.label+' '+(m.english||'')).normalize('NFKC');
   if(/inner|underwear|undershirt|衬衫|襯衫|内衣|下着|インナー/i.test(name))return 2;
   if(/jacket|pant|trunks|pocket|口袋|裤袋|ポケット|ショートパンツ|パンツ|短パン|hood|vest|topzip|scarf|cloth|dress|ワンピース|skirt|coat|shorts|trouser|sleeve|sweater|uniform|outfit|blouse|sock|stocking|tights|garment|衣|服|袖|裙|裤|褲|袜|襪|布料|スカート|マフラー|ズボン|タイツ|ジャケット|コート|セーター|ソックス|上着/i.test(name))return 3;
+  if(/外套/.test(name))return 3;
   if(/shirt|シャツ/i.test(name))return 2;
   if(/skin|body|肌|素体|素體|身体|身體|皮肤|皮膚|ボディ/i.test(name))return 1;
   if(/hair|face|eye|lip|mouth|tooth|teeth|tongue|lash|brow|horn|wing|tail|paw|claw|shoe|boot|glove|glass|mask|emo[-_]|emotion|髪|髮|头发|顔|脸|眼|瞳|睫|眉|口|歯|舌|肉球|肉垫|肉墊|掌垫|足裏|手套|手袋|鞋|靴|尻尾|尾巴/i.test(name))return 0;
@@ -125,7 +126,7 @@ function hybridSurface(model,rig,images=[],alphaMasks=null){
  }
  const kernel=typeof createSurfaceKernel==='function'
   ?createSurfaceKernel(model,covered,material,rig.skin().length,
-    {heads,links,to,headMask,layerMask,nodes,edges,smooth,clothIds,looseIds,sewn,owner,guards,garmentKind,fur,points:rig.P||[],capsules:rig.capsules}):null;
+    {heads,links,to,headMask,layerMask,layers,contactLayers,nodes,edges,smooth,clothIds,looseIds,sewn,owner,guards,garmentKind,guardCode,fur,points:rig.P||[],capsules:rig.capsules}):null;
  if(kernel){covered.length=0;smooth.length=0}
  function compressFur(){
   if(kernel)return kernel.compress(base,out);
@@ -200,7 +201,10 @@ function hybridSurface(model,rig,images=[],alphaMasks=null){
  let pose,hook=null,second=null,trail=[],tick=0,residual=0;
 // #include "surface/contacts.js"
 // #include "surface/display.js"
- return {backend:kernel?"wasm":"portable",captureDynamics,applyDynamics,acceptFrame,alphaMasks:mask,renderLayers:layers,contactBends,inspectField,configureFields,get fieldKeys(){return [...customFields.keys()]},setPreset,get presetName(){return presetName},needsDisplay,get outputVersion(){return outputVersion},get matrices(){return pose},get poseVersion(){return poseVersion},settings,out,base,jaw,corners,upper,handles,faceRegion,channelLabel:key=>model.expressionCatalog?.find(m=>m.slot===key)?.label,onHead,petTarget,get posing(){return morphs.some(shape=>shape.moving)},floorContacts,pick,pt,patch,support,nudge,stroke,start,slide,bindGrab,bindSecond,dropOne,end,advance,sync,display,reset,
+ return {nerveMorph(rows){
+   if(!rows?.length||rows.length>32000||rows.some(([i])=>!headMask[i]))return null;
+   return makeMorph(rows,.105)
+  },backend:kernel?"wasm":"portable",captureDynamics,applyDynamics,acceptFrame,alphaMasks:mask,renderLayers:layers,contactBends,inspectField,configureFields,get fieldKeys(){return [...customFields.keys()]},setPreset,get presetName(){return presetName},needsDisplay,get outputVersion(){return outputVersion},get matrices(){return pose},get poseVersion(){return poseVersion},settings,out,base,jaw,corners,upper,handles,faceRegion,channelLabel:key=>model.expressionCatalog?.find(m=>m.slot===key)?.label,onHead,petTarget,get posing(){return morphs.some(shape=>shape.moving)},floorContacts,pick,pt,patch,support,nudge,stroke,start,slide,bindGrab,bindSecond,dropOne,end,advance,sync,display,reset,
   get residual(){return residual},get compression(){return hook?.x||Math.max(0,...trail.map(c=>c.x))},get hook(){return hook},get active(){return !!hook||trail.length>0},get clothCount(){return nodes.length},get clothMass(){return nodes.reduce((sum,node)=>sum+node.mass,0)},get tick(){return tick}}
 }
 

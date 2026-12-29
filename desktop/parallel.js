@@ -157,7 +157,7 @@ function createRigPool(){
  }
  function start(actors,active,props,platform,steps,g,dt=steps/120){
   if(disabled)return null;
-  const eligible=actors.filter(({r})=>r!==active&&!(r.useWorld&&r.drive.enabled)&&!r.action?.clip&&!r.statue&&!r.pose.fixed.size&&!r.surface.hook);
+  const eligible=actors.filter(({r})=>r!==active&&!r.extensions.nerveOwner&&!(r.useWorld&&r.drive.enabled)&&!r.action?.clip&&!r.statue&&!r.pose.fixed.size&&!r.surface.hook);
   if(!eligible.length)return null;
   const groups=Array.from({length:Math.min(max,eligible.length)},()=>[]);
   try{while(lanes.length<groups.length)create()}catch(e){disable(e);return null}

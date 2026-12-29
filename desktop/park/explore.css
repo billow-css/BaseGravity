@@ -1,0 +1,41 @@
+/* Desktop only. Keep the same controls, clocks and labels in both workspaces. */
+.park.exploreDesktop.povMode #transportShelf{position:relative;grid-template-columns:1fr}
+.park.workDesk.povMode #worldControls{grid-area:auto;left:0;bottom:100%}
+.park.exploreDesktop.povMode #exploreKeys{grid-area:1/1;min-height:44px;padding:6px 20px;gap:clamp(12px,2vw,32px);font-size:13px;color:var(--ink)}
+.park.exploreDesktop #exploreKeys #mouseHint{order:1;color:var(--muted)}
+.park.exploreDesktop #exploreKeys button{order:2}
+.park.exploreDesktop #exploreKeys kbd{display:inline-block;min-width:25px;text-align:center;border:1px solid var(--edge);border-radius:5px;padding:4px 7px;line-height:1.15;font-family:inherit;font-size:12px;font-weight:550}
+.park.exploreDesktop #exploreKeys.handActive #keyG{display:none}
+.park.workDesk.povMode header>#viewportTools{margin-left:auto;gap:5px}
+.park.workDesk.povMode header>#viewportTools+.tools{margin-left:0}
+@media(max-width:1260px){
+ .park.workDesk.povMode #worldStatus{display:none}
+}
+#exploreHUD{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden;user-select:none;font-size:14px;line-height:1.4;color:#fff;--glass:#1b2331f2;--blue:#467afa}
+body:not(.povMode) #exploreHUD,.clean #exploreHUD,#exploreHUD [hidden],.clean #stage #reticle,.gestureOpen #reticle{display:none!important}
+#exploreHUD svg{display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;width:23px;height:23px;flex:none}
+#reticle.overPalm{background:#99c3ff;box-shadow:0 0 0 3px #407ef4}
+#reticle.overPalm:after{border-color:#cce3ff}
+#reticle.handLinked{background:#ffd386;box-shadow:0 0 0 2px #754b2499}
+#reticle.handLinked:after{border-color:#ffd386}
+#gestureShade{position:absolute;inset:0;background:#121d313d;container-type:size}
+#gestureWheel{--size:min(440px,52cqw,71cqh);position:absolute;left:68%;top:50%;width:var(--size);aspect-ratio:1;transform:translate(-50%,-50%);filter:drop-shadow(0 6px 14px #0b152a20)}
+#gestureWheel.onLeft{left:32%}
+#gestureChoice,.gestureOption{position:absolute;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;font-size:clamp(12px,1.3vw,16px);font-weight:500}
+.gestureOption{inset:0;border-radius:50%;padding-bottom:66%;background:var(--glass);clip-path:polygon(0 0,100% 0,100% 1%,50% 49%,0 1%)}
+.gestureOption:nth-child(2){padding:0 0 0 66%;clip-path:polygon(100% 0,100% 100%,99% 100%,51% 50%,99% 0)}
+.gestureOption:nth-child(3){padding:66% 0 0;clip-path:polygon(0 100%,100% 100%,100% 99%,50% 51%,0 99%)}
+.gestureOption:nth-child(4){padding:0 66% 0 0;clip-path:polygon(0 0,0 100%,1% 100%,49% 50%,1% 0)}
+#exploreHUD .gestureOption svg{width:clamp(20px,4.6cqh,34px);height:auto;color:#c4dbff}
+.gestureOption.picked{background:var(--blue);transform:scale(1.04)}
+#exploreHUD .gestureOption.picked svg{color:white}
+.gestureOption.blocked{opacity:.52}
+#gestureChoice{inset:30%;border-radius:50%;background:#1b2434;box-shadow:0 0 0 5px #101a28cc;color:#c1d7ff;font-size:clamp(12px,1.25vw,15px)}
+#gestureChoice strong{max-width:85%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:1.28em;color:#fff}
+@media(max-width:960px){
+ .park.exploreDesktop.povMode #exploreKeys{padding-inline:10px;gap:12px;font-size:12px}
+ #gestureWheel,#gestureWheel.onLeft{left:50%;--size:min(78cqw,65cqh,375px)}
+}
+@media(max-width:680px){
+ .park.exploreDesktop.povMode #exploreKeys #keyGesture{display:none}
+}

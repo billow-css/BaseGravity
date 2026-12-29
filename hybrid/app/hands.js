@@ -22,14 +22,14 @@ function canLead() {
   );
 }
 
-function handUnderCursor(view, x, y) {
+function handUnderCursor(view, x, y, rig = sim) {
   let best = null;
-  for (const arm of sim.limits) {
+  for (const arm of rig.limits) {
     if (
       arm.isLeg ||
       drag?.arms?.includes(arm) ||
-      sim.pose.fixed.has(arm.c) ||
-      sim.pose.fixed.has(arm.d)
+      rig.pose.fixed.has(arm.c) ||
+      rig.pose.fixed.has(arm.d)
     )
       continue;
     function segment(a, b, ra, rb) {
@@ -55,7 +55,7 @@ function handUnderCursor(view, x, y) {
         best = { arm, score, depth };
     }
     segment(arm.c.p, arm.d.p, arm.c.radius, arm.d.radius);
-    for (const f of sim.hands?.digits || [])
+    for (const f of rig.hands?.digits || [])
       if (f.hand === arm.d) {
         for (const part of f.parts) segment(part.p, part.q, 0.022, 0.017);
       }
@@ -63,13 +63,41 @@ function handUnderCursor(view, x, y) {
   return best?.arm;
 }
 
+// While reaching through clothing, keep the nearest projected hand. Only a
+// click can change the active character. A second hand belongs to that rig.
+function aimedHand(view, x, y) {
+  let result, depth = Infinity;
+  const cast = window.castScene;
+  if (!drag && !carry && cast?.actors.length > 1 && window.povMouse?.active) {
+    for (const actor of cast.actors) {
+      if (actor.r.statue) continue;
+      const arm = handUnderCursor(view, x, y, actor.r);
+      if (!arm) continue;
+      const z = view.project(arm.d.p)[2];
+      if (z > 0 && z < depth) {
+        result = { actor, arm, r: actor.r };
+        depth = z;
+      }
+    }
+    return result;
+  }
+  const arm = handUnderCursor(view, x, y);
+  if (arm) return { arm, r: sim };
+}
+
 function nearHands() {
   if (!seeking || pointer || fingerDrag || drag?.pair || (!drag && !canLead()))
     return false;
   const view = camera(),
     [x, y] = cursor || [stage.clientWidth / 2, stage.clientHeight / 2];
-  const arm = handUnderCursor(view, x, y);
-  if (!arm) return false;
+  const hit = aimedHand(view, x, y);
+  if (!hit) return false;
+  const { arm } = hit;
+  if (hit.r !== sim) {
+    window.castScene.activate(hit.actor);
+    seeking = true;
+    cursor = [x, y];
+  }
   if (!drag) {
     const other = sim.limits.find((t) => !t.isLeg && t !== arm);
     const sign = dot(sub(arm.a.p, other.a.p), view.rightV) < 0 ? -1 : 1;
@@ -80,6 +108,7 @@ function nearHands() {
       arms: [arm],
       other,
       sign,
+      sideTilt: sideTouchReady() ? carry.tilt : 0,
       since: now,
       aim: [x, y],
     };

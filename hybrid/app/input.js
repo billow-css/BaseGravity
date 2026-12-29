@@ -84,6 +84,7 @@ stage.onpointerdown = (e) => {
     }
     // Keep the original contact for the entire gesture, even if the body moves.
     const a = targetPart(x, y, hit, c.s);
+    beginSidePress(hit, c, digit);
     const selected = !held.has(turnCode) && mouthTarget(x, y, hit);
     c.faceControl = !!selected;
     pointer = {
@@ -353,7 +354,7 @@ new ResizeObserver(() => {
   dirty = true;
   if (!desktopMode || !gpu || !cam || window.studio?.editing) return;
   const w = stage.clientWidth, h = stage.clientHeight;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, window.pad?.maxDpr ?? 2);
   if (w && h && (cam.w !== w || cam.h !== h ||
       ov.width !== Math.round(w*dpr) || ov.height !== Math.round(h*dpr))) {
     draw();

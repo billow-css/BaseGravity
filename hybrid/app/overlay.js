@@ -107,13 +107,13 @@ function overlay() {
   for (const a of sim.pose.locks.keys()) spot(a, 6, "#e19721", "white");
   if (seeking && !drag?.pair && !pointer && !fingerDrag) {
     const [x, y] = cursor || [stage.clientWidth / 2, stage.clientHeight / 2];
-    const target = handUnderCursor(cam, x, y);
-    for (const arm of sim.limits) {
+    const hit = aimedHand(cam, x, y), target = hit?.arm, rig = hit?.r || sim;
+    for (const arm of rig.limits) {
       if (
         arm.isLeg ||
         drag?.arms?.includes(arm) ||
-        sim.pose.fixed.has(arm.c) ||
-        sim.pose.fixed.has(arm.d)
+        rig.pose.fixed.has(arm.c) ||
+        rig.pose.fixed.has(arm.d)
       )
         continue;
       const [u, v, z] = cam.project(mid(arm.c.p, arm.d.p));

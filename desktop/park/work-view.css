@@ -1,0 +1,104 @@
+/* OpenPencil 01 and 02. Desktop columns use the 1600 × 1000 artboard proportions. */
+.workDesk{--unit:clamp(.8px,min(.0625vw,.1vh),1px);--small:clamp(11px,1.2vh,12px);--ui:clamp(12px,1.4vh,14px);--separator:#14161b}
+.workDesk[data-theme=dark]{--bar:#1c1f25;--edge:#363a43;--panel:#22252c;--well:#181b21;--field:#30343d;--ink:#f2f4fa;--muted:#9fa8ba;--b:#83afff;--cta:#487cf5;--selection:#2f456c;--selectedInk:#d9e7ff}
+.workDesk[data-theme=light]{--separator:var(--edge)}
+.park.workDesk:not(.clean){--strip:calc(var(--unit)*60)}
+.park.workDesk:not(.povMode){--tools:0px;--side:clamp(220px,17.25vw,352px);--rail:clamp(266px,18.75vw,358px);--foot:calc(var(--unit)*30)}
+.park.workDesk:not(.povMode,.clean) main{bottom:var(--foot)}
+.park.workDesk header{display:flex;gap:clamp(14px,1.45vw,26px);padding:0 1.25vw;background:var(--bar);border-bottom:1px solid var(--separator);font-size:var(--ui)}
+.park.workDesk #readout,.park.workDesk:not(.povMode) :is(#workspaceRail,#worldStatus),
+.workDesk.povMode :is(.wkOnly,.wkStageUI,.wkFooter),.workDesk.clean :is(.wkFooter,.wkStageUI){display:none!important}
+.park.workDesk .brand{font-size:clamp(15px,1.1vw,17px);padding-right:1.7vw;border-right:1px solid var(--edge);margin-right:0}
+.park.workDesk .brand svg{width:24px;height:24px;flex:none}
+.park.workDesk #viewModes button{display:flex;align-items:center;justify-content:center;gap:8px;height:calc(32*var(--unit));width:calc(101*var(--unit));font-size:var(--ui);padding-inline:0}
+.park.workDesk .tools{margin-left:auto;gap:3px}
+.park.workDesk .tools>button:where(:not(#quick)){height:calc(36*var(--unit));width:calc(36*var(--unit));background:none;color:var(--ink)}
+.park.workDesk .tools button:enabled:hover,.park.workDesk .wkSceneTitle:hover{background:var(--hover)}
+.park.workDesk header button svg,.park.workDesk .tools button svg{width:18px;height:18px;stroke-width:2}
+.park.workDesk .tools>button:disabled{color:var(--muted);opacity:.54}
+.park.workDesk .tools>button:is([aria-pressed=true],[aria-expanded=true]){color:var(--b)}
+.park.workDesk #viewModes button[aria-pressed=true]{font-weight:600}
+.park.workDesk .wkSceneTitle span{overflow:hidden;text-overflow:ellipsis}
+.park.workDesk .wkSceneTitle svg:last-child{width:14px}
+.park.workDesk .wkTransform [data-icon=mouse]{fill:currentColor;stroke-width:1}
+.park.workDesk .wkTabs button svg,.park.workDesk .wkGlass button svg,.park.workDesk #viewportTools button svg{stroke-width:2}
+.park.workDesk:not(.povMode) .tools #wkScene{margin-left:12px}
+.park.workDesk:not(.povMode) .tools #wkExport{display:flex;width:auto;background:var(--cta);font-size:var(--ui);color:#fff;gap:9px;border-radius:7px;padding:0 12px;margin-left:1.2vw}
+.park.workDesk .tools #wkExport .lvIcon:last-child{width:14px}
+.park.workDesk .wkSceneTitle{display:flex;align-items:center;gap:9px;position:absolute;left:50%;transform:translateX(-50%);padding:7px 11px;max-width:23vw;overflow:hidden;background:none;color:var(--ink);font-size:var(--ui);white-space:nowrap;box-shadow:none;border:0}
+.park.workDesk .wkSceneTitle svg{color:var(--muted)}
+.park .deskMenu,#liverWindow .deskMenu{position:fixed;z-index:70;display:grid;min-width:145px;padding:5px;background:var(--panel);color:var(--ink);border-radius:9px;box-shadow:0 10px 38px #03050c42;border:1px solid var(--edge);overflow:auto;max-height:55vh}
+.park .deskMenu>button,#liverWindow .deskMenu button{display:flex;align-items:center;justify-content:flex-start;gap:9px;border:0;padding:7px 11px;background:transparent;color:var(--ink);box-shadow:none;white-space:nowrap;font-size:13px;overflow:hidden;max-width:220px;min-height:32px;width:100%}
+.park .deskMenu>button:hover,#liverWindow .deskMenu button:hover{background:var(--selection)}
+.park.workDesk:not(.povMode) .tools .deskMenu>button{width:100%}
+.park .deskMenu #viewportTools{border-top:1px solid var(--edge);margin-top:5px;padding-top:5px}
+.park .deskMenu #viewportTools button{justify-content:center;padding:0;width:27px}
+.wkStageUI{grid-area:1/3;position:relative;z-index:2;min-width:0;min-height:0;pointer-events:none;container-type:size}
+.wkSplit .wkStageUI{grid-area:2/3}
+.wkStageUI>canvas,.wkDragView{position:absolute;inset:0;width:100%;height:100%}
+.wkDragView,.wkStageUI .deskMenu,.wkStageUI .wkGlass{pointer-events:auto}
+.park.workDesk #worldControls,.wkStageUI .wkGlass,.park .wkStageUI button.wkGlass{
+ display:flex;align-items:center;gap:3px;position:absolute;background:#222731f5;border:1px solid #ffffff26;box-shadow:0 3px 10px #0e1e3326;
+ color:#f2f4fa;border-radius:calc(var(--unit)*9);padding:3px;z-index:2
+}
+.park .wkStageUI button.wkGlass{left:calc(20*var(--unit));top:calc(20*var(--unit));height:calc(36*var(--unit));padding:0 11px;gap:8px;font-size:var(--ui)}
+.wkStageUI button.wkGlass svg:last-child{width:14px}
+.wkStageUI .wkTransform{left:calc(20*var(--unit));top:50%;transform:translateY(-50%);flex-direction:column;padding:6px;gap:6px}
+.park .wkGlass button{display:grid;place-content:center;width:calc(34*var(--unit));height:calc(34*var(--unit));padding:0;box-shadow:none;border:none;background:transparent;color:#e0e5ef;border-radius:6px}
+.park .wkGlass button[aria-pressed=true]:enabled{color:#91baff}
+.park .wkGlass button:enabled:hover{background:#ffffff22}
+.park .wkTransform button[aria-pressed=true]:enabled{background:#497df6;color:white}
+.park .wkGlass button svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;fill:none}
+.park .wkTransform button svg{width:19px;height:19px}
+.park .wkTransform button:last-child{margin-top:6px}
+.park .wkDisplay{right:calc(20*var(--unit));bottom:calc(20*var(--unit));height:calc(38*var(--unit));padding-inline:7px}
+.park .wkDisplay #capture{margin-left:8px}
+.park.workDesk:not(.povMode) #worldControls{position:relative}
+.park.workDesk #worldControls{z-index:3;margin:calc(20*var(--unit));height:calc(38*var(--unit));padding:0 7px 0 14px}
+.park.workDesk #worldControls :is(button,#simInfo,#time){font-size:calc(var(--ui) - 1px);font-weight:500;background:transparent;color:#edf4ff}
+.park.workDesk #worldControls button:enabled:hover{background:#ffffff20}
+.park.workDesk #worldControls #do-reset:enabled:hover{color:#ff918e}
+.park.workDesk #worldControls #do-play svg{width:16px}
+.park.workDesk:not(.povMode) #stage>.viewportFPS{display:none}
+.park.workDesk:not(.povMode) #stage{background:#e1e9f3}
+.wkFooter,.bhStatus{display:flex;align-items:center;gap:16px;height:var(--foot);font-size:var(--small);padding:0 16px;background:var(--well);border-top:1px solid var(--separator);color:var(--muted)}
+.wkFooter{position:fixed;inset:auto 0 0;z-index:3}
+.wkFooter span,.park .wkFooter button,.bhStatus span{display:flex;align-items:center;gap:10px;white-space:nowrap;font-size:inherit}
+.wkFooter span+span,.bhStatus span+span{border-left:1px solid var(--edge);padding-left:16px}
+.wkFooter span:first-child svg{color:#60d9bd}
+.wkFooter span:nth-child(3) svg{color:#f8c67a}
+.wkFooter span[data-ready]:before,.wkLamp:before,.wkStatusCount:before,.bhLive:before,.wkStatus:before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--muted)}
+.wkFooter span[data-ready=true]:before,.wkLamp[data-active=true]:before,.wkStatusCount:before,.bhLive[data-on=true]:before,.wkStatus[data-ready=true]:before{background:#60d9bd}
+.park .wkFooter button{background:none;color:inherit;box-shadow:none;border:none;padding:2px}
+.park .wkFooter button:first-of-type{margin-left:auto}
+.wkFooter small{font:inherit;font-family:ui-monospace,monospace}
+.park .wkFooter button:hover{color:var(--b)}
+@container (max-width:510px){.park .wkDisplay{right:7px}.park .wkGlass button{width:22px}.park .wkDisplay #capture{margin-left:0}}
+@container (max-height:350px){.park .wkTransform{gap:2px;padding:3px!important}.park .wkTransform button{height:25px}}
+@container (max-width:360px) or (max-height:270px){.park .wkTransform{display:none}}
+@media (max-width:1100px){
+ .park.workDesk .tools>button:where(:not(#quick)){width:27px}
+ .park.workDesk .wkSceneTitle{max-width:18vw}
+ .park.workDesk:not(.povMode) .tools #wkExport{padding:0 7px}
+ .park.workDesk #worldControls{margin:10px;padding-inline:7px}
+ .park .wkDisplay{bottom:10px}
+}
+@container (max-width:410px){.park .wkDisplay{bottom:60px}}
+@media(max-width:930px){
+ .park.workDesk .brand div,.park.workDesk:not(.povMode) .tools>button.wkOnly,.wkFooter span:nth-child(3){display:none}
+ .park.workDesk .wkSceneTitle{position:static;transform:none;max-width:20vw}
+ .park.workDesk header{display:flex;gap:8px}
+ .park.workDesk:not(.povMode) .tools #wkScene{display:flex;margin-left:0}
+}
+@media(max-width:660px){
+ .park.workDesk header{padding:0 6px;gap:4px}
+ .park.workDesk .brand{display:flex;padding-right:6px}
+ .park.workDesk .brand svg{width:16px;height:16px}
+ .park.workDesk #viewModes button{width:63px;font-size:11px}
+ .park.workDesk #viewModes .lvIcon,.wkFooter button:last-child,.park.workDesk:not(.povMode) .tools #wkExport{display:none}
+ .park.workDesk .wkSceneTitle{padding-inline:5px;gap:0}
+ .park.workDesk .wkSceneTitle span{display:none}
+ .park.workDesk .wkSceneTitle svg:last-child{display:none}
+ .wkFooter{gap:7px;padding:0 6px}
+ .wkFooter span+span{padding-left:6px}
+}

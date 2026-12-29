@@ -134,6 +134,16 @@ function updateGrip(dt = 0) {
         if (follow) d.shift = mul(d.shift, Math.exp(-dt * 6));
         d.target = add(d.target, view.move(d.shift[0], d.shift[1], depth));
       }
+      // Answer a single offered hand through the existing grip. Do not
+      // add another constraint, move the viewer or fight a manual offset.
+      if (drag.sideTilt && !drag.pair && !pointer && !fingerDrag && !d.shift &&
+          sideTouchReady() && carry.tilt === drag.sideTilt) {
+        const age = now - d.since;
+        const pulse = carryBlend(.28, .94, age) * (1 - carryBlend(1.25, 2.15, age));
+        const delta = sub(sim.trunk.chest.p, d.target);
+        const gain = Math.min(.42, .10 / (len(delta) || 1));
+        d.target = add(d.target, mul(delta, pulse * gain * clamp(sim.drive.strength, 0, 1)));
+      }
       if (carry && !carry.lying) {
         // Bring dangling hands around the ribs before drawing them inward.
         const cradle = carry.style === "cradle";

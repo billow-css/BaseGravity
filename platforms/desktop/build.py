@@ -13,7 +13,7 @@ portable = module_from_spec(spec)
 spec.loader.exec_module(portable)
 
 
-def workspace():
+def workspace(write=True):
     versions = json.loads((HERE.parent / 'versions.json').read_bytes())
     for name, digest in versions['sha256'].items():
         if sha256((ROOT / 'desktop' / name).read_bytes()).hexdigest() != digest:
@@ -27,8 +27,9 @@ def workspace():
     files = {p: (ROOT / p).read_bytes() for p in paths}
     files['index.html'] = page
     html = portable.standalone(files)
-    DIST.mkdir(exist_ok=True)
-    (DIST / 'workspace.html').write_bytes(html)
+    if write:
+        DIST.mkdir(exist_ok=True)
+        (DIST / 'workspace.html').write_bytes(html)
     return versions, html.decode()
 
 

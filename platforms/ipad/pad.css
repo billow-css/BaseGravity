@@ -1,0 +1,134 @@
+/* The stage and the transparent control plane occupy the very same grid cell. */
+html,body.tablet {overscroll-behavior:none;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body.tablet {
+ --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
+ --safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);
+ --strip:calc(52px + var(--safe-t));--pad-edge:14px;--tap:46px;
+ -webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation
+}
+.tablet [hidden],.tablet.park [hidden],.tablet.park #padUI [hidden],.tablet.park #exploreKeys [hidden],
+.tablet.park #transportShelf [hidden],.tablet.park #displayPanel[hidden] {display:none!important}
+.tablet input:not([type=range]),.tablet textarea {-webkit-user-select:text}
+.tablet #stage,.tablet #padUI,.tablet #lvOverlay,.tablet #vmdTime,.tablet button,.tablet input[type=range] {touch-action:none}
+.tablet.park header {
+ display:flex;position:fixed;inset:0 0 auto;height:var(--strip);gap:8px;
+ padding:var(--safe-t) calc(var(--safe-r) + 12px) 0 calc(var(--safe-l) + 12px);
+ background:var(--bar);align-items:center
+}
+.tablet.park :is(#readout,#full,#workspaceRail,.resizeGrip,#emptyScene kbd,#reticle,#mouseHint) {display:none!important}
+.tablet.park header #viewModes {margin:0;flex:none;align-self:stretch;align-items:flex-end}
+.tablet.park header #viewModes button {height:45px;min-width:70px;padding-inline:13px;font-size:14px}
+.tablet.park header #worldStatus {margin:0;padding:0 4px;max-width:145px;overflow:hidden}
+.tablet.park header #padNav {margin-left:auto;display:flex;align-items:center;gap:3px}
+.tablet.park header .tools {gap:3px;margin:0;border-left:1px solid var(--edge);padding-left:8px}
+.tablet.park :is(#padNav,.tools,#viewportTools,#displayPanel) button,
+.tablet.park #padUI button,.tablet.park #exploreKeys button {
+ display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:42px;width:auto;height:42px;
+ padding:0 8px;margin:0;font:500 13px -apple-system,sans-serif;border:0;border-radius:8px;
+ background:transparent;box-shadow:none;color:var(--ink);transition:background .1s
+}
+.tablet.park :is(#padNav,.tools,#viewportTools,#displayPanel,#padUI) svg {
+ flex:none;width:20px;height:20px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round
+}
+.tablet.park #padNav #roster {background:var(--field)}
+.tablet.park :is(#padNav,.tools,#viewportTools,#displayPanel,#padUI,#exploreKeys) button:is([aria-pressed=true],[aria-expanded=true],:active):enabled,
+.tablet.park #padNav #roster[aria-expanded=true]{background:var(--selection);color:var(--selectedInk)}
+.tablet.park #recordView[aria-pressed=true]{color:#f25b56;background:#ef52591c}
+.tablet.park #padNav button:disabled {opacity:.4}
+.tablet.park #displayPanel {
+ display:flex;align-items:center;position:fixed;z-index:80;right:calc(12px + var(--safe-r));top:calc(var(--strip) + 6px);
+ padding:6px;border:1px solid var(--edge);border-radius:12px;box-shadow:0 8px 25px #0002;background:var(--bar);max-width:95vw
+}
+.tablet.park #displayPanel #viewportTools {display:flex;flex-wrap:wrap;flex-shrink:1;gap:3px}
+.tablet.park main {inset:var(--strip) var(--safe-r) 0 var(--safe-l);grid-template-columns:0 0 minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) auto}
+.tablet.park.clean main {inset:0}
+.tablet.park.clean :is(#padUI,#displayPanel){display:none!important}
+.tablet.park.clean #restore {display:flex;top:calc(10px + var(--safe-t));height:44px;width:44px}
+.tablet.park main>:is(#utility,#inspector) {
+ position:static;inset:auto;grid-column:4;grid-row:1;min-height:0;width:clamp(306px,30vw,368px);
+ max-width:min(84vw,400px);max-height:none;border:0;border-left:1px solid var(--edge);box-shadow:none;
+ touch-action:pan-y;overflow-y:auto;-webkit-overflow-scrolling:touch
+}
+.tablet.park :is(#inspector,#utility,#actorMenu) button{min-height:36px}
+.tablet.park :is(#inspector,#utility) :is(input[type=range],select){min-height:32px}
+.tablet.park #padPresets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding-bottom:15px}
+.tablet.park #padPresets small{color:var(--muted);grid-column:1/-1}
+.tablet.park #padPresets button{color:var(--selectedInk);background:var(--selection);height:43px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tablet.park #padSettings {padding-bottom:14px;border-bottom:1px solid var(--edge);margin-bottom:16px}
+.tablet.park #padSettings label {min-height:38px}
+.tablet.park #padGuide p {line-height:1.8;margin-bottom:10px}
+.tablet.park #openAssets{min-height:49px;font-size:15px}
+.tablet.park #emptyScene small {font-size:12px}
+.tablet.park #padUI {
+ grid-area:1/3;position:relative;min-width:0;min-height:0;pointer-events:none;z-index:3;
+ --plaque:color-mix(in srgb,var(--bar) 91%,transparent);container-type:size
+}
+#padUI>* {position:absolute;pointer-events:auto}
+#padUI :is(#padActions,#padMotion,#lookPad,#distanceControls,#padDepth) {
+ background:var(--plaque);border:1px solid var(--edge);border-radius:13px;padding:4px;
+ box-shadow:0 3px 12px #1624330d
+}
+#padUI #padActions {top:var(--pad-edge);left:var(--pad-edge);display:grid;gap:2px}
+.tablet.park #padUI button {width:var(--tap);height:var(--tap);padding:0;flex-direction:column;gap:2px;font-size:10px;letter-spacing:.35px}
+.tablet.park #padUI #lookPad {right:var(--pad-edge);bottom:calc(var(--pad-edge) + 32px);width:68px;height:68px;border-radius:50%}
+#padUI #stick {
+ left:var(--pad-edge);bottom:var(--pad-edge);width:116px;height:116px;display:grid;place-items:center;border-radius:50%;
+ border:1px solid color-mix(in srgb,var(--muted) 24%,transparent);background:color-mix(in srgb,var(--field) 62%,transparent)
+}
+#stick i {width:46px;height:46px;border-radius:50%;background:var(--plaque);border:1px solid var(--edge);box-shadow:0 1px 5px #0001;pointer-events:none}
+#padUI #padMotion {left:calc(131px + var(--pad-edge));bottom:calc(4px + var(--pad-edge));display:grid;gap:2px}
+#distanceControls,#padDepth {bottom:var(--pad-edge);left:50%;transform:translateX(-50%);width:clamp(196px,32cqw,282px)}
+#padUI #padDepth:not([hidden])~* {display:none}
+#padUI:has(#padDepth:not([hidden])) #distanceControls {display:none}
+#padUI label {display:flex;align-items:center;gap:10px;height:37px;margin:0;padding:0 10px;font-size:12px;white-space:nowrap;color:var(--ink)}
+#padUI input {flex:1;width:auto;min-width:0;height:36px;margin:0;accent-color:var(--b)}
+#padUI output {font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted);min-width:34px}
+.tablet.park.iconsOnly #padUI button span {display:none}
+.padLeft #padUI :is(#padActions,#stick){left:auto;right:var(--pad-edge)}
+.padLeft #padUI #padMotion {left:auto;right:calc(131px + var(--pad-edge))}
+.tablet.park.padLeft #padUI #lookPad{left:var(--pad-edge);right:auto}
+.tablet.park #transportShelf {padding-bottom:var(--safe-b);min-height:calc(56px + var(--safe-b))}
+.tablet.park #worldControls {padding:3px 10px;gap:5px}
+.tablet.park :is(#worldControls,#clipTransport) button {height:38px;min-width:37px}
+.tablet.park #clipTransport #vmdPlay {height:39px}
+.tablet.park #exploreKeys {padding:5px 12px;gap:6px;justify-content:flex-end}
+.tablet.park #exploreKeys :is(#keyG,#keyWASD,#keyP,#keyQ,#keyTab){display:none}
+.tablet.park #exploreKeys small {margin-right:auto;font:12px -apple-system,sans-serif}
+.tablet.park #exploreKeys button {background:var(--field);min-width:62px}
+.tablet.park #liverWindow {
+ inset:0!important;margin:0!important;padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+ width:100vw!important;height:100dvh!important;max-width:100vw;max-height:100dvh;min-width:0;min-height:0;
+ resize:none;border:none;border-radius:0
+}
+.tablet #liverWindow button {min-height:34px}
+.tablet #liverWindow :is(.lvTools,.lvTransport,.lvViewActions,.lvTitle) button{min-width:35px}
+.tablet #liverWindow .lvTitle {cursor:default}
+@container (max-width:620px) {
+ #padUI #padMotion {left:auto;right:var(--pad-edge);bottom:auto;top:var(--pad-edge)}
+ .padLeft #padUI #padMotion {left:var(--pad-edge);right:auto}
+ #padUI :is(#distanceControls,#padDepth){top:var(--pad-edge);bottom:auto}
+}
+@container (max-height:426px) {
+ #padUI #padActions {display:flex;gap:0}
+ #padUI #padMotion {display:flex}
+ #padUI #stick {width:94px;height:94px}
+}
+@media(max-width:1040px){
+ .tablet.park header #padNav :is(#displayPad,#undoPad) span,.tablet.park header .brand {display:none}
+ .tablet.park header {gap:4px}
+ .tablet.park #clipTransport{gap:6px;padding-inline:8px}
+}
+@media(max-width:850px){
+ .tablet.park #padNav button span,.tablet.park header #worldStatus {display:none}
+ .tablet.park header .tools {gap:0;padding-left:3px}
+ .tablet.park #clipTransport button {min-width:32px}
+ .tablet.park #clipTransport #vmdTitle {max-width:82px}
+}
+@media(max-width:700px){
+ .tablet.park {--strip:calc(96px + var(--safe-t));--pad-edge:9px;--tap:42px}
+ .tablet.park header {flex-wrap:wrap;justify-content:space-between;align-content:center;gap:0}
+ .tablet.park header #padNav {order:4;margin:auto;width:100%;justify-content:space-evenly}
+ .tablet.park main>:is(#utility,#inspector) {position:absolute;right:0;grid-column:3;grid-row:1;height:100%;z-index:8;background:var(--bar)}
+ .tablet.park #clipTransport {overflow-x:auto}
+ .tablet.park #exploreKeys small {display:none}
+}

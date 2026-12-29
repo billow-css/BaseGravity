@@ -1,0 +1,21 @@
+/* File tools are shared by both editor panes. */
+.nvRuntime{display:flex;align-items:center;flex:none;gap:7px;padding:4px 12px;color:var(--muted);border-bottom:1px solid var(--edge);background:var(--bar);font-size:var(--small,12px);white-space:nowrap;overflow:auto;scrollbar-width:thin}
+.nvRuntime span{margin-left:auto}
+#liverWindow .nvRuntime select,.park .nvRuntime select{font:inherit;min-width:72px;max-width:38%;width:auto;height:27px;padding:0 7px;border:1px solid var(--edge);border-radius:5px;background:var(--field);color:var(--ink);text-overflow:ellipsis}
+#liverWindow .nvRuntime button,.park .nvRuntime button{flex:none;padding:0 6px;height:27px}
+.nvTop .nvFile{cursor:text}
+.nvContext,.nvDialog{box-sizing:border-box;position:fixed;z-index:99999;background:var(--panel,#22252d);border:1px solid var(--edge,#434a57);border-radius:9px;color:var(--ink,#e6eaf1);box-shadow:0 10px 36px #0004;font:13px/1.5 system-ui,sans-serif}
+.nvContext{display:grid;min-width:160px;padding:5px;overflow:auto;max-height:calc(100vh - 12px)}
+#liverWindow .nvContext button,body .nvContext button,body .nvDialog button{display:block;text-align:left;border:none;border-radius:5px;padding:6px 13px;background:none;box-shadow:none;color:inherit;font:inherit;cursor:pointer}
+#liverWindow .nvContext button:hover,body .nvContext button:hover,body .nvDialog button:hover{background:var(--hover,#5472ac44)}
+.nvContext button[data-remove]{color:#df745c}
+.nvDialog{padding:18px;width:min(370px,95vw)}
+.nvDialog::backdrop{background:#10152466}
+.nvDialog form{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px}
+.nvDialog :is(strong,input){grid-column:1/-1}
+.nvDialog strong{font-size:15px}
+body .nvDialog input{box-sizing:border-box;background:var(--well,#171a22);border-radius:5px;border:1px solid var(--edge,#404558);color:inherit;font:inherit;padding:8px;width:100%}
+.nvDialog input:focus{outline:1px solid var(--b,#598ff7)}
+.nvDialog small{color:#ed845e}
+body .nvDialog button[type=submit]{background:var(--cta,#3671e8);color:white}
+@container (max-width:430px){.nvRuntime span{display:none}.nvRuntime{gap:4px;padding-inline:6px}}

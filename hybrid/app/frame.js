@@ -4,7 +4,7 @@ function draw() {
   let w = stage.clientWidth,
     h = stage.clientHeight;
   if (!w || !h) return;
-  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let dpr = Math.min(window.devicePixelRatio || 1, window.pad?.maxDpr ?? 2);
   const video = window.viewVideo;
   for (const el of [world, ov]) {
     const view = el === world && video?.recording;
@@ -19,15 +19,17 @@ function draw() {
   if (editor?.active) cam = editor.nav.project(cam);
   if (!window.pmxPlay || document.body.classList.contains("details")) meter();
   const grid = $("grid").checked;
+  window.explore?.pose(cam);
   video?.frame(grid);
   if (editor?.active) editor.detail.render();
   gpu.draw(cam, grid);
+  window.workbench?.paint(cam);
   if (window.anchorEditor?.active) window.anchorEditor.draw();
   else {
     overlay();
     window.petHand?.draw();
   }
-  $("time").textContent = now.toFixed(2) + " s";
+  $("time").textContent = window.workbench ? deskClock(now) : now.toFixed(2) + " s";
   return true;
 }
 
@@ -53,6 +55,8 @@ async function tick(t) {
   let dt = clamp((t - last) / 1000, 0, 0.1);
   last = t;
   fly(dt);
+  window.workbench?.tick(t);
+  window.explore?.tick(t);
   window.pad?.dolly(dt);
   window.petHand?.tick(t);
   if (handAt !== null && t >= handAt) leadHands();
@@ -90,6 +94,8 @@ async function tick(t) {
       running || posing || surf.active || surf.posing || settling > 0;
     if (updating) {
       debt += dt * (running ? Number($("speed").value) : 1);
+      const budget = window.workbench?.mcp?.budget;
+      if (running && budget) debt = Math.min(4, budget) / 120;
       const kernel = window.worldKernel;
       if (running && kernel && window.castScene?.actors.length) {
         // Bound catch-up. While a batch is in flight the camera and
@@ -100,7 +106,7 @@ async function tick(t) {
     }
     if (updating) {
       if (running) window.castScene?.prepare();
-      const owner = sim;
+      const owner = sim, stepRequest = window.workbench?.mcp?.stepRequest;
       const steps = Math.floor(debt * 120);
       debt -= steps / 120;
       const batch =
@@ -131,7 +137,7 @@ async function tick(t) {
             sim,
             1 / 120,
             gravity,
-            drag || faceGrip(jawDrag),
+            drag && window.pad?.touchGrip ? window.pad.touchGrip(drag) : drag || faceGrip(jawDrag),
             false,
             fingers,
             support,
@@ -158,6 +164,7 @@ async function tick(t) {
       }
       if (running || batch) window.castScene?.finish(dt, batch);
       if (batch) updating = false;
+      if (stepRequest && running) stepRequest.advance(steps);
       settling = Math.max(0, settling - dt);
     }
     const live = running || now > 0;

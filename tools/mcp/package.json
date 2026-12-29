@@ -1,0 +1,13 @@
+{
+  "name": "basegravity-mcp",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "npm --prefix ../.. run mcp", "test": "node --test test.mjs" },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "ws": "^8.18.3",
+    "zod": "^4.1.0"
+  }
+}
