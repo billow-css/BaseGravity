@@ -6,10 +6,11 @@
 
 ## 2026-12-30 · MCP 跨工作区读取与表情预览
 
-本地源码新增[跨工作区读取和 Liver 临时表情预览](../api/mcp.md#启动与授权)，默认仍只读 Work。工作台构建和 MCP 启动共用 Python 入口。尚未发布。
+在 Work 连上 [MCP](../api/mcp.md#启动与授权) 后，可以单独允许 Agent 查看 Explore 和 Liver，或在 Liver 试表情。默认仍只读 Work。修复了 Windows 上已安装 `python`、但缺少可用的 `python3` 命令时无法启动服务的问题。尚未发布。
 
-- Windows 上 `npm run mcp` 启动成功。`npm test` 通过 417 项，含[工作区隔离、单步中断和预览测试](../../tests/integration/mcp.test.cjs)。`npm run test:mcp` 通过 2 项，覆盖工具参数、鉴权与连接清理。
-- 在无头 Edge 和 Chrome 中用 MCP SDK 客户端、合成人形 GLB 验证了默认拒绝、分项授权、Liver 强度与界面双向同步、视口 JPEG、预览单步读回、Work 四步、Explore 只读、撤权和旧令牌失效。Edge 另用合成 PMX、VRM 0 和 1 核对表情分页、按编号预览和取消后返回原场景。未验收真实角色或原生宿主。
+- Windows 上用 `npm run mcp` 启动服务。`npm test` 通过 417 项，含[切换工作区、单步中断和表情预览](../../tests/integration/mcp.test.cjs)。`npm run test:mcp` 通过 2 项。
+- 在无头 Edge 和 Chrome 中导入合成人形 GLB。用 MCP SDK 客户端把同一表情调到 100% 和 0%，对比两张视口截图。手动调节强度后，客户端也能读到新值。分别核对了 Liver 单步和 Work 前进 4 步后的模拟时间。Explore 只接受读取请求，取消授权后停止读取，断开后旧令牌失效。
+- 在 Edge 中另测合成 PMX、VRM 0 和 1。逐页查询表情，用编号选中同名项，取消编辑后回到原场景。真实角色和原生桌面版仍[待验收](roadmap.md#02--独立工作区)。
 
 ## 2026-12-30 · Desktop 1.0.0 与 BaseGravity 3.0.0 正式发布
 
