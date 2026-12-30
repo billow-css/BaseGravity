@@ -11,11 +11,11 @@ function fixture(host='macos'){
  const requests=[],releases=[];
  const stage={clientWidth:800,clientHeight:400,classList:{toggle(){},remove(){}},
   getBoundingClientRect:()=>({left:100,top:50,width:800,height:400}),
-  onpointerdown(){state.pointer={}},onpointermove(){},onpointerup(){state.pointer=null}};
+  focus(){state.focused=true},onpointerdown(){state.pointer={}},onpointermove(){},onpointerup(){state.pointer=null}};
  document.createElement=()=>({style:{}});
  document.exitPointerLock=()=>{document.pointerLockElement=null};
+ if(host!=='web')window.BGBundle={platform:host};
  if(host==='macos'){
-  window.BGBundle={platform:host};
   window.BGDesktop={captureMouse(id,point){
    if(!point){releases.push(id);return Promise.resolve(true)}
    return new Promise((resolve,reject)=>requests.push({id,point,resolve,reject}))
@@ -122,8 +122,8 @@ test('Mac refusal leaves the cursor free and a second attempt can capture',async
  await capture(s)
 });
 
-test('web and Windows keep browser pointer lock and consume each delta once',()=>{
- const s=fixture('web');
+for(const host of ['web','windows'])test(host+' consumes each locked delta once',()=>{
+ const s=fixture(host);
  s.stage.requestPointerLock=()=>{s.document.pointerLockElement=s.stage};
  s.mouse.enter();fire(s.document,'pointerlockchange');
  assert.ok(s.mouse.active);
@@ -132,4 +132,53 @@ test('web and Windows keep browser pointer lock and consume each delta once',()=
  s.document.pointerLockElement=null;fire(s.document,'pointerlockchange');
  assert.equal(s.mouse.active,false);
  assert.equal(s.reticle.hidden,true)
+});
+
+test('Desktop never displays an unlocked reticle when pointer lock is missing or refused',async()=>{
+ for(const host of ['macos','windows']){
+  const s=fixture(host);
+  delete s.window.BGDesktop;
+  for(const request of [undefined,()=>{throw Error('denied')},()=>Promise.reject(Error('no gesture'))]){
+   s.stage.requestPointerLock=request;
+   s.mouse.enter();await tick();
+   assert.equal(s.mouse.active,false);
+   assert.equal(s.reticle.hidden,true);
+   s.stage.onpointermove({movementX:80,movementY:0});
+   assert.equal(s.yaw,0)
+  }
+  s.stage.requestPointerLock=()=>{};
+  s.mouse.enter();fire(s.document,'pointerlockerror');
+  assert.equal(s.mouse.active,false);
+  s.stage.requestPointerLock=()=>{s.document.pointerLockElement=s.stage};
+  s.stage.onpointerdown({button:0,target:{closest:()=>null}});
+  assert.ok(s.focused);
+  fire(s.document,'pointerlockchange');
+  assert.ok(s.mouse.active);
+  assert.equal(s.reticle.hidden,false);
+  s.document.pointerLockElement=null;s.mouse.sync();
+  assert.equal(s.mouse.active,false);
+  assert.equal(s.reticle.hidden,true)
+ }
+});
+
+test('a late refusal cannot cancel a subsequent WebView2 request',async()=>{
+ const s=fixture('windows');
+ let reject;
+ s.stage.requestPointerLock=()=>new Promise((_,fail)=>{reject=fail});
+ s.mouse.enter();s.mouse.leave();
+ s.stage.requestPointerLock=()=>Promise.resolve();
+ s.mouse.enter();reject(Error('old request'));
+ fire(s.document,'pointerlockerror');await tick();
+ s.document.pointerLockElement=s.stage;fire(s.document,'pointerlockchange');
+ assert.ok(s.mouse.active);
+ s.mouse.leave();
+ assert.equal(s.document.pointerLockElement,null)
+});
+
+test('a normal browser without pointer lock retains the free pointer fallback',()=>{
+ const s=fixture('web');
+ s.mouse.enter();
+ assert.ok(s.mouse.active);
+ s.stage.onpointermove({movementX:40,movementY:0});
+ assert.equal(s.yaw,-.1)
 });

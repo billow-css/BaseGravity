@@ -2,7 +2,7 @@
 
 [项目首页](../../README.md) · [文档目录](../README.md) · [源码与构建](../../engine/README.md) · [物理原理](physics.md)
 
-本文说明 3.0 源码预览的运行时接入。使用源码预览时，直接打开根目录的 `index.html`。使用旧版便携包时，解压后打开 `BaseGravity.html`。操作见[快速开始](../../README.md#快速开始)。独立的 kernel 压缩包用于自行集成求解器，不含工作台入口。
+BaseGravity 3.0 的桌面版和浏览器便携版均内置物理内核。使用源码时，打开仓库根目录的 `index.html`。使用便携包时，解压后打开 `BaseGravity.html`。操作见[快速开始](../../README.md#快速开始)。独立的 kernel 压缩包用于自行集成求解器，不含工作台入口。
 
 ## npm 物理 SDK
 

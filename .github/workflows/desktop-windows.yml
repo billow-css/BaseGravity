@@ -1,0 +1,101 @@
+name: Desktop Windows
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: desktop-windows
+jobs:
+  build:
+    if: github.repository == 'billow-css/BaseGravity' && github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+        env:
+          # Preserve the exact bytes checked by runtime/manifest.json.
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Verify the pinned Microsoft WebView2 bootstrapper
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $previous = Join-Path $env:RUNNER_TEMP 'desktop-0.1.0.exe'
+          $bootstrap = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
+          # The Evergreen download changes over time. Extract our pinned version without running Setup.
+          curl.exe --fail --location --retry 3 --output $previous 'https://github.com/billow-css/BaseGravity/releases/download/desktop-v0.1.0/BaseGravity-Desktop-0.1.0-Windows-x64-Setup.exe'
+          if ((Get-FileHash $previous).Hash -ne '5c1914e5292d6cc60eb7d28c0d4a50dfbddf7e5d5159148f7cf25f73a0316092') {
+            throw 'Unexpected Desktop 0.1.0 installer'
+          }
+          7z e $previous "-o$env:RUNNER_TEMP" -r -y MicrosoftEdgeWebview2Setup.exe
+          if ((Get-FileHash $bootstrap).Hash -ne '8d44f412d5e751fa5b8c894c4454897f575a9be2872d6a50a50df41bf9639309') {
+            throw 'Unexpected WebView2 bootstrapper'
+          }
+          $signature = Get-AuthenticodeSignature $bootstrap
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation') {
+            throw "Microsoft signature check failed: $($signature.StatusMessage)"
+          }
+      - name: Build the embedded workspace and test desktop updates
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install --only-binary=:all: Pillow==12.3.0
+          python -B platforms/desktop/build.py windows
+          node --test tests/compatibility/desktop-update.test.cjs tests/regression/explore-mouse.test.cjs
+      - name: Compile the x64 application with MSVC
+        shell: pwsh
+        run: |
+          $env:RUSTFLAGS = "--remap-path-prefix=$env:GITHUB_WORKSPACE=. --remap-path-prefix=$env:USERPROFILE=/builder"
+          cargo build --locked --release --manifest-path platforms/windows/Cargo.toml
+      - name: Package and verify the installer
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:PATH = "${env:ProgramFiles(x86)}\NSIS;$env:ProgramFiles\NSIS;$env:PATH"
+          $bootstrap = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
+          python -B platforms/windows/package.py
+          python -B platforms/windows/installer.py $bootstrap
+          $version = (Get-Content runtime/manifest.json -Raw | ConvertFrom-Json).desktop
+          $stem = "BaseGravity-Desktop-$version-Windows-x64"
+          $unpacked = Join-Path $env:RUNNER_TEMP 'unpacked'
+          $reference = Join-Path $env:RUNNER_TEMP 'reference'
+          Expand-Archive "dist/$stem.zip" -DestinationPath $reference
+          7z t "dist/$stem-Setup.exe"
+          7z x "dist/$stem-Setup.exe" "-o$unpacked" -y
+          foreach ($file in Get-ChildItem "$reference/$stem" -File -Recurse) {
+            $relative = [IO.Path]::GetRelativePath("$reference/$stem", $file.FullName)
+            if ((Get-FileHash "$unpacked/$relative").Hash -ne (Get-FileHash $file.FullName).Hash) {
+              throw "Installer payload mismatch: $relative"
+            }
+          }
+          $embedded = @(Get-ChildItem $unpacked -Recurse -File -Filter MicrosoftEdgeWebview2Setup.exe)
+          if ($embedded.Count -ne 1 -or (Get-FileHash $embedded[0].FullName).Hash -ne (Get-FileHash $bootstrap).Hash) {
+            throw 'Installer bootstrapper mismatch'
+          }
+          foreach ($file in @("dist/$stem.zip", "dist/$stem-Setup.exe")) {
+            if ((Get-FileHash $file).Hash -ne ((Get-Content "$file.sha256") -split ' ')[0]) {
+              throw "Checksum mismatch: $file"
+            }
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-windows-x64
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          path: |
+            dist/BaseGravity-Desktop-*-Windows-x64.zip
+            dist/BaseGravity-Desktop-*-Windows-x64.zip.sha256
+            dist/BaseGravity-Desktop-*-Windows-x64-Setup.exe
+            dist/BaseGravity-Desktop-*-Windows-x64-Setup.exe.sha256

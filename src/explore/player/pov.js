@@ -2,7 +2,8 @@
 function installPovMouse(reticle,clearPanel,refresh){
  if(window.pad?.direct)return {active:false,enter(){},leave(){},sync(){},resize(){}};
  let active=false,pending=false,free=false,press=false,x=0,y=0;
- let serial=0,nativeSession=0;
+ let serial=0,nativeSession=0,webPromise=false;
+ const desktop=!!window.BGBundle?.platform;
  const tether=document.createElement('span');
  tether.className='faceTether';tether.hidden=true;reticle.append(tether);
  const editingDetail=()=>jawDrag||fingerDrag||pointer?.digit||pointer?.contact?.faceControl;
@@ -27,21 +28,23 @@ function installPovMouse(reticle,clearPanel,refresh){
    window.BGDesktop.captureMouse(session,null).catch(()=>{})
   }
   if(active||pending){
-   active=pending=free=press=false;
+   active=pending=free=press=webPromise=false;
    held.clear();release();cursor=null
   }
   if(webLocked())document.exitPointerLock();
   tether.hidden=true;reticle.hidden=true;stage.classList.remove('aiming')
  }
  function sync(){
-  if(!ready()){if(active||pending||locked())leave();return}
+  if(!ready()||desktop&&active&&!locked()){if(active||pending||locked())leave();return}
   if(!editingDetail())tether.hidden=true;
   reticle.hidden=!active;
   stage.classList.toggle('aiming',active)
  }
  function fallback(){
   if(!pending||nativeSession||!ready())return;
-  if(window.BGBundle?.platform==='macos'){leave();refresh();return}
+  // A toolbar or native menu click need not count as WebView user activation.
+  // Keep the cursor visible until a real click can acquire pointer lock.
+  if(desktop){leave();refresh();return}
   pending=false;active=free=true;centre();refresh()
  }
  async function enterNative(session){
@@ -71,14 +74,19 @@ function installPovMouse(reticle,clearPanel,refresh){
    nativeSession=++serial;enterNative(nativeSession);return
   }
   if(!stage.requestPointerLock){fallback();return}
-  try{stage.requestPointerLock()?.catch(fallback)}catch{fallback()}
+  const request=++serial;
+  try{
+   const result=stage.requestPointerLock();
+   webPromise=!!result?.catch;
+   result?.catch(()=>{if(request===serial)fallback()})
+  }catch{fallback()}
  }
- document.addEventListener('pointerlockerror',fallback);
+ document.addEventListener('pointerlockerror',()=>{if(!webPromise)fallback()});
  document.addEventListener('pointerlockchange',()=>{
   if(nativeSession){if(webLocked())document.exitPointerLock();return}
   if(webLocked()){
    if(!ready()||(!pending&&!active)){document.exitPointerLock();return}
-   pending=free=false;active=true;centre()
+   pending=free=webPromise=false;active=true;centre()
   }else if(active&&!free)leave();
   refresh()
  });

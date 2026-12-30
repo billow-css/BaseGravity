@@ -1,7 +1,7 @@
 {
   "name": "pmx-studio",
   "private": true,
-  "version": "3.0.0-preview.1",
+  "version": "3.0.0",
   "license": "Apache-2.0",
   "scripts": {
     "build:all": "npm run build && npm run build:kernel && npm run build:world && npm run build:motion && npm run build:nerve && npm run build:workspace && npm run build:sdk",

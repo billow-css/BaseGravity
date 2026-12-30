@@ -2,7 +2,7 @@
 
 [项目首页](../../README.md) · [文档目录](../README.md)
 
-3.0 预览版可让支持 Streamable HTTP 和 Bearer 令牌的本机 Agent 操作当前 Work 窗口。只连接信任的客户端。开启后即使只读，客户端也可以取走模型名称、草稿源码、事件和视口截图。使用联网的 Agent 时，这些数据可能随会话发送到外部。
+BaseGravity 3.0 可通过本机 MCP 服务让支持 Streamable HTTP 和 Bearer 令牌的本机 Agent 操作当前 Work 窗口。标准安装包和浏览器便携版不内置此服务。只连接信任的客户端。开启后即使只读，客户端也可以取走模型名称、草稿源码、事件和视口截图。使用联网的 Agent 时，这些数据可能随会话发送到外部。
 
 1. 在带 MCP 的 [macOS 本地构建](../../platforms/macos/README.md#local-mcp-build)中，点 Work 底栏 **MCP → 启动服务**。浏览器版先在仓库根目录运行一次 `npm ci --prefix packages/mcp --ignore-scripts`，再运行 `npm run mcp`，打开终端显示的本机地址，默认是 `http://127.0.0.1:7612/`。在该页点同一个开关。已有的离线开发页可在 MCP 面板填入终端配对码。
 2. 用面板内的复制按钮取得 **服务地址** 和 **Bearer 令牌**，在客户端分别配置端点和鉴权。地址以 `/mcp` 结尾。配对码只用于工作台，不能代替客户端令牌。一次仅连接一个工作台窗口。

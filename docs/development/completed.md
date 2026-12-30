@@ -4,6 +4,13 @@
 
 以下保留各次实验的样本、失败和跳过记录。历史通过仅适用于当时的配置，未在本次整理中全部重测。当前功能说明见[项目首页](../../README.md)。
 
+## 2026-12-30 · Desktop 视口输入修复（本地构建）
+
+桌面视口只在鼠标捕获成功后显示准星。Mac 在捕获期间检测并纠正指针偏移，退出或失去焦点时停止。视口处理字符键的重复事件，保留文本编辑和组合键输入。详见[桌面操作](../guide/controls.md)与[原生实现](../../platforms/macos/README.md#explore-mouse-capture-in-local-builds)。
+
+- `npm test` 的 411 项通过，包含[指针锁定失败与恢复](../../tests/regression/explore-mouse.test.cjs)和[长按与编辑器输入](../../tests/integration/buttons.test.cjs)。Mac 标准版和 MCP 开发版均通过无窗口自测。
+- 独立前台测试窗口使用相同的 Swift 窗口类，在单屏内注入约 54 点偏移，测得回中后误差为 0 点，模拟 Esc 释放后可重新捕获。尚未实测多屏长时间操作、系统提示音和 Windows 真机。
+
 ## 2026-12-30 · 桌面更新通道核验
 
 恢复[构建 49](https://github.com/billow-css/BaseGravity/releases/tag/workspace-b49-preview)的预发布标记，保留原有标题和附件。此前 GitHub API 将它列为正式版，与签名包内的预览通道不一致，导致下载后验证失败。

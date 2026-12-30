@@ -166,6 +166,19 @@ final class Preview: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDele
         const send=op=>webkit.messageHandlers.baseGravity.postMessage({op});
         BGDesktop.action('explore');
         await until(()=>povMouse.active&&!$('reticle').hidden,'capture');
+        const key=(target,type,options={})=>target.dispatchEvent(new KeyboardEvent(type,{
+          code:'KeyW',key:'w',bubbles:true,cancelable:true,...options
+        }));
+        const stage=$('stage');
+        if(document.activeElement!==stage || key(stage,'keydown') || !held.has('KeyW') ||
+           key(stage,'keydown',{repeat:true}))throw Error('Explore keyboard capture');
+        key(stage,'keyup');
+        if(held.has('KeyW') || !key(stage,'keydown',{metaKey:true}) ||
+           !key(stage,'keydown',{isComposing:true}))throw Error('Explore key release or shortcut');
+        const input=document.createElement('textarea');
+        document.body.append(input);
+        if(!key(input,'keydown') || held.has('KeyW'))throw Error('Editor input intercepted');
+        input.remove();
         const angle=yaw;
         await send('smoke_motion');
         await until(()=>Math.abs(yaw-angle+.25)<1e-6,'relative deltas');
@@ -201,7 +214,7 @@ final class Preview: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDele
         for(let i=0;i<120;i++){s.advance(1/120,true);r.step(1/120,9.8);s.sync();s.display(true)}
         if(!gpu||!window.studio||!world.getContext('webgl2')||!r.top.p.every(Number.isFinite)||previewErrors.length)
           throw Error(JSON.stringify(previewErrors));
-        return (online?$('bgStatus').textContent+' + ':'')+'SwiftUI bridge + Explore capture + WebGL2 + IndexedDB + studio + '+s.backend+' 120 steps';
+        return (online?$('bgStatus').textContent+' + ':'')+'SwiftUI bridge + Explore capture + keyboard + WebGL2 + IndexedDB + studio + '+s.backend+' 120 steps';
         """,arguments:["online":CommandLine.arguments.contains("--online")],in:nil,in:.page){result in
             switch result {
             case .success(let value): print(value);exit(self.controls.state != nil && String(describing:value).contains("120 steps") ? 0:1)

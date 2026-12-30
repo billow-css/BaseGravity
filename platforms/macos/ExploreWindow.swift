@@ -10,6 +10,36 @@ final class ExploreWindow: NSWindow {
     private var sending = false
     private let testing = CommandLine.arguments.contains("--smoke")
     private var web: WKWebView? { contentView as? WKWebView }
+    private var cursorCenter: NSPoint?
+    private var cursorWatch: Timer?
+    private var canCapture: Bool {
+        isKeyWindow && NSApp.isActive && isVisible && !isMiniaturized && attachedSheet == nil
+    }
+
+    // Disconnect before warping so physical movement cannot carry the cursor
+    // off the stage between the two calls. Quartz uses a top-left origin.
+    private func pinCursor(to point: NSPoint) -> Bool {
+        guard canCapture, let primary = NSScreen.screens.first,
+              NSScreen.screens.contains(where: { $0.frame.contains(point) }),
+              CGAssociateMouseAndMouseCursorPosition(0) == .success else { return false }
+        let location = CGPoint(x: point.x, y: primary.frame.maxY - point.y)
+        guard CGWarpMouseCursorPosition(location) == .success else {
+            CGAssociateMouseAndMouseCursorPosition(1)
+            return false
+        }
+        return true
+    }
+
+    // An escaped cursor may no longer send this window mouseMoved events.
+    // Only re-pin on actual drift, never warp on every relative delta.
+    @objc private func checkCursor() {
+        guard session != nil, let center = cursorCenter else { return }
+        guard canCapture else { releaseMouse(); return }
+        let point = NSEvent.mouseLocation
+        if abs(point.x - center.x) > 1 || abs(point.y - center.y) > 1 {
+            if !pinCursor(to: center) { releaseMouse() }
+        }
+    }
 
     func captureMouse(_ id: Int, at point: [String: Double]) -> Bool {
         guard id > 0, session == nil, let web,
@@ -17,16 +47,16 @@ final class ExploreWindow: NSWindow {
               (0.1...0.9).contains(x), (0.1...0.9).contains(y),
               web.bounds.width > 0, web.bounds.height > 0 else { return false }
         if !testing {
-            guard isKeyWindow, NSApp.isActive, isVisible, !isMiniaturized,
-                  attachedSheet == nil, let primary = NSScreen.screens.first else { return false }
+            guard canCapture else { return false }
             let local = NSPoint(x: x * web.bounds.width, y: (web.isFlipped ? y : 1-y) * web.bounds.height)
             let screen = convertPoint(toScreen: web.convert(local, to: nil))
-            guard NSScreen.screens.contains(where: { $0.frame.contains(screen) }) else { return false }
-            // Quartz uses a top-left origin in display points, also on Retina.
-            let center = CGPoint(x: screen.x, y: primary.frame.maxY - screen.y)
-            guard CGWarpMouseCursorPosition(center) == .success,
-                  CGAssociateMouseAndMouseCursorPosition(0) == .success else { return false }
+            guard pinCursor(to: screen) else { return false }
+            cursorCenter = screen
             NSCursor.hide()
+            let watch = Timer(timeInterval: 0.05, target: self, selector: #selector(checkCursor),
+                              userInfo: nil, repeats: true)
+            cursorWatch = watch
+            RunLoop.main.add(watch, forMode: .common)
         }
         previousMoves = acceptsMouseMovedEvents
         acceptsMouseMovedEvents = true
@@ -37,6 +67,9 @@ final class ExploreWindow: NSWindow {
     func releaseMouse(_ requested: Int? = nil) {
         guard let id = session, requested == nil || requested == id else { return }
         session = nil
+        cursorWatch?.invalidate()
+        cursorWatch = nil
+        cursorCenter = nil
         sending = false
         dx = 0
         dy = 0
@@ -87,6 +120,17 @@ final class ExploreWindow: NSWindow {
             }
         }
         super.sendEvent(event)
+    }
+
+    // WebKit has already had the event. Only swallow unhandled printable
+    // input from the captured game surface, never intercept key equivalents.
+    override func keyDown(with event: NSEvent) {
+        if session != nil, attachedSheet == nil,
+           event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+           let web, let view = firstResponder as? NSView, view === web || view.isDescendant(of: web),
+           let key = event.charactersIgnoringModifiers, key.count == 1,
+           key.first?.isLetter == true || key.first?.isNumber == true || key == " " { return }
+        super.keyDown(with: event)
     }
 
     override func resignKey() {

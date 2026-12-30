@@ -4,7 +4,7 @@
 
 ## Nerve Runtime
 
-3.0 预览版的 Work、Liver 和 Explore 共用 Nerve 控制库。选中角色后，在 Work 新建脚本，选择「当前场景」，输入以下代码并点「装载」。角色走两步，收到 `stop` 消息后请求停步。
+BaseGravity 3.0 的 Work、Liver 和 Explore 共用 Nerve 控制库。选中角色后，在 Work 新建脚本，选择「当前场景」，输入以下代码并点「装载」。角色走两步，收到 `stop` 消息后请求停步。
 
 ```js
 export default function setup(actor) {

@@ -2,7 +2,7 @@
 
 [项目首页](../README.md) · [开发路线图](development/roadmap.md)
 
-首次使用 [BaseGravity 3.0 源码预览](../README.md#basegravity-30-源码预览)，可以从[导入角色与牵手](../README.md#快速开始)开始，再试试[边走边抬臂的脚本](../README.md#用-nervejs-组合动作)。Desktop 0.1.0 和 2612LTS 便携版请看[旧版下载与更新](../README.md#桌面版与更新)。
+首次使用 [BaseGravity 3.0](../README.md#下载-basegravity-30)，可以选择 Desktop 1.0.0 或浏览器便携版。从[导入角色与牵手](../README.md#快速开始)开始，再试试[边走边抬臂的脚本](../README.md#用-nervejs-组合动作)。已有 Desktop 0.1.0，请先看[升级说明](../README.md#桌面版与更新)。
 
 ## 使用与接入
 

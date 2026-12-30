@@ -73,6 +73,36 @@ function appWithout(removed) {
   return { env, nodes, rig, listeners, run: code => vm.runInContext(code, env) };
 }
 
+test('Mac viewport consumes printable repeats once per press without taking editor or system keys', () => {
+  const { env, nodes, listeners, run } = appWithout(new Set());
+  env.window.BGBundle = { platform: 'macos' };
+  run('let flights=0; player=true; cam={}; beginFlight=()=>flights++; canLead=()=>false');
+  function key(code, options={}) {
+    const e = { code, target:nodes.get('stage'), defaultPrevented:false,
+      preventDefault(){this.defaultPrevented=true}, ...options };
+    for (const fn of listeners.get('keydown')) fn(e);
+    return e.defaultPrevented;
+  }
+  for (const code of ['KeyW','KeyA','KeyS','KeyD','Space','KeyE','KeyF','KeyG','KeyH','KeyX']) {
+    assert.ok(key(code), code);
+    assert.ok(key(code, {repeat:true}), code);
+  }
+  assert.equal(run('flights'), 4);
+  assert.equal(run('held.has("KeyW")'), true);
+  for (const fn of listeners.get('keyup')) fn({code:'KeyW'});
+  assert.equal(run('held.has("KeyW")'), false);
+  for (const options of [{target:{tagName:'TEXTAREA'}}, {target:{isContentEditable:true}},
+    {metaKey:true},{ctrlKey:true},{altKey:true},{isComposing:true},{keyCode:229}])
+    assert.equal(key('KeyW', options), false);
+  assert.equal(run('flights'), 4);
+  assert.equal(key('Tab'), false);
+  assert.equal(key('KeyX', {key:'Dead'}), false);
+  run('player=false');
+  assert.ok(key('KeyX'));
+  delete env.window.BGBundle;
+  assert.equal(key('KeyX'), false);
+});
+
 test('each runtime shell action button can be removed without breaking initialization', () => {
   for (const id of buttonIds) {
     const { nodes } = appWithout(new Set([id]));

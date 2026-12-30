@@ -45,7 +45,12 @@ def release_files(tag):
         files = {f.name: tar.extractfile(f).read() for f in tar if f.isfile()}
     manifest = json.loads(files['platforms/versions.json' if legacy else MANIFEST])
     version = manifest['kernel']
-    if not legacy and tag == 'v' + json.loads(files['package.json'])['version']:
+    if not legacy and tag == f"workspace-b{manifest['build']}":
+        app = json.loads(files['package.json'])['version']
+        if not re.fullmatch(r'\d+\.\d+\.\d+', app):
+            raise ValueError('Expected a stable workspace version')
+        version = f"{app} · 构建 {manifest['build']} · 内核 {version}"
+    elif not legacy and tag == 'v' + json.loads(files['package.json'])['version']:
         version = f"{tag} · {version}"
     elif tag != version.split()[0]:
         raise ValueError('Tag does not match application or kernel version')
@@ -87,6 +92,8 @@ def build(tag):
     files, version, timestamp = release_files(tag)
     legacy = MANIFEST not in files
     guide = Path(__file__).with_name('guide.txt').read_text(encoding='utf-8').replace('{version}', version)
+    if not legacy:
+        guide = guide.replace('点「保存」回到主世界', '点「保存资产」回到 Work')
     entries = {
         'BaseGravity.html': standalone(files),
         '使用说明.txt': guide.replace('\n', '\r\n').encode('utf-8-sig'),
@@ -103,7 +110,8 @@ def build(tag):
         raise ValueError('Check media credits')
     entries['licenses/media.txt'] = '\n'.join(notes[:3]).encode()
     DIST.mkdir(exist_ok=True)
-    base = f'BaseGravity-{tag}'
+    label = json.loads(files['package.json'])['version'] if tag.startswith('workspace-b') else tag
+    base = f'BaseGravity-{label}'
     output = DIST / (base + '.zip')
     # Fixed metadata makes repeated builds byte-identical with the same zlib.
     with zipfile.ZipFile(output, 'w') as z:

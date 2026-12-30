@@ -29,7 +29,8 @@ window.mountDesktop=({base,launch,save,call,native})=>{
   auto.checked=localStorage.getItem(options+'auto')!=='off'
  }catch{auto.checked=true}
  id('bgShell').textContent='桌面版 '+base.desktop;
- id('bgInstalled').textContent=installed.kernel+'  ·  构建 '+installed.build;
+ const workspace=installed.workspace?'工作台 '+installed.workspace+'  ·  ':'';
+ id('bgInstalled').textContent=workspace+'构建 '+installed.build+'  ·  内核 '+installed.kernel;
  status.textContent=launch.offline?'更新缓存不可用，已使用内置版本':'当前工作台';
  notes.textContent=installed.changes||'';
  const pressed=name=>id(actions[name])?.getAttribute('aria-pressed')==='true';

@@ -38,6 +38,7 @@ def build(platform, target):
     if any(p.name not in allowed or p.is_symlink() for p in target.iterdir()):
         raise ValueError('Unexpected file in desktop distribution directory')
     config = {key: versions[key] for key in ('desktop','build','kernel')}
+    config['workspace'] = json.loads((ROOT / 'package.json').read_bytes())['version']
     config.update(html=html, platform=platform, publicKey=json.loads((HERE / 'public-key.json').read_bytes()))
     (target / 'bundle.js').write_text('window.BGBundle=' + json.dumps(config, ensure_ascii=True) + ';', encoding='utf8')
     for name in ('index.html','update.js','boot.js','controls.js','desktop.css'):

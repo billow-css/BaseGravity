@@ -6,7 +6,7 @@
 
 用浏览器打开仓库根目录的 `index.html`。仅需单文件工作台时，用 Python 3 在根目录执行 `npm run build:workspace` 或 `python3 -B platforms/desktop/build.py workspace`，打开 `dist/workspace.html`。这一步使用随源码提供的运行文件，无需编译器。
 
-要打包已有标签的 2612LTS 便携版，先确认本地有对应的 Git 标签，运行 `python3 platforms/web/build.py 2612LTS`。ZIP 和 SHA-256 校验文件生成在 `dist/`。详细说明见[平台构建](../../platforms/README.md)。
+打包 BaseGravity 3.0.0 便携版前，先确认本地有 Git 标签 `workspace-b51`。运行 `python3 -B platforms/web/build.py workspace-b51`，生成 `dist/BaseGravity-3.0.0.zip` 和对应的 SHA-256 校验文件。重建旧版便携包时使用 `python3 platforms/web/build.py 2612LTS`。详细说明见[平台构建](../../platforms/README.md)。
 
 ## 从源码重建
 

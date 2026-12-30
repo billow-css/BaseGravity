@@ -20,7 +20,8 @@ if(op==='init'){
  const html=fs.readFileSync(path.join(__dirname,'../../dist/workspace.html'),'utf8');
  const changes=fs.readFileSync(notes,'utf8').trim();
  if(!changes||changes.length>4000)throw Error('Expected a short changelog');
- const data=JSON.stringify({schema:1,build,kernel,channel,minShell:desktop,changes,html});
+ const workspace=require('../../package.json').version;
+ const data=JSON.stringify({schema:1,build,workspace,kernel,channel,minShell:desktop,changes,html});
  const signature=sign('sha256',Buffer.from(data),{key,dsaEncoding:'ieee-p1363'}).toString('base64');
  const pkg=JSON.stringify({data,signature});
  if(Buffer.byteLength(pkg)>8388608)throw Error('Workspace package exceeds size limit');

@@ -134,8 +134,14 @@ $("follow").onchange = () => {
   dirty = true;
 };
 window.addEventListener("keydown", (e) => {
-  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.keyCode === 229) return;
   if (desktopMode && e.target !== stage) return;
+  // Treat the focused Mac viewport as a game surface. WKWebView otherwise
+  // sends printable keys (including autorepeat) back to the responder chain.
+  if (e.target === stage && window.BGBundle?.platform === "macos" &&
+      e.key !== "Dead" && (e.key?.length === 1 || /^Key[A-Z]$/.test(e.code) || e.code === "Space"))
+    e.preventDefault();
+  if (e.repeat) return;
   if (!desktopMode && e.code === "Escape" && (!sim?.ball || loading)) {
     showBall();
     return;

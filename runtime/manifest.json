@@ -1,7 +1,7 @@
 {
-  "desktop": "0.1.0",
+  "desktop": "1.0.0",
   "kernel": "2612LTS (H 2.01x)",
-  "build": 50,
+  "build": 51,
   "sha256": {
     "solver.wasm": "1b7cd7302e74e7179eab9ccc323d95a3bf639a9e5889c9ee755fcfc7978bcc81",
     "physics.wasm": "8441537f1f8ae6dd9b5681f5abf83b08deb73cb1890a1eebddc17c6f5823d3fd",

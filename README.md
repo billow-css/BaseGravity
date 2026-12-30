@@ -3,24 +3,32 @@
   BaseGravity
 </h1>
 
-<p align="center">在浏览器里播放、干预和编排三维角色动作</p>
+<p align="center">在桌面或浏览器里播放、干预和编排三维角色动作</p>
 
 <p align="center">
-  <a href="https://github.com/billow-css/BaseGravity/archive/refs/heads/main.zip"><strong>下载 3.0 预览源码</strong></a>
+  <a href="#下载-basegravity-30"><strong>下载 BaseGravity 3.0</strong></a>
   · <a href="#快速开始">快速开始</a>
   · <a href="docs/README.md">文档</a>
-  · <a href="#桌面版与更新">旧版下载</a>
+  · <a href="#桌面版与更新">桌面版与更新</a>
 </p>
 
 播放一段 VMD 动作，试着抓住角色的一只手。你可以带着这条手臂移动，其他有动作轨道的部位继续播放。松手后，手臂会逐渐跟上当前节拍。原始动作文件保持不变。
 
 BaseGravity 是一款开源的三维角色物理动画工作台。主动布娃娃会尝试维持姿态、跟随牵引，失去平衡时还会迈步或跌倒。你可以直接用鼠标施力，也可以用 JavaScript 指定哪些部位跟随动画、哪些部位交给物理模拟，以及何时交还控制权。
 
-## BaseGravity 3.0 源码预览
+## 下载 BaseGravity 3.0
 
-**v3.0.0-preview.1 · 工作台构建 50**　解压源码，保留完整目录，用新版 Chrome 或 Edge 打开根目录的 **`index.html`**。运行文件已随源码提供，无需安装 Node.js 或启动服务器。
+**BaseGravity 3.0.0 · 工作台构建 51**　Desktop 1.0.0 和浏览器便携版都包含完整工作台与物理内核。任选一种即可开始，请自备角色模型和动作文件。
 
-请自备角色模型。浏览器需要支持 WebGL 2 和 WebAssembly 引用类型。想体验 3.0 的脚本编辑器和角色行为，请使用上方源码包。桌面安装包和 2612LTS 便携包仍是旧版。
+| 运行环境 | 下载与启动 |
+| --- | --- |
+| macOS 14+ · Apple Silicon | [下载 Desktop 1.0.0 DMG](https://github.com/billow-css/BaseGravity/releases/download/desktop-v1.0.0/BaseGravity-Desktop-1.0.0-macOS-arm64.dmg)，打开磁盘映像，将 BaseGravity 拖入「应用程序」。 |
+| Windows 10/11 · x64 | [下载 Desktop 1.0.0 EXE](https://github.com/billow-css/BaseGravity/releases/download/desktop-v1.0.0/BaseGravity-Desktop-1.0.0-Windows-x64-Setup.exe)，安装后从开始菜单启动。缺少 WebView2 时需要联网。 |
+| Chrome 或 Edge | [下载 3.0.0 便携版 ZIP](https://github.com/billow-css/BaseGravity/releases/download/workspace-b51/BaseGravity-3.0.0.zip)，解压后打开 **`BaseGravity.html`**，无需安装或启动服务器。 |
+
+macOS 版仅有本地签名，未经 Apple 公证。Windows 安装程序未签名，尚待 Windows 实机验收。浏览器需支持 WebGL 2 和 WebAssembly 引用类型。
+
+[Desktop 发布说明与校验值](https://github.com/billow-css/BaseGravity/releases/tag/desktop-v1.0.0) · [工作台与便携版发布说明](https://github.com/billow-css/BaseGravity/releases/tag/workspace-b51) · [从旧版升级](#桌面版与更新)
 
 ## 快速开始
 
@@ -72,9 +80,11 @@ export default function setup(actor) {
 
 角色边走边抬起左臂，控制台依次显示「第 1 步」「第 2 步」，走完后角色回到平衡状态。`leftArm` 的每一对数字表示时间（秒）和目标角度（度）。把中间的 `0.3` 改成 `0.6` 再装载，左臂会用更长时间抬起，步数保持不变。输入 `actor.` 可查看补全候选。[查看脚本接口与更多示例](docs/api/nerve.md)
 
-也可以通过 [本机 MCP 服务](docs/api/mcp.md)让 Agent 读取当前 Work 窗口、编辑脚本和单步运行。连接初始为只读，写入和运行需要在 Work 中授权。只读客户端也能读取草稿和视口截图，请只连接可信的客户端。
+也可以通过[本机 MCP 服务](docs/api/mcp.md)让 Agent 读取当前 Work 窗口、编辑脚本和单步运行。标准安装包和便携版不内置 MCP 服务。可从源码启动服务，或构建带 MCP 的 macOS 开发版。连接初始为只读，写入和运行需要在 Work 中授权。只读客户端也能读取草稿和视口截图，请只连接可信的客户端。
 
 ## 开发与验证
+
+[下载主分支源码](https://github.com/billow-css/BaseGravity/archive/refs/heads/main.zip)后，保留完整目录，用新版 Chrome 或 Edge 打开根目录的 **`index.html`**。运行文件已随源码提供，无需安装 Node.js。主分支可能包含尚未打包的改动。
 
 | 模块 | 用途 |
 | --- | --- |
@@ -96,25 +106,23 @@ npm test
 
 ## 桌面版与更新
 
-以下三个旧版包都包含工作台和物理内核。首次打开时，点击视口后按 **Q** 导入角色，在 Liver 点「保存」。想试试物理交互，可以用左键拖动角色，用右键轻推。
+**从 Desktop 0.1.0 升级**，请先退出旧版，再[下载并安装 Desktop 1.0.0](#下载-basegravity-30)。新版已内置工作台构建 51，首次启动无需另装 `.bgupdate` 文件。Mac 的 Explore 指针回中功能需要新版桌面程序。
 
-| 版本 | 下载与启动 |
-| --- | --- |
-| Desktop 0.1.0 · macOS 14+ · Apple Silicon | [下载 DMG](https://github.com/billow-css/BaseGravity/releases/download/desktop-v0.1.0/BaseGravity-Desktop-0.1.0-macOS-arm64.dmg)，将 BaseGravity 拖入「应用程序」。 |
-| Desktop 0.1.0 · Windows 10/11 · x64 | [下载 EXE](https://github.com/billow-css/BaseGravity/releases/download/desktop-v0.1.0/BaseGravity-Desktop-0.1.0-Windows-x64-Setup.exe)，安装后从开始菜单启动。缺少 WebView2 时需要联网。 |
-| 2612LTS · 浏览器便携版 | [下载 ZIP](https://github.com/billow-css/BaseGravity/releases/download/2612LTS/BaseGravity-2612LTS.zip)，解压后打开 **`BaseGravity.html`**。 |
-
-macOS 版仅有本地签名，未经 Apple 公证。Windows 安装程序未签名，尚待 Windows 实机验收。[发布说明与校验值](https://github.com/billow-css/BaseGravity/releases/tag/desktop-v0.1.0)
-
-<details>
-<summary>已有 Desktop 0.1.0，如何更新工作台？</summary>
-
-安装包内置 2612LTS 构建 45。[构建 46](https://github.com/billow-css/BaseGravity/releases/tag/workspace-b46) 修复了面具按压问题。macOS 点标题栏的循环箭头，Windows 选「帮助」→「检查更新」。选择稳定版或「含预览版」，根据按钮操作。
+以后检查更新时，macOS 点标题栏的循环箭头，Windows 选「帮助」→「检查更新」。选择稳定版或「含预览版」，根据按钮操作。
 
 - **下载更新** 会下载并验证工作台更新包。完全退出并重新启动应用后，工作台和内核一起切换。可以取消尚未生效的切换，或回退到上一版。
 - **前往下载** 会打开 [GitHub 发布页](https://github.com/billow-css/BaseGravity/releases)。桌面程序本身需要手动下载安装。两种更新同时可用时，应用优先提示桌面程序更新。
 
 检查更新只读取 GitHub 的发布记录，推送源码不会触发客户端更新。浏览器便携版不检查桌面更新，各桌面应用和浏览器的资产库也不会自动同步。详见[桌面平台说明](platforms/README.md#desktop-updates)。
+
+<a id="basegravity-30-源码预览"></a>
+
+<details>
+<summary>旧版下载与版本对照</summary>
+
+- [Desktop 0.1.0](https://github.com/billow-css/BaseGravity/releases/tag/desktop-v0.1.0) 内置 2612LTS 工作台构建 45。[构建 46](https://github.com/billow-css/BaseGravity/releases/tag/workspace-b46) 修复了面具按压问题。
+- [2612LTS 便携版 ZIP](https://github.com/billow-css/BaseGravity/releases/download/2612LTS/BaseGravity-2612LTS.zip) 解压后打开 `BaseGravity.html`。点击视口后按 **Q** 导入角色，在 Liver 点「保存」。
+- [3.0 源码预览版](https://github.com/billow-css/BaseGravity/tree/17bdc29d16c2ac5c3f543bf91f2f4acd56001800) 对应工作台构建 50，保留完整源码目录并打开 `index.html`。
 
 </details>
 

@@ -1,25 +1,27 @@
 # BaseGravity builds
 
-The [3.0 source preview](../README.md#basegravity-30-源码预览) uses workspace build 50. The root package version identifies the source preview. The desktop shell, kernel, iPad app and SDK keep their own versions. Run `python3 -B platforms/desktop/build.py workspace` to assemble the current checkout as `dist/workspace.html`. The downloads below refer to earlier releases.
+[BaseGravity 3.0.0](../README.md#下载-basegravity-30) is workspace build 51. Desktop 1.0.0 embeds the same workspace as the portable web app. The root package version identifies BaseGravity. The desktop shell, kernel, iPad app and SDK keep their own versions. Run `python3 -B platforms/desktop/build.py workspace` to assemble the current checkout as `dist/workspace.html`.
 
 For the local iPadOS build, see [iPad setup and touch controls](ipad/README.md). The app embeds the current workspace and has its own signing and installation process.
 
 ## Portable web app
 
-**[Download BaseGravity 2612LTS for Windows and macOS](https://github.com/billow-css/BaseGravity/releases/download/2612LTS/BaseGravity-2612LTS.zip)** · [旧版下载与启动](../README.md#桌面版与更新)
+**[Download BaseGravity 3.0.0](https://github.com/billow-css/BaseGravity/releases/download/workspace-b51/BaseGravity-3.0.0.zip)** · [Earlier downloads](../README.md#桌面版与更新)
 
 Extract the ZIP, open `BaseGravity.html` in a recent Edge or Chrome, click the viewport and press **Q** to import your own model. No server, Node.js or additional kernel package is required.
 
-To package a tagged build, run `python3 platforms/web/build.py 2612LTS` in a Git checkout with that tag. The script reads the runtime and licenses from the tag, verifies the kernel manifest and inlines resources in the original load order. The guide comes from `platforms/web/guide.txt`. Outputs are `dist/BaseGravity-2612LTS.zip` and its `.sha256` file. Check the extracted page offline with a fresh browser profile before uploading.
+To package the release, run `python3 -B platforms/web/build.py workspace-b51` in a Git checkout containing that tag. The script reads the runtime and licenses from the tag, verifies the kernel manifest and inlines resources in the original load order. The guide comes from `platforms/web/guide.txt`. Outputs are `dist/BaseGravity-3.0.0.zip` and its `.sha256` file. The legacy build uses the `2612LTS` tag. Check the extracted page offline with a fresh browser profile before uploading.
 
-## Desktop v0.1.0
+<a id="desktop-v010"></a>
+
+## Desktop v1.0.0
 
 | Target | Installer | Embedded runtime | Status |
 | --- | --- | --- | --- |
-| [macOS Apple Silicon](macos/README.md) | [DMG](https://github.com/billow-css/BaseGravity/releases/download/desktop-v0.1.0/BaseGravity-Desktop-0.1.0-macOS-arm64.dmg) | 2612LTS (H 2.01x) | SwiftUI + WKWebView, tested headlessly |
-| [Windows x64](windows/README.md) | [Setup EXE](https://github.com/billow-css/BaseGravity/releases/download/desktop-v0.1.0/BaseGravity-Desktop-0.1.0-Windows-x64-Setup.exe) | 2612LTS (H 2.01x) | Tauri 2 + WebView2, cross-compiled, Windows run pending |
+| [macOS Apple Silicon](macos/README.md) | [DMG](https://github.com/billow-css/BaseGravity/releases/download/desktop-v1.0.0/BaseGravity-Desktop-1.0.0-macOS-arm64.dmg) | BaseGravity 3.0.0 · b51 | SwiftUI + WKWebView, ad-hoc signed, no notarization |
+| [Windows x64](windows/README.md) | [Setup EXE](https://github.com/billow-css/BaseGravity/releases/download/desktop-v1.0.0/BaseGravity-Desktop-1.0.0-Windows-x64-Setup.exe) | BaseGravity 3.0.0 · b51 | Tauri 2 + WebView2, unsigned, Windows interaction testing pending |
 
-The [older macOS preview](https://github.com/billow-css/BaseGravity/releases/download/desktop-v0.0.1/BaseGravity-Desktop-0.0.1-macOS-arm64.zip) embeds 1.3.0. See the [Chinese guide](../README.md#桌面版与更新) for user-facing instructions.
+[Desktop 0.1.0](https://github.com/billow-css/BaseGravity/releases/tag/desktop-v0.1.0) embeds workspace build 45. The [older macOS preview](https://github.com/billow-css/BaseGravity/releases/download/desktop-v0.0.1/BaseGravity-Desktop-0.0.1-macOS-arm64.zip) embeds 1.3.0. See the [Chinese guide](../README.md#桌面版与更新) for upgrade instructions.
 
 ## Desktop updates
 
@@ -33,7 +35,7 @@ When both updates are available, the launcher offers the native shell first. The
 
 1. Increase the numeric build in `runtime/manifest.json` and refresh kernel hashes if needed. Keep the desktop version as the minimum compatible shell. Test the embedded app first.
 2. Use Node.js 26 and Python 3. Run `node platforms/desktop/sign.cjs sign stable changes.txt` or replace `stable` with `preview`. Supply a short UTF-8 changelog. The command regenerates the workspace, checks the signing key against the pinned public key and writes `dist/BaseGravity-Workspace-b<build>.bgupdate`. Size limit is 8 MiB. Run `node --test tests/compatibility/desktop-update.test.cjs`.
-3. Attach that file to a release tagged `workspace-b<build>`. For preview use `workspace-b<build>-preview` and mark the GitHub release as a prerelease. Put the human-readable changelog in the release body. The tag convention also enables detection via Atom. Keep other packages on their own releases.
+3. Attach that file to a release tagged `workspace-b<build>`. The matching browser ZIP can share this release. For preview use `workspace-b<build>-preview` and mark the GitHub release as a prerelease. Put the human-readable changelog in the release body. The tag convention also enables detection via Atom.
 4. For a new native shell use `desktop-v<version>` or `desktop-v<version>-preview`. Include each available filename in the notes and attach the matching `BaseGravity-Desktop-<version>-macOS-arm64.dmg` or `BaseGravity-Desktop-<version>-Windows-x64-Setup.exe`. Legacy platform ZIP names are still recognized. Record actual platform test coverage and signing status in release notes.
 
 Keep the GitHub prerelease flag, tag suffix and signed workspace channel consistent. The API uses the flag, while Atom uses the tag suffix. A mismatch can make the launcher offer an update and then reject it during verification, even on the preview channel.

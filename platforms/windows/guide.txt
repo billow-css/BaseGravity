@@ -5,7 +5,7 @@ BaseGravity Windows x64 · 桌面版
 若缺少 WebView2，可从微软官网安装 https://developer.microsoft.com/microsoft-edge/webview2/
 
 首次启动是空场景，点击画面按 Q 导入自己的模型。
-PMX 请导入带贴图的整个文件夹。进入 Liver 后点保存即可放入。
+PMX 请导入带贴图的整个文件夹。进入 Liver 后点「保存资产」即可放入。
 按 Tab 切换 Work 和 Explore，左键拖拽，右键推压。
 资产库独立于浏览器版，请保留原始模型和贴图。
 
