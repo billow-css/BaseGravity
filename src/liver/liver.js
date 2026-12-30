@@ -89,27 +89,20 @@ function liverPreview(win,panel){
   },
   set scope(value){scope=value}
  });
- const {button,choose,select,reveal,renderParts,reflect,related,inspectMesh}=createLiverTree({
+ const {button,choose,select,reveal,renderParts,reflect,related,inspectMesh,previewExpression}=createLiverTree({
   get accessoryListPanel(){return accessoryListPanel},
-  get activePart(){return activePart},
-  get collapsed(){return collapsed},
+  get activePart(){return activePart},get collapsed(){return collapsed},
   get deleteAccessoryButton(){return deleteAccessoryButton},
-  get draft(){return draft},
-  get inspect(){return inspect},
-  get list(){return list},
-  get meshSelection(){return meshSelection},
+  get draft(){return draft},get inspect(){return inspect},
+  get list(){return list},get meshSelection(){return meshSelection},
   get meshTab(){return meshTab},get record(){return record},
-  get navigate(){return navigate},
-  get panel(){return panel},
-  get partData(){return partData},
-  get redraw(){return redraw},
+  get navigate(){return navigate},get panel(){return panel},
+  get partData(){return partData},get redraw(){return redraw},
   get rows(){return rows},
   get scope(){return scope},get search(){return search},
   get selected(){return selected},get session(){return session},
-  get settings(){return settings},
-  get startAccessory(){return startAccessory},
-  get tab(){return tab},
-  get tabButtons(){return tabButtons},
+  get settings(){return settings},get startAccessory(){return startAccessory},
+  get tab(){return tab},get tabButtons(){return tabButtons},
   get updateCaption(){return updateCaption},
   set activePart(value){activePart=value},
   set scope(value){scope=value},
@@ -121,21 +114,15 @@ function liverPreview(win,panel){
   get accessoryEditor(){return accessoryEditor},
   get accessoryListPanel(){return accessoryListPanel},
   get activePart(){return activePart},
-  get button(){return button},
-  get choose(){return choose},
-  get createBar(){return createBar},
-  get demoBox(){return demoBox},
-  get draft(){return draft},
-  get historyUI(){return historyUI},
-  get inspectMesh(){return inspectMesh},
-  get meshTab(){return meshTab},
-  get navigate(){return navigate},
-  get panel(){return panel},
+  get button(){return button},get choose(){return choose},
+  get createBar(){return createBar},get demoBox(){return demoBox},
+  get draft(){return draft},get historyUI(){return historyUI},
+  get inspectMesh(){return inspectMesh},get meshTab(){return meshTab},
+  get navigate(){return navigate},get panel(){return panel},
   get params(){return params},
   get partData(){return partData},
   get partEditor(){return partEditor},
-  get play(){return play},
-  get playing(){return playing},
+  get play(){return play},get playing(){return playing},
   get rebind(){return rebind},
   get record(){return record},
   get redraw(){return redraw},
@@ -148,8 +135,7 @@ function liverPreview(win,panel){
   get settings(){return settings},
   get startPart(){return startPart},
   get step(){return step},
-  get tab(){return tab},
-  get tabs(){return tabs},
+  get tab(){return tab},get tabs(){return tabs},
   get win(){return win},
   set redraw(value){redraw=value},
   set activePart(value){activePart=value},
@@ -480,7 +466,19 @@ function liverPreview(win,panel){
   if(e.code==='Space'&&!e.target.matches('input,select,button,summary')){e.preventDefault();play.click()}
   e.stopPropagation()
  });
- return {canvas,flags,modified,finishDraft,portrait(){try{return gpu.portrait(session.r)}catch{return null}},refresh(){redraw=true},open(a,roles,parts){
+ function inspection(){
+  if(!session||!win.open||$('saveEdit').disabled)return null;
+  const {model,r,expression,intensity}=session,behaviorPage=win.classList.contains('lvBehavior');
+  return {actor:{model,r,title:$('assetTitle').value},time:steps/120,running:playing,canvas,
+   tab:behaviorPage?'行为':labels[tab],
+   expression:tab===4&&expression?.key?{id:expression.id,intensity:r.surface.presetName?intensity:0}:null,
+   draw(){redraw=true;gpu.draw(cameraFor(canvas.width,canvas.height),!canvas.hideGrid,true)},
+   setExpression(id,value){
+    if(behaviorPage||draft||demo||pointer||grab||win.querySelector(':active'))throw Error('请先结束行为调试、编辑或手动操作');
+    return previewExpression(id,value)
+   }}
+ }
+ return {canvas,flags,modified,finishDraft,inspection,portrait(){try{return gpu.portrait(session.r)}catch{return null}},refresh(){redraw=true},open(a,roles,parts){
   fps.reset();painted=false;demo=null;assist.checked=false;
   gpu??=renderer(canvas);
   const model={...a.model,bones:a.model.bones.map(b=>({...b})),data:a.model.data.slice(),mats:a.model.mats.map(m=>({...m,color:m.color.slice()}))};

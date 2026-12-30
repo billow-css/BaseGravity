@@ -4,6 +4,13 @@
 
 以下保留各次实验的样本、失败和跳过记录。历史通过仅适用于当时的配置，未在本次整理中全部重测。当前功能说明见[项目首页](../../README.md)。
 
+## 2026-12-30 · MCP 跨工作区读取与表情预览
+
+本地源码新增[跨工作区读取和 Liver 临时表情预览](../api/mcp.md#启动与授权)，默认仍只读 Work。工作台构建和 MCP 启动共用 Python 入口。尚未发布。
+
+- Windows 上 `npm run mcp` 启动成功。`npm test` 通过 417 项，含[工作区隔离、单步中断和预览测试](../../tests/integration/mcp.test.cjs)。`npm run test:mcp` 通过 2 项，覆盖工具参数、鉴权与连接清理。
+- 在无头 Edge 和 Chrome 中用 MCP SDK 客户端、合成人形 GLB 验证了默认拒绝、分项授权、Liver 强度与界面双向同步、视口 JPEG、预览单步读回、Work 四步、Explore 只读、撤权和旧令牌失效。Edge 另用合成 PMX、VRM 0 和 1 核对表情分页、按编号预览和取消后返回原场景。未验收真实角色或原生宿主。
+
 ## 2026-12-30 · Desktop 1.0.0 与 BaseGravity 3.0.0 正式发布
 
 [Desktop 1.0.0](https://github.com/billow-css/BaseGravity/releases/tag/desktop-v1.0.0) 与 [BaseGravity 3.0.0（工作台构建 51）](https://github.com/billow-css/BaseGravity/releases/tag/workspace-b51) 来自同一份源码。桌面版已内置构建 51。Desktop 0.1.0 用户需[手动安装新版桌面程序](../../README.md#桌面版与更新)。工作台更新沿用原签名公钥。

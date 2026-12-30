@@ -39,7 +39,7 @@ test('Local endpoint rejects foreign origins, incorrect pairing and untrusted MC
   assert.equal((await exited)[0], 0);
 });
 
-test('Streamable HTTP lists Work tools and validates, relays and returns real MCP messages', { timeout: 10000 }, async t => {
+test('Streamable HTTP lists workspace tools and validates, relays and returns real MCP messages', { timeout: 10000 }, async t => {
   const { child, url, attach } = await host(t);
   const page = attach();
   const { token } = JSON.parse((await once(page, 'message'))[0]);
@@ -49,8 +49,10 @@ test('Streamable HTTP lists Work tools and validates, relays and returns real MC
     requestInit: { headers: { Authorization: 'Bearer ' + token } }
   }));
   const tools = (await client.listTools()).tools;
-  assert.equal(tools.length, 12);
+  assert.equal(tools.length, 14);
   assert.equal(tools.find(t => t.name === 'scene_read').annotations.readOnlyHint, true);
+  assert.equal(tools.find(t => t.name === 'expression_list').annotations.readOnlyHint, true);
+  assert.equal(tools.find(t => t.name === 'expression_preview').annotations.readOnlyHint, false);
   assert.equal(tools.find(t => t.name === 'script_write').annotations.destructiveHint, true);
   const calls = [];
   page.on('message', data => {
@@ -62,6 +64,11 @@ test('Streamable HTTP lists Work tools and validates, relays and returns real MC
   const request = (name, args={}) => client.callTool({ name, arguments: args });
   assert.equal((await request('simulation', { action: 'step', steps: 121 })).isError, true);
   assert.equal((await request('script_write', { file:'test.js',source:'x'.repeat(65537) })).isError, true);
+  assert.equal((await request('expression_list', { offset: -1 })).isError, true);
+  assert.equal((await request('expression_list', { limit: 101 })).isError, true);
+  for (const args of [{ id: -1, intensity: 20 }, { id: 0 }, { id: 0, intensity: 1.5 }, { id: 0, intensity: 101 }]) {
+    assert.equal((await request('expression_preview', args)).isError, true);
+  }
   assert.equal(calls.length, 0);
   assert.deepEqual(JSON.parse((await request('scene_read')).content[0].text), { actors: [] });
   const denied = await request('script_write', { file: 'test.js', source: '' });
@@ -69,6 +76,11 @@ test('Streamable HTTP lists Work tools and validates, relays and returns real MC
   assert.equal(denied.content[0].text, 'read only');
   assert.equal(calls[1].args.replace, false);
   assert.equal(calls[1].args.save, false);
+  await request('expression_list');
+  assert.deepEqual(calls[2].args, { offset: 0, limit: 50 });
+  const preview = await request('expression_preview', { id: 0, intensity: 0 });
+  assert.equal(preview.isError, true);
+  assert.deepEqual(calls[3], { tool: 'expression_preview', args: { id: 0, intensity: 0 } });
   const exited = once(child, 'exit');
   child.stdin.end();
   assert.equal((await exited)[0], 0);

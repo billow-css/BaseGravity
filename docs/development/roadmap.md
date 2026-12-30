@@ -48,7 +48,7 @@
 
 ### 0.2 · 独立工作区
 
-- [ ] 复测 [BaseGravity MCP](../api/mcp.md#basegravity-mcp-服务) 在不同本地 Agent 客户端、Safari 和 Windows 网页中的连接与撤权，核对带 MCP 的 macOS 开发版中真实角色长时间运行和后台恢复。
+- [ ] 在不同 Agent 客户端、Safari 和带 MCP 的 macOS 开发版中复测 [BaseGravity MCP](../api/mcp.md#启动与授权) 的跨工作区连接、撤权、长时间运行和后台恢复。在 Windows 等平台用真实角色核对大量同名表情、手动调节与截图的一致性。[合成样本验证范围](completed.md#2026-12-30--mcp-跨工作区读取与表情预览)
 
 - [ ] 验收 [Work 与 Liver 的控制范围](../design/workspace.md#work-与-liver-的控制范围)。对照设计稿验收桌面六页切换、窄窗口预览与手部标记。在原生桌面与 Safari 上复测 Work 空场景操作、属性与轨道自动展开、窄窗口脚本菜单、编辑器补全、共用文件许可、脚本中断、同资产多实例、不同手指骨架的场景重开、Work 与 Explore 切换时的顶栏图标、场景菜单和真实牵引中的行为优先级。
 

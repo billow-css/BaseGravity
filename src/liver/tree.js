@@ -27,6 +27,25 @@ function reveal(row){
   row?.scrollIntoView({block:'nearest'})
  }
 
+function previewExpression(id,intensity){
+  const s=state.session;
+  if(!Number.isInteger(intensity)||intensity<0||intensity>100)throw Error('预览强度应为 0 至 100 的整数');
+  const entry=expressionList(s.model).find(m=>m.id===id);
+  if(!entry?.key||!s.model.presets?.has(entry.key))throw Error('没有此表情，请重新查询 expression_list');
+  if(state.tab!==4)state.tabButtons[4].click();
+  if(state.tab!==4)throw Error('无法切换到表情页');
+  // GLB and VRM rebuild the catalog on each search. Use the displayed row
+  // so the tree, inspector and slider all refer to the same entry.
+  const find=()=>state.rows.find(item=>item.expression?.id===id);
+  if(!find()&&state.search.value){state.search.value='';renderParts()}
+  const item=find();
+  if(!item)throw Error('表情列表尚未准备好');
+  s.expression=item.expression;s.intensity=intensity;
+  state.inspect();state.panel.scrollTop=0;reveal(item.row);
+  if(intensity&&s.r.surface.presetName!==entry.key)throw Error('此项的位移不在预览范围内，预览已清除');
+  return {workspace:'liver',id,intensity}
+ }
+
 function renderParts(){
   state.partData=physicalGroups(state.session.model,state.session.r,state.session.custom);
   const {groups}=state.partData,bones=state.session.model.bones;
@@ -152,5 +171,5 @@ function inspectMesh(){
   related('影响此区域的骨骼',bones,1,i=>state.session.model.bones[i].label||'#'+i);
   state.settings.append(button('返回角色参数',()=>state.navigate(0)))
  }
- return {button,choose,select,reveal,renderParts,reflect,related,inspectMesh};
+ return {button,choose,select,reveal,renderParts,reflect,related,inspectMesh,previewExpression};
 }
