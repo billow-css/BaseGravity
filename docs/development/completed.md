@@ -4,6 +4,14 @@
 
 以下保留各次实验的样本、失败和跳过记录。历史通过仅适用于当时的配置，未在本次整理中全部重测。当前功能说明见[项目首页](../../README.md)。
 
+## 2026-12-30 · Desktop 1.0.0 与 BaseGravity 3.0.0 正式发布
+
+[Desktop 1.0.0](https://github.com/billow-css/BaseGravity/releases/tag/desktop-v1.0.0) 与 [BaseGravity 3.0.0（工作台构建 51）](https://github.com/billow-css/BaseGravity/releases/tag/workspace-b51) 来自同一份源码。桌面版已内置构建 51。Desktop 0.1.0 用户需[手动安装新版桌面程序](../../README.md#桌面版与更新)。工作台更新沿用原签名公钥。
+
+- `npm test` 通过 411 项。Mac 应用通过无窗口自测，从发布页下载的 DMG 内应用签名有效，文件与本地构建一致。Windows x64 在 [Windows Server 2022 构建任务](https://github.com/billow-css/BaseGravity/actions/runs/52656717159)中通过编译、安装包解包比对和 WebView2 引导程序校验。便携版从标签重建，在独立 Edge 环境打开。
+- 从 GitHub 重新下载两端安装包、便携版、签名更新包和两份 SHA-256 清单，均与本地文件一致。使用发布列表和下载的更新包，验证旧版优先提示升级桌面程序、构建 51 验签、最低版本限制和已安装后不重复提示。
+- 匿名 API 请求遇到 GitHub 限流。用已认证的 API 响应及公开 Atom 订阅源分别测试更新选择，两平台的稳定和预览通道均通过。Mac 采用本地签名，未公证。Windows 安装包未签名。真机安装和输入验收范围见[桌面发行](roadmap.md#桌面发行)。
+
 ## 2026-12-30 · Desktop 视口输入修复（本地构建）
 
 桌面视口只在鼠标捕获成功后显示准星。Mac 在捕获期间检测并纠正指针偏移，退出或失去焦点时停止。视口处理字符键的重复事件，保留文本编辑和组合键输入。详见[桌面操作](../guide/controls.md)与[原生实现](../../platforms/macos/README.md#explore-mouse-capture-in-local-builds)。
