@@ -1,5 +1,8 @@
-desktop/loaders.js linguist-generated=true -diff
-desktop/physics-data.js linguist-generated=true -diff
-desktop/nerve-data.js linguist-generated=true -diff
-desktop/physics.wasm binary
-desktop/solver.wasm binary
+runtime/loaders/loaders.js linguist-generated=true -diff
+runtime/physics/physics-data.js linguist-generated=true -diff
+runtime/nerve/nerve-data.js linguist-generated=true -diff
+runtime/physics/physics.wasm binary
+runtime/physics/solver.wasm binary
+runtime/animation/motion-data.js linguist-generated=true -diff
+runtime/physics/world-data.js linguist-generated=true -diff
+runtime/physics/solver.js linguist-generated=true -diff

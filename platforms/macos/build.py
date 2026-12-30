@@ -4,7 +4,7 @@ from icon import build_icon
 here=Path(__file__).resolve().parent
 root=here.parent.parent
 mcp='--mcp' in sys.argv[1:]
-dist=root/'local/mcp-macos' if mcp else here.parent/'dist'
+dist=root/'local/mcp-macos' if mcp else root/'dist'
 dist.mkdir(parents=True,exist_ok=True)
 spec=importlib.util.spec_from_file_location('desktop_build',here.parent/'desktop/build.py')
 desktop=importlib.util.module_from_spec(spec)
@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory(dir=dist) as tmp:
     versions=desktop.build('macos',res/'Web')
     build_icon(root,res)
     if mcp:
-        sp.run([root/'node_modules/.bin/esbuild',root/'tools/mcp/server.mjs','--platform=node',
+        sp.run([root/'node_modules/.bin/esbuild',root/'packages/mcp/server.mjs','--platform=node',
                 '--bundle','--format=cjs','--target=node22','--legal-comments=eof',
                 '--outfile='+str(res/'mcp.cjs')],check=True)
     info=dict(CFBundleName='BaseGravity',CFBundleExecutable=exe.name,CFBundleIdentifier='studio.basegravity.preview',

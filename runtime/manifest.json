@@ -1,0 +1,23 @@
+{
+  "desktop": "0.1.0",
+  "kernel": "2612LTS (H 2.01x)",
+  "build": 50,
+  "sha256": {
+    "solver.wasm": "1b7cd7302e74e7179eab9ccc323d95a3bf639a9e5889c9ee755fcfc7978bcc81",
+    "physics.wasm": "8441537f1f8ae6dd9b5681f5abf83b08deb73cb1890a1eebddc17c6f5823d3fd",
+    "physics-data.js": "af7efc8ac9cfe582effb9a827ab9391e927cafa24eafa60f1d415befbe323fd1",
+    "physics.js": "795b8bed666a2d852b11d0792261493ef150b5aac198286a9666e7817e72370f",
+    "solver.js": "d76f38e38a6707692de34f9446beaa66719df368e6ec1ceab5fef144cb3bf4e4",
+    "world-data.js": "eace3b0bbd828509c04fdc24407cec18472dcb03c758b5743d3a42a25943292c",
+    "motion-data.js": "14f8272ecd0c11b31b7fd917de626766824e866f8c2896af709b46f53f38df6c"
+  },
+  "files": {
+    "solver.wasm": "runtime/physics/solver.wasm",
+    "physics.wasm": "runtime/physics/physics.wasm",
+    "physics-data.js": "runtime/physics/physics-data.js",
+    "physics.js": "engine/physics/physics.js",
+    "solver.js": "runtime/physics/solver.js",
+    "world-data.js": "runtime/physics/world-data.js",
+    "motion-data.js": "runtime/animation/motion-data.js"
+  }
+}

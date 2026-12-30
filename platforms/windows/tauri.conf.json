@@ -3,7 +3,7 @@
   "productName": "BaseGravity",
   "identifier": "studio.basegravity.desktop",
   "build": {
-    "frontendDist": "../dist/Windows",
+    "frontendDist": "../../dist/Windows",
     "beforeBuildCommand": "python ../desktop/build.py windows",
     "beforeDevCommand": "python ../desktop/build.py windows"
   },
@@ -20,7 +20,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
-    "icon": ["../dist/icons/icon.ico"],
+    "icon": ["../../dist/icons/icon.ico"],
     "windows": { "webviewInstallMode": { "type": "downloadBootstrapper" } }
   }
 }

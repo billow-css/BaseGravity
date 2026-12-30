@@ -13,7 +13,7 @@ python platforms/windows/package.py
 python platforms/windows/installer.py path/to/MicrosoftEdgeWebview2Setup.exe
 ```
 
-The packager accepts a different release directory as its first argument. It checks the PE machine type and bundles WebView2Loader.dll if dynamically linked. Keep the DLL next to the executable. ZIP and SHA-256 files go to `platforms/dist/`. The installer script compiles `installer.nsi` with a pinned [Microsoft Evergreen bootstrapper](https://go.microsoft.com/fwlink/p/?LinkId=2124703). When Microsoft refreshes the download, verify the new publisher signature and digest before updating the pin. NSIS checks both per-user and machine WebView2 registrations and runs the bootstrapper if needed. It creates a per-user Start menu shortcut and uninstall entry. Uninstall removes the installed files and leaves the asset library intact.
+The packager accepts a different release directory as its first argument. It checks the PE machine type and bundles WebView2Loader.dll if dynamically linked. Keep the DLL next to the executable. ZIP and SHA-256 files go to `dist/`. The installer script compiles `installer.nsi` with a pinned [Microsoft Evergreen bootstrapper](https://go.microsoft.com/fwlink/p/?LinkId=2124703). When Microsoft refreshes the download, verify the new publisher signature and digest before updating the pin. NSIS checks both per-user and machine WebView2 registrations and runs the bootstrapper if needed. It creates a per-user Start menu shortcut and uninstall entry. Uninstall removes the installed files and leaves the asset library intact.
 
 ## Verification status
 

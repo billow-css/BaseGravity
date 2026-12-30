@@ -1,6 +1,6 @@
 # BaseGravity for iPad
 
-本地开发版 2.0.0（6）使用 UIKit 与 WKWebView。构建时从当前工作树生成离线页面，校验 [内核清单](../versions.json)。Work、Explore、Liver、Baker、VMD 与桌面共享同一批源文件。iPad 随应用重建更新，不读取桌面版更新缓存。
+本地开发版 2.0.0（6）使用 UIKit 与 WKWebView。构建时从当前工作树生成离线页面，校验 [内核清单](../../runtime/manifest.json)。Work、Explore、Liver、Baker、VMD 与桌面共享同一批源文件。iPad 随应用重建更新，不读取桌面版更新缓存。
 
 ## 操作
 

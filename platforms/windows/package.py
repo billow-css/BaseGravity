@@ -3,9 +3,10 @@ from pathlib import Path
 import hashlib, json, struct, sys, zipfile
 
 here = Path(__file__).resolve().parent
-dist = here.parent / 'dist'
+root = here.parents[1]
+dist = root / 'dist'
 src = Path(sys.argv[1]) if len(sys.argv) > 1 else here / 'target/release'
-version = json.loads((here.parent / 'versions.json').read_bytes())['desktop']
+version = json.loads((root / 'runtime/manifest.json').read_bytes())['desktop']
 binary = src / 'BaseGravity.exe'
 dll = src / 'WebView2Loader.dll'
 program = binary.read_bytes()

@@ -1,4 +1,4 @@
-BaseGravity experimental WebAssembly runtime (desktop/world-data.js)
+BaseGravity experimental WebAssembly runtime (runtime/physics/world-data.js)
 Zig 0.14.1 toolchain and runtime notices
 
 --- LICENSE ---

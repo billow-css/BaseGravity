@@ -2,7 +2,7 @@ import re
 from PIL import Image
 
 def build_icon(root,res):
-    brand=next(line for line in (root/'desktop/park.js').read_text().splitlines() if "find('.brand').innerHTML" in line)
+    brand=next(line for line in (root/'src/app/park.js').read_text().splitlines() if "find('.brand').innerHTML" in line)
     # Sample the original rectilinear SVG at pixel centres.
     pixels=Image.new('RGBA',(16,16))
     for color,path in re.findall('<path fill="([^"]+)" d="([^"]+)"',brand):

@@ -29,9 +29,9 @@ jobs:
       - name: Build and test the exact package
         run: |
           npm run build:sdk
-          node --test tests/sdk.test.cjs
-          npm pack ./sdk --ignore-scripts --pack-destination "$RUNNER_TEMP"
-          node sdk/verify.cjs "$RUNNER_TEMP"/billow-css-basegravity-*.tgz
+          node --test tests/integration/sdk.test.cjs
+          npm pack ./packages/physics-sdk --ignore-scripts --pack-destination "$RUNNER_TEMP"
+          node packages/physics-sdk/verify.cjs "$RUNNER_TEMP"/billow-css-basegravity-*.tgz
       - name: Publish to GitHub Packages
         if: inputs.publish
         env:
@@ -42,4 +42,4 @@ jobs:
         if: inputs.publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node sdk/verify.cjs --registry
+        run: node packages/physics-sdk/verify.cjs --registry

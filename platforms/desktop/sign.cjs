@@ -16,14 +16,14 @@ if(op==='init'){
  if(!require('node:util').isDeepStrictEqual(createPublicKey(key).export({format:'jwk'}),require(publicFile)))throw Error('Incorrect signing key');
  require('node:child_process').execFileSync(process.env.PYTHON|| (process.platform==='win32'?'python':'python3'),
   [path.join(__dirname,'build.py'),'workspace'],{stdio:'inherit'});
- const {build,kernel,desktop}=require('../versions.json');
- const html=fs.readFileSync(path.join(__dirname,'../dist/workspace.html'),'utf8');
+ const {build,kernel,desktop}=require('../../runtime/manifest.json');
+ const html=fs.readFileSync(path.join(__dirname,'../../dist/workspace.html'),'utf8');
  const changes=fs.readFileSync(notes,'utf8').trim();
  if(!changes||changes.length>4000)throw Error('Expected a short changelog');
  const data=JSON.stringify({schema:1,build,kernel,channel,minShell:desktop,changes,html});
  const signature=sign('sha256',Buffer.from(data),{key,dsaEncoding:'ieee-p1363'}).toString('base64');
  const pkg=JSON.stringify({data,signature});
  if(Buffer.byteLength(pkg)>8388608)throw Error('Workspace package exceeds size limit');
- const output=path.join(__dirname,'../dist/BaseGravity-Workspace-b'+build+'.bgupdate');
+ const output=path.join(__dirname,'../../dist/BaseGravity-Workspace-b'+build+'.bgupdate');
  fs.writeFileSync(output,pkg);console.log(output)
 }else throw Error('Usage: node sign.cjs init | sign stable|preview changes.txt');

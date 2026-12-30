@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(HERE.parent/'desktop'), str(HERE.parent/'macos')]
-from build import workspace
+from build import workspace, NOTICES
 from icon import build_icon
 
 
@@ -88,8 +88,7 @@ if (window.verifyPad) {{
         html = html.replace('</body>',includes+'\n</body>')
         (web/'index.html').write_text(html,encoding='utf-8')
         (web/'licenses').mkdir()
-        for path in ('LICENSE','desktop/loaders.js.LEGAL.txt','licenses/three.txt','licenses/earcut.txt',
-                     'licenses/world-runtime.txt','licenses/fflate.txt','desktop/petpet/README.md'):
+        for path in NOTICES:
             shutil.copyfile(ROOT/path,web/'licenses'/Path(path).name)
         if target.exists():
             target.rename(tmp/'previous')

@@ -9,18 +9,18 @@ Build from the repository root with Python 3, Pillow, ds-store and Xcode.
 ```sh
 python3 platforms/macos/build.py
 python3 platforms/macos/dmg.py
-platforms/dist/BaseGravity.app/Contents/MacOS/BaseGravity --smoke
-platforms/dist/BaseGravity.app/Contents/MacOS/BaseGravity --smoke --online
+dist/BaseGravity.app/Contents/MacOS/BaseGravity --smoke
+dist/BaseGravity.app/Contents/MacOS/BaseGravity --smoke --online
 ```
 
 The smoke test opens no visible window, uses a temporary website data store, and checks the toolbar bridge, Explore capture and release, WebGL 2, IndexedDB and a synthetic 120-step simulation. It sends relative deltas through the Mac bridge without moving, hiding or disconnecting the real cursor. The optional online check reads public release metadata.
 
 ### Local MCP build
 
-For a development app with [BaseGravity MCP](../../README.md#basegravity-mcp-服务), install the root build dependencies and Node.js 22 or newer at `/opt/homebrew/bin/node` or `/usr/local/bin/node`. Run from the repository root.
+For a development app with [BaseGravity MCP](../../docs/api/mcp.md#basegravity-mcp-服务), install the root build dependencies and Node.js 22 or newer at `/opt/homebrew/bin/node` or `/usr/local/bin/node`. Run from the repository root.
 
 ```sh
-npm ci --prefix tools/mcp --ignore-scripts
+npm ci --prefix packages/mcp --ignore-scripts
 python3 -B platforms/macos/build.py --mcp
 local/mcp-macos/BaseGravity.app/Contents/MacOS/BaseGravity --smoke
 ```
@@ -31,4 +31,4 @@ The optional build embeds a bundled Node service in `local/mcp-macos/BaseGravity
 
 The Mac host keeps the pointer at the viewport center and sends relative motion to the existing Explore controls. Press Esc or tap Option to free the pointer. Click the viewport to resume after switching applications. This change requires a rebuilt Mac app. A workspace update alone cannot add the native event handler to the published 0.1.0 app.
 
-The build verifies the manifest, signs locally and outputs the app, ZIP, read-only DMG and SHA-256 files in `platforms/dist/`. The app uses the existing preview bundle identifier to keep the same website data store. Browser assets are separate. No models are included. The binary is ad-hoc signed, without Developer ID signing or notarization.
+The build verifies the manifest, signs locally and outputs the app, ZIP, read-only DMG and SHA-256 files in `dist/`. The app uses the existing preview bundle identifier to keep the same website data store. Browser assets are separate. No models are included. The binary is ad-hoc signed, without Developer ID signing or notarization.

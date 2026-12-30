@@ -1,29 +1,27 @@
 """Share an allowlisted workspace between WKWebView, Tauri and signed updates."""
 from pathlib import Path
-from hashlib import sha256
 from importlib.util import spec_from_file_location, module_from_spec
 import json, re, sys, shutil
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-DIST = HERE.parent / 'dist'
+DIST = ROOT / 'dist'
 sys.dont_write_bytecode = True
-spec = spec_from_file_location('portable', HERE.parent / 'portable/build.py')
+spec = spec_from_file_location('portable', HERE.parent / 'web/build.py')
 portable = module_from_spec(spec)
 spec.loader.exec_module(portable)
+NOTICES = portable.NOTICES
 
 
 def workspace(write=True):
-    versions = json.loads((HERE.parent / 'versions.json').read_bytes())
-    for name, digest in versions['sha256'].items():
-        if sha256((ROOT / 'desktop' / name).read_bytes()).hexdigest() != digest:
-            raise ValueError(f'Kernel checksum failed: {name}')
+    versions = json.loads((ROOT / portable.MANIFEST).read_bytes())
+    portable.verify(versions, lambda name: (ROOT / name).read_bytes())
     page = (ROOT / 'index.html').read_bytes()
     paths = re.findall(r'(?:href|src)="([^"]+)"', page.decode())
-    if not all(re.fullmatch(r'(?:desktop|hybrid|src)/[\w/-]+\.(?:css|js)', p) for p in paths):
+    if not all(re.fullmatch(r'(?:src|engine|runtime)/[\w/-]+\.(?:css|js)', p) for p in paths):
         raise ValueError('Unexpected web dependency')
-    paths += [f'desktop/petpet/pet{i}.gif' for i in range(10)]
-    paths += [f'desktop/petpet/tap{i}.ogg' for i in range(3)]
+    paths += [f'{portable.MEDIA}/pet{i}.gif' for i in range(10)]
+    paths += [f'{portable.MEDIA}/tap{i}.ogg' for i in range(3)]
     files = {p: (ROOT / p).read_bytes() for p in paths}
     files['index.html'] = page
     html = portable.standalone(files)
@@ -46,11 +44,9 @@ def build(platform, target):
         shutil.copyfile(HERE / name, target / name)
     credits = target / 'licenses'
     credits.mkdir(exist_ok=True)
-    notices = ('LICENSE','desktop/loaders.js.LEGAL.txt','licenses/three.txt','licenses/earcut.txt',
-               'licenses/world-runtime.txt','licenses/fflate.txt','desktop/petpet/README.md')
-    if any(p.name not in {Path(name).name for name in notices} or p.is_symlink() for p in credits.iterdir()):
+    if any(p.name not in {Path(name).name for name in NOTICES} or p.is_symlink() for p in credits.iterdir()):
         raise ValueError('Unexpected license directory entry')
-    for name in notices:
+    for name in NOTICES:
         shutil.copyfile(ROOT / name, credits / Path(name).name)
     return versions
 

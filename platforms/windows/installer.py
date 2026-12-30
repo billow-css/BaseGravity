@@ -3,8 +3,9 @@ from pathlib import Path
 import hashlib, json, re, shutil, subprocess, sys, tempfile, zipfile
 
 here = Path(__file__).resolve().parent
-dist = here.parent / 'dist'
-version = json.loads((here.parent / 'versions.json').read_bytes())['desktop']
+root = here.parents[1]
+dist = root / 'dist'
+version = json.loads((root / 'runtime/manifest.json').read_bytes())['desktop']
 stem = f'BaseGravity-Desktop-{version}-Windows-x64'
 app_zip = dist / (stem + '.zip')
 output = dist / (stem + '-Setup.exe')

@@ -3,9 +3,9 @@ from pathlib import Path
 from ds_store import DSStore
 import hashlib, json, plistlib, shutil, subprocess, tempfile
 
-dist = Path(__file__).resolve().parents[1] / 'dist'
+dist = Path(__file__).resolve().parents[2] / 'dist'
 app = dist / 'BaseGravity.app'
-version = json.loads((dist.parent / 'versions.json').read_bytes())['desktop']
+version = json.loads((dist.parent / 'runtime/manifest.json').read_bytes())['desktop']
 info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
 if version != info['CFBundleShortVersionString']:
     raise RuntimeError('Rebuild the app before creating the disk image')
