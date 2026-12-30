@@ -6,7 +6,7 @@
   "scripts": {
     "build:all": "npm run build && npm run build:kernel && npm run build:world && npm run build:motion && npm run build:nerve && npm run build:workspace && npm run build:sdk",
     "build": "esbuild engine/formats/import.js --bundle --minify --supported:template-literal=false --legal-comments=linked --outfile=runtime/loaders/loaders.js",
-    "mcp": "python3 -B platforms/desktop/build.py workspace && node packages/mcp/server.mjs",
+    "mcp": "npm run build:workspace && node packages/mcp/server.mjs",
     "test:mcp": "npm --prefix packages/mcp test",
     "pack:physics": "node tools/build/pack-physics.cjs",
     "test": "node tools/validation/check-source.cjs && node --test tests/*/*.test.cjs",
@@ -36,7 +36,7 @@
     "lab:clip": "node tools/experiments/animation/build-preview.cjs",
     "build:sdk": "node packages/physics-sdk/build.cjs",
     "build:soma": "node engine/soma/build.cjs",
-    "build:workspace": "python3 -B platforms/desktop/build.py workspace"
+    "build:workspace": "node tools/build/build-workspace.cjs"
   },
   "dependencies": {
     "three": "0.180.0"

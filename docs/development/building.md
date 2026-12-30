@@ -6,6 +6,8 @@
 
 用浏览器打开仓库根目录的 `index.html`。仅需单文件工作台时，用 Python 3 在根目录执行 `npm run build:workspace` 或 `python3 -B platforms/desktop/build.py workspace`，打开 `dist/workspace.html`。这一步使用随源码提供的运行文件，无需编译器。
 
+`npm run mcp` 先执行 `npm run build:workspace`。两者共用[工作台构建入口](../../tools/build/build-workspace.cjs)，可用环境变量 `PYTHON` 指定 Python 3 可执行文件。默认在 Windows 调用 `python`，命令缺失或返回 9009 时尝试 `python3`。其他平台调用 `python3`。
+
 打包 BaseGravity 3.0.0 便携版前，先确认本地有 Git 标签 `workspace-b51`。运行 `python3 -B platforms/web/build.py workspace-b51`，生成 `dist/BaseGravity-3.0.0.zip` 和对应的 SHA-256 校验文件。重建旧版便携包时使用 `python3 platforms/web/build.py 2612LTS`。详细说明见[平台构建](../../platforms/README.md)。
 
 ## 从源码重建
