@@ -1,0 +1,12 @@
+{
+  "build": {
+    "frontendDist": "../../dist/Fedora",
+    "beforeBuildCommand": "python3 -B ../desktop/build.py fedora",
+    "beforeDevCommand": "python3 -B ../desktop/build.py fedora"
+  },
+  "bundle": {
+    "active": false,
+    "targets": ["rpm"],
+    "icon": ["../../dist/icons/Gravity.png"]
+  }
+}

@@ -53,7 +53,8 @@ def build(platform, target):
 
 
 if __name__ == '__main__':
-    if sys.argv[1:] == ['windows']:
+    if sys.argv[1:] in (['windows'], ['fedora']):
+        platform = sys.argv[1]
         from PIL import Image
         sys.path.insert(0, str(HERE.parent / 'macos'))
         from icon import build_icon
@@ -61,12 +62,15 @@ if __name__ == '__main__':
         icons.mkdir(parents=True, exist_ok=True)
         build_icon(ROOT, icons)
         with Image.open(icons/'Gravity.icns') as icon:
-            icon.save(icons/'icon.ico', sizes=[(n,n) for n in (16,32,48,64,128,256)])
-        versions = build('windows', DIST/'Windows')
+            if platform == 'fedora':
+                icon.convert('RGBA').resize((512, 512), Image.Resampling.NEAREST).save(icons/'Gravity.png')
+            else:
+                icon.save(icons/'icon.ico', sizes=[(n,n) for n in (16,32,48,64,128,256)])
+        versions = build(platform, DIST/platform.capitalize())
         cargo = (HERE.parent/'windows/Cargo.toml').read_text()
         if f'version = "{versions["desktop"]}"' not in cargo:
-            raise ValueError('Windows shell version mismatch')
+            raise ValueError(f'{platform.capitalize()} shell version mismatch')
     elif sys.argv[1:] == ['workspace']:
         workspace()
     else:
-        sys.exit('Expected windows or workspace')
+        sys.exit('Expected windows, fedora or workspace')

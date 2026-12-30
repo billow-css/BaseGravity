@@ -1,4 +1,4 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use std::time::Duration;
 use tauri::{Manager, WebviewWindowBuilder};
@@ -41,23 +41,45 @@ async fn release_data(asset: Option<String>) -> Result<String, String> {
 
 #[tauri::command]
 fn open_releases() -> Result<(), String> {
-    std::process::Command::new("explorer.exe")
+    #[cfg(target_os = "linux")]
+    let opener = "xdg-open";
+    #[cfg(windows)]
+    let opener = "explorer.exe";
+    std::process::Command::new(opener)
         .arg("https://github.com/billow-css/BaseGravity/releases")
         .spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
+#[cfg(target_os = "linux")]
+#[tauri::command]
+fn smoke_done(ok: bool, detail: String) {
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--smoke")) {
+        eprintln!("BaseGravity smoke: {:?}", detail.chars().take(500).collect::<String>());
+        std::process::exit(if ok { 0 } else { 1 });
+    }
+}
+
 fn main() {
+    #[cfg(windows)]
+    let commands = tauri::generate_handler![release_data, open_releases];
+    #[cfg(target_os = "linux")]
+    let commands = tauri::generate_handler![release_data, open_releases, smoke_done];
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![release_data, open_releases])
+        .invoke_handler(commands)
         .setup(|app| {
             let config = &app.config().app.windows[0];
-            WebviewWindowBuilder::from_config(app, config)?
-                .on_navigation(|url| {
-                    (matches!(url.scheme(), "http" | "https") && url.host_str() == Some("tauri.localhost")
-                        && matches!(url.path(), "/" | "/index.html"))
-                        || url.scheme() == "blob"
-                })
-                .build()?;
+            let window = WebviewWindowBuilder::from_config(app, config)?;
+            #[cfg(target_os = "linux")]
+            let window = if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--smoke")) {
+                window.initialization_script(include_str!("../../fedora/smoke.js"))
+            } else { window };
+            window.on_navigation(|url| {
+                #[cfg(target_os = "linux")]
+                let local = url.scheme() == "tauri" && url.host_str() == Some("localhost");
+                #[cfg(windows)]
+                let local = matches!(url.scheme(), "http" | "https") && url.host_str() == Some("tauri.localhost");
+                (local && matches!(url.path(), "/" | "/index.html")) || url.scheme() == "blob"
+            }).build()?;
             Ok(())
         })
         .menu(|app| {

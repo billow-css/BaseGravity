@@ -2,6 +2,10 @@
 (() => {
  const encoder=new TextEncoder();
  const version=/^\d+\.\d+\.\d+$/;
+ const installers=new Map([
+  ['macOS-arm64.dmg','macos'],['Windows-x64-Setup.exe','windows'],['Fedora-x86_64.rpm','fedora'],
+  ['macOS-arm64.zip','macos'],['Windows-x64.zip','windows']
+ ]);
  function newer(a,b){
   if(!version.test(a)||!version.test(b))throw Error('无效的桌面版本号');
   const left=a.split('.').map(Number),right=b.split('.').map(Number);
@@ -18,9 +22,9 @@
    const match=/^(?:workspace-b(\d+)|desktop-v(\d+\.\d+\.\d+))(-preview)?$/.exec(tag);
    if(!match)continue;
    const html=entry.querySelector('content')?.textContent||'';
+   const listed=new Set(html.match(/[\w.-]+/g));
    const files=match[1]?['BaseGravity-Workspace-b'+match[1]+'.bgupdate']:
-    ['macOS-arm64.dmg','Windows-x64-Setup.exe','macOS-arm64.zip','Windows-x64.zip']
-     .map(file=>'BaseGravity-Desktop-'+match[2]+'-'+file).filter(f=>html.includes(f));
+    [...installers.keys()].map(file=>'BaseGravity-Desktop-'+match[2]+'-'+file).filter(f=>listed.has(f));
    const body=html.replace(/<[^>]+>/g,'').replaceAll('&amp;','&').replaceAll('&gt;','>').replaceAll('&lt;','<');
    releases.push({tag_name:tag,name:entry.querySelector('title')?.textContent,prerelease:!!match[3],body,
     assets:files.map(name=>({name,state:'uploaded',fromFeed:true}))})
@@ -35,12 +39,12 @@
    for(const asset of release.assets||[]){
     if(asset.state!=='uploaded'||!(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,100}$/).test(release.tag_name||''))continue;
     const match=/^BaseGravity-Workspace-b(\d+)\.bgupdate$/.exec(asset.name);
-    const native=/^BaseGravity-Desktop-(\d+\.\d+\.\d+)-(macOS-arm64(?:\.dmg|\.zip)|Windows-x64(?:-Setup\.exe|\.zip))$/.exec(asset.name);
+    const native=/^BaseGravity-Desktop-(\d+\.\d+\.\d+)-([\w.-]+)$/.exec(asset.name);
     const entry={path:release.tag_name+'/'+asset.name,notes:(release.body||'').slice(0,5000),size:asset.size,
      channel:release.prerelease?'preview':'stable',title:release.name||release.tag_name};
     if(match&&+match[1]>(workspace?.build||installed.build)&&(asset.fromFeed||asset.size>0&&asset.size<=8388608))
      workspace={...entry,build:+match[1]};
-    if(native&&native[2].startsWith(installed.platform==='macos'?'macOS-arm64':'Windows-x64')&&newer(native[1],shell?.desktop||installed.desktop))
+    if(native&&installers.has(native[2])&&installers.get(native[2])===installed.platform&&newer(native[1],shell?.desktop||installed.desktop))
      shell={...entry,desktop:native[1]}
    }
   }

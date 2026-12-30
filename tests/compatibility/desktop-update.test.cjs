@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {generateKeyPairSync,sign}=require('node:crypto');
-const {find,verify,launch}=require('../../platforms/desktop/update.js');
+const {find,fromFeed,verify,launch}=require('../../platforms/desktop/update.js');
 const {privateKey,publicKey}=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
 const base={desktop:'0.1.0',build:45,platform:'macos',publicKey:publicKey.export({format:'jwk'})};
 function packageFor(build,extra={}){
@@ -35,6 +35,38 @@ test('native updates select the DMG or Windows installer and skip checksum files
  assert.equal(find([assets[1]],base,'stable'),null);
  assert.equal(find([release('BaseGravity-Desktop-0.1.2-macOS-arm64.dmg.sha256')],base,'stable'),null);
  assert.equal(find(assets,{...base,desktop:'0.1.1'},'stable'),null)
+});
+test('Fedora selects only the x86_64 RPM, then accepts the shared workspace',()=>{
+ const fedora={...base,platform:'fedora'};
+ const rpm='BaseGravity-Desktop-1.0.0-Fedora-x86_64.rpm';
+ const others=['Windows-x64-Setup.exe','macOS-arm64.dmg','Fedora-aarch64.rpm','Fedora-x86_64.rpm.sha256']
+  .map(file=>release('BaseGravity-Desktop-2.0.0-'+file));
+ const releases=[...others,{...release(rpm),tag_name:'desktop-v1.0.0'}];
+ assert.equal(find(others,fedora,'stable'),null);
+ assert.equal(find(releases,fedora,'stable').path,'desktop-v1.0.0/'+rpm);
+ for(const platform of ['macos','windows','unknown',undefined]){
+  assert.equal(find([release(rpm)],{...base,platform},'stable'),null)
+ }
+ assert.equal(find(releases,{...base,platform:'unknown'},'stable'),null);
+ releases.push(release('BaseGravity-Workspace-b51.bgupdate'));
+ assert.equal(find(releases,{...fedora,desktop:'1.0.0'},'stable').build,51)
+});
+test('Atom requires a complete installer filename and honors Fedora preview tags',()=>{
+ const rpm='BaseGravity-Desktop-1.1.0-Fedora-x86_64.rpm';
+ const entry={querySelector:name=>({
+  link:{getAttribute:()=>'/releases/tag/desktop-v1.1.0-preview'},
+  content:{textContent:'<code>'+rpm+'</code> BaseGravity-Desktop-1.1.0-Windows-x64-Setup.exe.sha256'}
+ })[name]};
+ const original=globalThis.DOMParser;
+ try{
+  globalThis.DOMParser=class{parseFromString(){return {documentElement:{localName:'feed'},querySelectorAll:()=>[entry]}}};
+  const releases=fromFeed('<feed/>'),fedora={...base,platform:'fedora'};
+  assert.equal(find(releases,fedora,'stable'),null);
+  assert.equal(find(releases,fedora,'preview').path,'desktop-v1.1.0-preview/'+rpm);
+  assert.equal(find(releases,{...base,platform:'windows'},'preview'),null)
+ }finally{
+  if(original)globalThis.DOMParser=original;else delete globalThis.DOMParser
+ }
 });
 test('a modified workspace, wrong channel, version mismatch or newer shell requirement cannot be staged',async()=>{
  const raw=packageFor(46);

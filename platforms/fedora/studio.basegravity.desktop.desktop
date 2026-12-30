@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=BaseGravity
+Comment=Animate and interact with 3D characters
+Comment[zh_CN]=编排三维角色动作并实时交互
+Exec=basegravity
+Icon=studio.basegravity.desktop
+Terminal=false
+Categories=Graphics;3DGraphics;
