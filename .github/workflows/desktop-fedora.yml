@@ -41,7 +41,7 @@ jobs:
             chown -R "$(stat -c %u:%g .)" dist platforms/windows/target
           '
       - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: ${{ !cancelled() && steps.cache.outputs.cache-hit != 'true' && steps.cache.outputs.cache-primary-key != '' }}
         with:
           key: ${{ steps.cache.outputs.cache-primary-key }}
           path: platforms/windows/target

@@ -60,12 +60,12 @@ fn smoke_done(ok: bool, detail: String) {
 }
 
 fn main() {
+    let builder = tauri::Builder::default();
     #[cfg(windows)]
-    let commands = tauri::generate_handler![release_data, open_releases];
+    let builder = builder.invoke_handler(tauri::generate_handler![release_data, open_releases]);
     #[cfg(target_os = "linux")]
-    let commands = tauri::generate_handler![release_data, open_releases, smoke_done];
-    tauri::Builder::default()
-        .invoke_handler(commands)
+    let builder = builder.invoke_handler(tauri::generate_handler![release_data, open_releases, smoke_done]);
+    builder
         .setup(|app| {
             let config = &app.config().app.windows[0];
             let window = WebviewWindowBuilder::from_config(app, config)?;
