@@ -23,7 +23,9 @@ function workspace() {
     setExpression(id, intensity) { return { id, intensity } }
   } };
   const env = vm.createContext({
-    player: false, loading: false, now: 42, running: true, sim: main.r, window: { studio },
+    player: false, loading: false, dirty: false, now: 42, running: true, sim: main.r, window: { studio },
+    drag: null, pointer: null, fingerDrag: null, jawDrag: null, carry: null,
+    performance, setInterval, clearInterval, mode(on) { env.running = on },
     nerveArms: { arms: () => [] }, nerveMotion: { available: () => ['jaw'] },
     document: { createElement: () => ({
       getContext: () => ({ drawImage(source) { assert.equal(source, studio.preview.canvas) } }),
@@ -34,6 +36,7 @@ function workspace() {
   let dispatch;
   env.mountMCP = fn => { dispatch = fn };
   const mcp = env.installWorkMCP(work);
+  env.window.workbench = { mcp, stop() {} };
   const grants = {};
   return { env, studio, grants, main, mcp, call: (name, args = {}) => dispatch(name, args, grants) };
 }
@@ -41,14 +44,88 @@ function workspace() {
 test('MCP cancels a pending Work step if Explore opens before the last frame arrives', async () => {
   const { env, grants, mcp, call } = workspace();
   grants.control = grants.shared = true;
-  Object.assign(env, { drag: null, pointer: null, fingerDrag: null, jawDrag: null, carry: null,
-    performance, setInterval, clearInterval, mode(on) { env.running = on } });
   const pending = call('simulation', { action: 'step', steps: 1 });
   env.player = true;
   mcp.stepRequest.advance(1);
   await assert.rejects(pending, /中断/);
   assert.equal(mcp.stepRequest, null);
   assert.equal(env.running, false);
+});
+
+test('Entering Explore cancels stepping before another frame can take the Work budget', async () => {
+  const { env, grants, mcp, call } = workspace();
+  Object.assign(env, { running: false, stage: { dataset: {} }, updateState() {},
+    $: id => id === 'playerMove' ? {} : null });
+  vm.runInContext(read('src/explore/interaction/carry'), env);
+  grants.control = true;
+  const pending = call('simulation', { action: 'step', steps: 120 });
+  const rejected = assert.rejects(pending, /中断/);
+  const old = mcp.stepRequest;
+  old.advance(4);
+  env.player = true;
+  env.playerUI();
+  assert.equal(mcp.budget, undefined);
+  assert.equal(env.running, false);
+  await rejected;
+  env.player = false;
+  const next = call('simulation', { action: 'step', steps: 3 });
+  old.advance(4);
+  assert.equal(mcp.budget, 3);
+  mcp.stepRequest.advance(3);
+  assert.equal((await next).steps, 3);
+});
+
+// Exercise the real studio edit/close handlers without creating a WebGL context.
+function mountStudio(env) {
+  const elements = new Map();
+  function element() {
+    const el = {
+      style: {}, classList: { add() {}, remove() {}, contains: () => true },
+      append() {}, prepend() {}, before() {}, after() {}, setAttribute() {}, replaceChildren() {},
+      matches: () => true, showModal() {}, close() {}, querySelector: element, cloneNode: element
+    };
+    el.firstElementChild = el.lastElementChild = el;
+    return el;
+  }
+  Object.assign(env, {
+    $: id => {
+      if (!elements.has(id)) elements.set(id, element());
+      return elements.get(id);
+    },
+    document: { createElement: element, body: element() }, innerWidth: 1024, innerHeight: 768,
+    liverPreview: () => ({ canvas: {}, flags: [], refresh() {}, open() {}, close() {}, modified: () => false }),
+    viewportStyles: [], lvTool: el => el, lvIcon() {}, held: new Set(), msg() {}, driveUI() {}
+  });
+  Object.assign(env.window, { addEventListener() {}, closeLibrary() {}, povMouse: { leave() {} } });
+  vm.runInContext(read('src/app/studio'), env);
+  return {
+    open: () => env.window.studio.edit({ model: { bones: [] }, profile: { parts: {} } }),
+    close: () => env.$('cancelEdit').onclick()
+  };
+}
+
+test('Liver never restores the temporary playback of an interrupted Work step', async () => {
+  const { env, grants, mcp, call } = workspace();
+  const editor = mountStudio(env);
+  grants.control = true;
+  env.running = false;
+  const pending = call('simulation', { action: 'step', steps: 120 });
+  const rejected = assert.rejects(pending, /中断/);
+  mcp.stepRequest.advance(4);
+  assert.equal(env.running, true);
+  editor.open();
+  assert.equal(env.window.studio.editing, true);
+  assert.equal(mcp.stepRequest, null);
+  editor.close();
+  assert.equal(env.running, false);
+  await rejected;
+  for (const playing of [true, false]) {
+    env.running = playing;
+    editor.open();
+    assert.equal(env.running, false);
+    editor.close();
+    assert.equal(env.running, playing);
+  }
 });
 
 test('MCP keeps Work controls and scripts out of Explore and revokes access without reconnecting', async () => {

@@ -126,6 +126,8 @@ function palmTargets(dt) {
 }
 
 function playerUI() {
+  // Stop Work's temporary playback before the next frame can schedule a batch.
+  if (player) window.workbench?.mcp?.stepRequest?.cancel();
   stage.dataset.player = player ? "yes" : "no";
   $("playerMove").textContent = carry?.lying
     ? "A / D 侧身 · 再按回正"

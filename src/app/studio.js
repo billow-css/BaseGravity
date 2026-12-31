@@ -130,6 +130,8 @@ window.studio=(()=>{
  }
  function edit(a,copy=false){
   if(editing||busy)return;
+  // A pending step temporarily sets running. Cancel before saving the resume state.
+  window.workbench?.mcp?.stepRequest?.cancel();
   window.workbench?.stop("打开 Liver");window.closeLibrary();window.povMouse.leave();held.clear();
   if(a.detached)applyMeshVisibility(a.model.mats,a.profile);
   editing={a,copy,running};mode(false);panel.hidden=false;

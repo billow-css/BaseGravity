@@ -80,7 +80,7 @@ Liver 模块通过会话的访问器读取和更新当前状态，支持撤销�
 ## BaseGravity MCP
 
 - [工作台](../../src/app/mcp/mcp.js)收到请求时，先检查当前工作区和面板权限。Work 和 Explore 共用主世界。Liver 通过 [studio.preview](../../src/app/studio.js) 取得[预览角色、时钟和画布](../../src/liver/preview.js)。MCP 和手动预览共用[表情列表](../../src/liver/tree.js)和[强度条](../../engine/animation/expression/expressions.js)。搜索时 GLB 和 VRM 会重新生成列表，选中项按表情编号匹配。
-- 脚本使用 Work 的草稿、控制库和 Worker。[主循环](../../src/app/bootstrap/frame.js)按单步请求限制物理步数。面板样式见 [mcp.css](../../src/app/mcp/mcp.css)。
+- 脚本使用 Work 的草稿、控制库和 Worker。[主循环](../../src/app/bootstrap/frame.js)按单步请求限制物理步数。[进入 Explore](../../src/explore/interaction/carry.js) 时立即取消未完成的单步。打开 Liver 时也先取消，再记录关闭编辑器后要恢复的播放状态。面板样式见 [mcp.css](../../src/app/mcp/mcp.css)。
 - [服务入口](../../packages/mcp/server.mjs)只监听 IPv4 本机回环地址。[连接管理](../../packages/mcp/bridge.mjs)区分工作台配对与客户端令牌。[工具定义](../../packages/mcp/tools.mjs)限定参数和操作范围。浏览器入口只提供打包后的单文件页，macOS 由 [应用进程](../../platforms/macos/MCP.swift)按需启动服务。
 - 依赖和锁文件在 `packages/mcp/`，独立于主程序。连接与工具测试见 [test.mjs](../../packages/mcp/test.mjs)，工作区隔离和预览回归见 [mcp.test.cjs](../../tests/integration/mcp.test.cjs)。运行方法见[操作指南](../api/mcp.md#basegravity-mcp-服务)。
 

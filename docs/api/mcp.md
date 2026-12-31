@@ -57,4 +57,4 @@ npm run mcp
 - 切换工作区或角色后，先用 `scene_read` 查看 `workspace` 和 `tools`。`work` 与 `explore` 共用主世界。`liver` 里只有编号 `0` 的预览角色，模拟时间、播放状态、身体点和截图都来自独立预览。允许读取后，Explore 和 Liver 都可用 `scene_read`、`actor_read`、`expression_list` 和 `viewport_capture`。
 - `expression_list` 默认查看当前角色，也可用 `actor` 指定编号。`offset` 从 0 开始，`limit` 默认 50，最多 100。返回的 `total` 是表情总数。`items` 中每项都有编号 `id`、名称 `name`、显示名 `label` 和选中状态 `selected`。编号可能跳号，请直接用返回的 `id`。`actor_read` 的 `faces` 只列出 Nerve 能驱动的通道。
 - `script_write` 默认新建草稿。覆盖同名草稿要传 `replace: true`，传 `save: true` 会把全部 Work 草稿保存到本机。脚本沿用 Work 的隔离执行器。
-- `simulation` 只在 Work 可用。把工作台放在前台，传入 `{"action":"step","steps":4}`，世界会前进 4 步后暂停。每步为 1/120 秒，一次可走 1 至 120 步。重置世界需要 `confirmReset: true`。
+- `simulation` 只在 Work 可用。把工作台放在前台，传入 `{"action":"step","steps":4}`，世界会前进 4 步后暂停。每步为 1/120 秒，一次可走 1 至 120 步。单步途中切到 Explore 或打开 Liver，会取消剩余步数并暂停主世界。回到 Work 后，点播放键继续。重置世界需要 `confirmReset: true`。
