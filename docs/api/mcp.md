@@ -48,7 +48,9 @@ npm run mcp
 
 也可以自己拖动强度条，再让 Agent 用 `scene_read` 查看 `preview` 里的编号和强度。强度取 0 到 100 的整数，离开表情页就会清除。MCP 不能按磁盘路径导入模型，也不会保存资产。收藏和绑定请在 [Liver](../guide/liver.md) 里操作。
 
-如果 GLB 被识别为[静态物件](../guide/characters.md#格式与兼容范围)，就没有角色表情可读。在「行为」页、编辑部件或配件、运行抬腕演示或拖动预览时，Agent 无法切换表情。形态键的位移超出预览范围时，Liver 会清除预览并报错。
+如果 GLB 被识别为[静态物件](../guide/characters.md#格式与兼容范围)，就没有角色表情可读。在「行为」页、编辑部件或配件、运行抬腕演示或拖动预览时，Agent 无法切换表情。
+
+形态键的位移超出预览范围时，`expression_preview` 会报错。Liver 仍选中这一项，方便查看提示，但会清除形变。此时强度条和 `scene_read` 里的 `preview.intensity` 都回到 0。
 
 ## 工具参数
 

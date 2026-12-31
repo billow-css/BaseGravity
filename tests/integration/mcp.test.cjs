@@ -122,24 +122,44 @@ test('MCP uses the independent Liver clock, actor and canvas, even when entered 
   await assert.rejects(call('scene_read'), /载入/);
 });
 
-test('Liver previews use the inspector and original PMX ids without changing favorites or bindings', () => {
-  const element = () => ({ children: [], append(...items) { this.children.push(...items) } });
-  const api = new Function('document', [
+function previewTree() {
+  const element = () => ({
+    children: [], dataset: {}, classList: { remove() {} },
+    append(...items) { this.children.push(...items) },
+    setAttribute(key, value) { this[key] = String(value) },
+    closest() { return null }, scrollIntoView() {}
+  });
+  const api = new Function('document', '$', [
     kernel(), read('engine/formats/pmx/pmx'), read('engine/animation/expression/expressions'),
-    read('src/liver/tree'), 'return {parsePMX,rig,hybridSurface,createLiverTree,inspectExpression}'
-  ].join('\n'))({ createElement: element });
-  const model = api.parsePMX(fixture(1, 1, 0, 2, [['jawOpen', 3, 1, 1, [0, -.02, 0]]]), true);
+    read('src/liver/tree'), read('src/liver/preview'),
+    'return {parsePMX,rig,hybridSurface,createLiverTree,inspectExpression,liverExpressionList,liverInspection}'
+  ].join('\n'))({ createElement: element }, () => ({ disabled: false, value: 'fixture' }));
+  const model = api.parsePMX(fixture(1, 1, 0, 2, [
+    ['jawOpen', 3, 1, 1, [0, -.02, 0]], ['tooFar', 3, 1, 1, [0, 2, 0]]
+  ]), true);
   const r = api.rig(model), surface = r.surface = api.hybridSurface(model, r, []);
   r.reset(0); surface.reset();
-  const entry = model.expressionCatalog.find(m => m.name === 'jawOpen');
   const session = { model, r, favorites: [], faceBindings: [] };
   const state = {
-    session, tab: 0, panel: {}, search: {}, rows: [{ expression: entry }],
+    session, tab: 0, panel: {}, search: {}, rows: model.expressionCatalog.map(expression => ({ expression })),
     tabButtons: { 4: { click() { state.tab = 4 } } },
     inspect() { state.settings = element(); api.inspectExpression(state, state.inspect) }
   };
   const tree = api.createLiverTree(state);
   state.button = tree.button;
+  function search(query) {
+    state.rows = [];
+    state.list = element();
+    api.liverExpressionList(state, tree.button, query);
+  }
+  const win = { open: true, classList: { contains: () => false }, querySelector: () => null };
+  const inspect = () => api.liverInspection({ win, session, tab: state.tab, previewExpression: tree.previewExpression });
+  return { tree, state, session, surface, search, inspect, entry: name => model.expressionCatalog.find(m => m.name === name) };
+}
+
+test('Liver previews use the inspector and original PMX ids without changing favorites or bindings', () => {
+  const { tree, state, surface, session, entry: find } = previewTree();
+  const entry = find('jawOpen');
   assert.throws(() => tree.previewExpression(-1, 10), /没有此表情/);
   assert.throws(() => tree.previewExpression(entry.id, 101), /预览强度/);
   assert.equal(state.tab, 0);
@@ -156,4 +176,42 @@ test('Liver previews use the inspector and original PMX ids without changing fav
   assert.equal(surface.presetName, '');
   assert.deepEqual(session.favorites, []);
   assert.deepEqual(session.faceBindings, []);
+});
+
+test('A rejected PMX preset resets the slider, percentage, session and deformation together', () => {
+  const { tree, state, surface, session, entry, inspect } = previewTree();
+  tree.previewExpression(entry('jawOpen').id, 40);
+  assert.throws(() => inspect().setExpression(entry('tooFar').id, 75), /位移/);
+  const [output, slider] = state.settings.children.find(el => el.textContent === '预览强度').children;
+  function cleared() {
+    assert.equal(Number(slider.value), 0);
+    assert.equal(output.textContent, '0%');
+    assert.equal(session.intensity, 0);
+    assert.equal(surface.presetName, '');
+    assert.deepEqual(inspect().expression, { id: entry('tooFar').id, intensity: 0 });
+  }
+  cleared();
+  slider.value = '100';
+  slider.oninput();
+  cleared();
+  tree.previewExpression(entry('jawOpen').id, 25);
+  assert.equal(session.intensity, 25);
+  assert.equal(surface.presetName, entry('jawOpen').key);
+});
+
+test('GLB-style presets stay selected by id across search, clear and inspector refresh', () => {
+  const { tree, state, session, search, entry } = previewTree();
+  const jaw = entry('jawOpen');
+  // GLB/VRM have a preset map but no persistent PMX catalog.
+  session.model = { presets: new Map([['jawOpen', session.model.presets.get(jaw.key)], ['other', []]]) };
+  search('');
+  tree.previewExpression(0, 75);
+  for (const query of ['jaw', '']) {
+    search(query);
+    assert.notEqual(state.rows[0].expression, session.expression);
+    assert.equal(state.rows[0].row['aria-selected'], 'true');
+    assert.equal(state.list.children[0].open, true);
+    tree.reflect();
+    assert.deepEqual(state.rows.filter(item => item.row['aria-selected'] === 'true').map(item => item.expression.id), [0]);
+  }
 });

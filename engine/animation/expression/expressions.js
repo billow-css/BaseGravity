@@ -33,6 +33,8 @@ function expressionSelection(model,keys){
 }
 function liverExpressionList(state,button,query){
  const s=state.session,items=expressionList(s.model),groups=new Map();
+ // GLB and VRM rebuild the entries when the search changes.
+ const selected=m=>m.id===s.expression?.id;
  state.list.classList.remove('lvEmpty');
  const norm=x=>x.normalize('NFKC').toLowerCase();
  for(const m of items){
@@ -44,7 +46,7 @@ function liverExpressionList(state,button,query){
  for(const [name,entries] of groups){
   const section=document.createElement('details'),title=document.createElement('summary');
   title.textContent=name+' · '+entries.length;
-  section.open=!!query||entries.includes(s.expression)||name==='特殊';
+  section.open=!!query||entries.some(selected)||name==='特殊';
   section.append(title);state.list.append(section);
   for(const m of entries){
    const b=button('',()=>{
@@ -56,7 +58,7 @@ function liverExpressionList(state,button,query){
    const badge=document.createElement('span');badge.dataset.kind='shape';
    badge.textContent=(s.faceBindings.includes(m.key)?'拖动 ':'')+(s.favorites.includes(m.key)?'★ ':'')+'#'+m.id;
    b.append(text,badge);b.className='lvChild';
-   b.setAttribute('aria-selected',m===s.expression);
+   b.setAttribute('aria-selected',selected(m));
    state.rows.push({row:b,expression:m,ids:[]});section.append(b)
   }
  }
@@ -88,9 +90,10 @@ function inspectExpression(state,inspect){
  row.append(value,slider);
  const note=line('small','');
  slider.oninput=()=>{
+  const requested=+slider.value;
+  const ok=surf.setPreset(requested?m.key:'',requested/100);
+  if(!ok){surf.setPreset('');slider.value=0}
   s.intensity=+slider.value;value.textContent=s.intensity+'%';
-  const ok=surf.setPreset(s.intensity?m.key:'',s.intensity/100);
-  if(!ok)surf.setPreset('');
   note.textContent=ok?'强度只用于当前预览。保存后，收藏会显示在角色右键菜单。':'此项的位移不在预览范围内。';
   pin.disabled=!ok;state.redraw=true
  };

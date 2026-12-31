@@ -1,6 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const context={};
-require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../../src/liver/liver.js'),'utf8'),context);
+for(const file of ['../../src/liver/preview.js','../../src/liver/liver.js'])
+ require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve(file),'utf8'),context);
 const data=new Float32Array(48),ear={},head={},groups=[ear,head,head];
 for(let i=0;i<3;i++){data[i*16+8]=i;data[i*16+12]=1}
 test('Liver framing respects narrow viewports and does not move the selection',()=>{

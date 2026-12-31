@@ -34,11 +34,9 @@ function previewExpression(id,intensity){
   if(!entry?.key||!s.model.presets?.has(entry.key))throw Error('没有此表情，请重新查询 expression_list');
   if(state.tab!==4)state.tabButtons[4].click();
   if(state.tab!==4)throw Error('无法切换到表情页');
-  // GLB and VRM rebuild the catalog on each search. Use the displayed row
-  // so the tree, inspector and slider all refer to the same entry.
   const find=()=>state.rows.find(item=>item.expression?.id===id);
-  if(!find()&&state.search.value){state.search.value='';renderParts()}
-  const item=find();
+  let item=find();
+  if(!item&&state.search.value){state.search.value='';renderParts();item=find()}
   if(!item)throw Error('表情列表尚未准备好');
   s.expression=item.expression;s.intensity=intensity;
   state.inspect();state.panel.scrollTop=0;reveal(item.row);
@@ -120,7 +118,7 @@ function renderParts(){
 
 function reflect(){
   if(state.tab===4){
-   for(const {row,expression} of state.rows)row.setAttribute('aria-selected',expression===state.session.expression);
+   for(const {row,expression} of state.rows)row.setAttribute('aria-selected',expression.id===state.session.expression?.id);
    return
   }
   state.list.classList.toggle('lvEmpty',state.rows.length===1&&!!state.search.value.trim());
