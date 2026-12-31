@@ -4,6 +4,15 @@
 
 以下保留各次实验的样本、失败和跳过记录。历史通过仅适用于当时的配置，未在本次整理中全部重测。当前功能说明见[项目首页](../../README.md)。
 
+## 2026-12-31 · Liver 表情与 Work 单步中断
+
+修复了[表情预览](../api/mcp.md#从导入到表情预览)失败后强度条未归零、搜索后选中标记消失的问题。切到 Explore 或打开 Liver 时，Work 会立即取消剩余的单步请求。预览相机和 MCP 读取逻辑已拆到[预览模块](../../src/liver/preview.js)。尚未发布。
+
+- 在 Windows 的无头 Edge 和 Chrome 中，用合成 PMX 请求 75% 强度的越界表情。请求被拒绝后，滑条、百分比和 `scene_read` 均显示 0。用合成人形 GLB 选中 `jawOpen`，搜索 `jaw` 再清空搜索，选中标记和 `expression_list` 一致。
+- 从暂停状态请求 120 步，在执行途中切到 Explore 或打开 Liver。两种切换在每个浏览器各测 3 次，切换后主世界均未多走一步，返回 Work 时仍暂停。普通播放时打开再关闭 Liver，主世界继续播放。
+- [工作台构建](building.md#使用现有运行时)先检查 Python 版本。用测试程序模拟 `python` 报告 2.7.18，随后用真实的 `python3` 3.12.10 构建，结果与直接用 3.12.10 构建的文件一致。另测[指定解释器和构建失败](../../tests/integration/build-workspace.test.cjs)。
+- `npm test` 通过 425 项，`npm run test:mcp` 通过 2 项。[真实角色和其他客户端](roadmap.md#02--独立工作区)仍待验收。
+
 ## 2026-12-30 · MCP 跨工作区读取与表情预览
 
 在 Work 连上 [MCP](../api/mcp.md#启动与授权) 后，可以单独允许 Agent 查看 Explore 和 Liver，或在 Liver 试表情。默认仍只读 Work。修复了 Windows 上已安装 `python`、但缺少可用的 `python3` 命令时无法启动服务的问题。尚未发布。
