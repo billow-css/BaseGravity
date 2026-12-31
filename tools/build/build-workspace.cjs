@@ -1,14 +1,25 @@
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 
-// Match the desktop signing tool. Some Windows installs only provide python3.
-const windows = process.platform === 'win32';
-const python = process.env.PYTHON || (windows ? 'python' : 'python3');
 const args = ['-B', path.resolve(__dirname, '../../platforms/desktop/build.py'), 'workspace'];
-const build = command => spawnSync(command, args, { stdio: 'inherit' });
-let result = build(python);
-if (windows && !process.env.PYTHON && (result.error?.code === 'ENOENT' || result.status === 9009)) {
-  result = build('python3');
+
+function buildWorkspace(platform, python, run = spawnSync) {
+  const candidates = python ? [python] : platform === 'win32' ? ['python', 'python3'] : ['python3'];
+  for (const command of candidates) {
+    const probe = run(command, ['--version'], { encoding: 'utf8', windowsHide: true });
+    if (probe.error && probe.error.code !== 'ENOENT') throw probe.error;
+    if (probe.status !== 0) continue;
+    // Python 2 prints its version on stderr. The portable builder uses f-strings.
+    const version = /^Python (\d+)\.(\d+)/m.exec(`${probe.stdout}\n${probe.stderr}`);
+    if (!version || Number(version[1]) !== 3 || Number(version[2]) < 6) continue;
+
+    // Once the interpreter is known to work, report the actual build result.
+    const result = run(command, args, { stdio: 'inherit', windowsHide: true });
+    if (result.error) throw result.error;
+    return result.status ?? 1;
+  }
+  throw Error(`需要 Python 3.6 或更高版本。请检查 ${candidates.join('、')} 或设置 PYTHON。`);
 }
-if (result.error) throw result.error;
-process.exitCode = result.status ?? 1;
+
+if (require.main === module) process.exitCode = buildWorkspace(process.platform, process.env.PYTHON);
+module.exports = { buildWorkspace };
