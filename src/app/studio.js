@@ -130,6 +130,8 @@ window.studio=(()=>{
  }
  function edit(a,copy=false){
   if(editing||busy)return;
+  // A pending step temporarily sets running. Cancel before saving the resume state.
+  window.workbench?.mcp?.stepRequest?.cancel();
   window.workbench?.stop("打开 Liver");window.closeLibrary();window.povMouse.leave();held.clear();
   if(a.detached)applyMeshVisibility(a.model.mats,a.profile);
   editing={a,copy,running};mode(false);panel.hidden=false;
@@ -308,5 +310,6 @@ window.studio=(()=>{
   const point=add(cam.eye,mul(d,d[1]<-.1?Math.min(12,-cam.eye[1]/d[1]):3));
   loadModel(id,[],{append:true,passive:true,point,view:view()});return true
  }
- return {place,edit,tune,get editing(){return !!editing},expressions,drop,snapshot,restore,get busy(){return busy||!!editing}}
+ return {place,edit,tune,get editing(){return !!editing},get preview(){return editing&&preview.inspection()},
+  expressions,drop,snapshot,restore,get busy(){return busy||!!editing}}
 })();

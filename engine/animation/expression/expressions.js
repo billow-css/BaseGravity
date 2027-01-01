@@ -33,6 +33,8 @@ function expressionSelection(model,keys){
 }
 function liverExpressionList(state,button,query){
  const s=state.session,items=expressionList(s.model),groups=new Map();
+ // GLB and VRM rebuild the entries when the search changes.
+ const selected=m=>m.id===s.expression?.id;
  state.list.classList.remove('lvEmpty');
  const norm=x=>x.normalize('NFKC').toLowerCase();
  for(const m of items){
@@ -44,7 +46,7 @@ function liverExpressionList(state,button,query){
  for(const [name,entries] of groups){
   const section=document.createElement('details'),title=document.createElement('summary');
   title.textContent=name+' · '+entries.length;
-  section.open=!!query||entries.includes(s.expression)||name==='特殊';
+  section.open=!!query||entries.some(selected)||name==='特殊';
   section.append(title);state.list.append(section);
   for(const m of entries){
    const b=button('',()=>{
@@ -56,7 +58,7 @@ function liverExpressionList(state,button,query){
    const badge=document.createElement('span');badge.dataset.kind='shape';
    badge.textContent=(s.faceBindings.includes(m.key)?'拖动 ':'')+(s.favorites.includes(m.key)?'★ ':'')+'#'+m.id;
    b.append(text,badge);b.className='lvChild';
-   b.setAttribute('aria-selected',m===s.expression);
+   b.setAttribute('aria-selected',selected(m));
    state.rows.push({row:b,expression:m,ids:[]});section.append(b)
   }
  }
@@ -64,6 +66,10 @@ function liverExpressionList(state,button,query){
   const note=document.createElement('small');note.textContent=query?'没有匹配项':'此模型没有可浏览的形态键';
   state.list.append(note)
  }
+}
+function clearLiverExpression(session){
+ session.r.surface.setPreset('');
+ session.intensity=0
 }
 function inspectExpression(state,inspect){
  const s=state.session,m=s.expression,surf=s.r.surface,box=state.settings;
@@ -79,7 +85,7 @@ function inspectExpression(state,inspect){
  }
  line('small',[...new Set([m.name,m.english].filter(Boolean))].join(' / ')+' · #'+m.id);
  if(!m.key){
-  surf.setPreset('');state.redraw=true;
+  clearLiverExpression(s);state.redraw=true;
   line('small','当前仅预览顶点变形及可展开的顶点组。此项可能是内部项、空项、其他类型或超出解析预算。');return
  }
  line('small',m.group+' · '+(m.slot||'自定义')+(m.slot&&!m.primary&&m.slot!=='mask'?' · 变体':''));
@@ -88,9 +94,13 @@ function inspectExpression(state,inspect){
  row.append(value,slider);
  const note=line('small','');
  slider.oninput=()=>{
-  s.intensity=+slider.value;value.textContent=s.intensity+'%';
-  const ok=surf.setPreset(s.intensity?m.key:'',s.intensity/100);
-  if(!ok)surf.setPreset('');
+  const requested=+slider.value;
+  // Clearing always succeeds. Validate the selected key even at zero so
+  // rebuilding the inspector cannot enable a favorite that failed to load.
+  const ok=surf.setPreset(m.key,requested/100);
+  if(!ok||!requested)clearLiverExpression(s);
+  else s.intensity=requested;
+  slider.value=s.intensity;value.textContent=s.intensity+'%';
   note.textContent=ok?'强度只用于当前预览。保存后，收藏会显示在角色右键菜单。':'此项的位移不在预览范围内。';
   pin.disabled=!ok;state.redraw=true
  };

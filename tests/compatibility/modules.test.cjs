@@ -38,7 +38,7 @@ test('classic-script entry loads definitions before application initialization',
   for (const file of ['src/explore/player/pov.js', 'src/ui/components/context.js', 'src/work/timeline/timeline.js', 'src/app/workspace.js']) {
     assert.ok(files.includes(file) && files.indexOf(file) < files.indexOf('src/app/park.js'));
   }
-  for (const file of ['src/liver/inspector/parts.js', 'src/liver/tree.js', 'src/liver/inspector/inspector.js']) {
+  for (const file of ['src/liver/inspector/parts.js', 'src/liver/tree.js', 'src/liver/inspector/inspector.js', 'src/liver/preview.js']) {
     assert.ok(files.includes(file) && files.indexOf(file) < files.indexOf('src/liver/liver.js'));
   }
 });

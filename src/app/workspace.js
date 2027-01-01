@@ -233,6 +233,7 @@ function installWorkspace({button,svg,header,tools,sidebar,dock,sections,cast,gu
  }
  window.addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.isComposing||$('liverWindow')?.open||!$('actorMenu').hidden)return;
+  if(e.target.closest?.('.bgMCP'))return;
   if(e.altKey){
    if(e.shiftKey||e.target.isContentEditable||e.target.matches?.('textarea,select,input:not([type=range]):not([type=checkbox])'))return;
    if(e.code!=='KeyR'&&e.code!=='KeyS')return;

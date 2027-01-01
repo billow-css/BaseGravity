@@ -4,6 +4,39 @@
 
 以下保留各次实验的样本、失败和跳过记录。历史通过仅适用于当时的配置，未在本次整理中全部重测。当前功能说明见[项目首页](../../README.md)。
 
+## 2026-12-31 · MCP 权限与表情预览回归
+
+### 修复
+
+- 越界表情在播放、暂停或清除预览后仍显示错误提示，不能误加到收藏。离开表情页再回来，保留选中项，强度归零。
+- [MCP 工具列表](../api/mcp.md#工具参数)随手动操作更新。拖动 Work 角色时暂时隐藏控制工具。Liver 编辑部件、拖动强度条或打开行为页时暂时隐藏表情预览。
+- 在 Work 和 Explore 中按 Esc 可关闭 MCP 面板。缩小 Liver 底栏间距，避免窄窗口下的 MCP 按钮与驱动按钮挤在一起。
+
+### 验证
+
+- `npm test` 通过 428 项，含[预览与工具列表回归](../../tests/integration/mcp.test.cjs)。`npm run test:mcp` 通过 2 项。`npm run build:workspace` 构建成功。
+- Windows 无头 Edge 和 Chrome 使用合成 PMX、人形 GLB 和 MCP SDK 客户端，复测播放与暂停、表情页往返、手动操作与松手、撤权与重连、三个工作区的 Esc 以及 320 和 360 像素宽的底栏。
+- 本次未发布。真实角色、Safari 和原生桌面版的验收范围见[路线图](roadmap.md#02--独立工作区)。
+
+**AI 辅助说明**　PR #3 使用 OpenAI Codex 辅助排查问题、修改代码、编写和运行测试、整理文档。浏览器验证使用自动化操作和合成模型。
+
+## 2026-12-31 · Liver 表情与 Work 单步中断
+
+修复了[表情预览](../api/mcp.md#从导入到表情预览)失败后强度条未归零、搜索后选中标记消失的问题。切到 Explore 或打开 Liver 时，Work 会立即取消剩余的单步请求。预览相机和 MCP 读取逻辑已拆到[预览模块](../../src/liver/preview.js)。尚未发布。
+
+- 在 Windows 的无头 Edge 和 Chrome 中，用合成 PMX 请求 75% 强度的越界表情。请求被拒绝后，滑条、百分比和 `scene_read` 均显示 0。用合成人形 GLB 选中 `jawOpen`，搜索 `jaw` 再清空搜索，选中标记和 `expression_list` 一致。
+- 从暂停状态请求 120 步，在执行途中切到 Explore 或打开 Liver。两种切换在每个浏览器各测 3 次，切换后主世界均未多走一步，返回 Work 时仍暂停。普通播放时打开再关闭 Liver，主世界继续播放。
+- [工作台构建](building.md#使用现有运行时)先检查 Python 版本。用测试程序模拟 `python` 报告 2.7.18，随后用真实的 `python3` 3.12.10 构建，结果与直接用 3.12.10 构建的文件一致。另测[指定解释器和构建失败](../../tests/integration/build-workspace.test.cjs)。
+- `npm test` 通过 425 项，`npm run test:mcp` 通过 2 项。[真实角色和其他客户端](roadmap.md#02--独立工作区)仍待验收。
+
+## 2026-12-30 · MCP 跨工作区读取与表情预览
+
+在 Work 连上 [MCP](../api/mcp.md#启动与授权) 后，可以单独允许 Agent 查看 Explore 和 Liver，或在 Liver 试表情。默认仍只读 Work。修复了 Windows 上已安装 `python`、但缺少可用的 `python3` 命令时无法启动服务的问题。尚未发布。
+
+- Windows 上用 `npm run mcp` 启动服务。`npm test` 通过 417 项，含[切换工作区、单步中断和表情预览](../../tests/integration/mcp.test.cjs)。`npm run test:mcp` 通过 2 项。
+- 在无头 Edge 和 Chrome 中导入合成人形 GLB。用 MCP SDK 客户端把同一表情调到 100% 和 0%，对比两张视口截图。手动调节强度后，客户端也能读到新值。分别核对了 Liver 单步和 Work 前进 4 步后的模拟时间。Explore 只接受读取请求，取消授权后停止读取，断开后旧令牌失效。
+- 在 Edge 中另测合成 PMX、VRM 0 和 1。逐页查询表情，用编号选中同名项，取消编辑后回到原场景。真实角色和原生桌面版仍[待验收](roadmap.md#02--独立工作区)。
+
 ## 2026-12-30 · Desktop 1.0.0 与 BaseGravity 3.0.0 正式发布
 
 [Desktop 1.0.0](https://github.com/billow-css/BaseGravity/releases/tag/desktop-v1.0.0) 与 [BaseGravity 3.0.0（工作台构建 51）](https://github.com/billow-css/BaseGravity/releases/tag/workspace-b51) 来自同一份源码。桌面版已内置构建 51。Desktop 0.1.0 用户需[手动安装新版桌面程序](../../README.md#桌面版与更新)。工作台更新沿用原签名公钥。
