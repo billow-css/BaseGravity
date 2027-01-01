@@ -1,6 +1,11 @@
 .park .wkFooter #bgMCP{font-weight:600;letter-spacing:.3px}
 .park .wkFooter #bgMCP[data-live=true]{color:var(--b)}
 .park .wkFooter #bgMCP[data-live=true]:before{content:'';width:6px;height:6px;border-radius:50%;background:#41ba92}
+#liverWindow .bhStatus .mcpStatus{flex:none;white-space:nowrap}
+@media(max-width:540px){
+ #liverWindow .bhStatus:has(.mcpStatus:not([hidden])){gap:6px;padding-inline:6px}
+ #liverWindow .bhStatus:has(.mcpStatus:not([hidden])) button{padding-inline:6px;flex:none}
+}
 .park .bgMCP{margin:auto;width:min(420px,94vw);padding:20px;border:1px solid var(--edge);border-radius:14px;background:var(--panel);color:var(--ink);box-shadow:0 20px 60px #0004;font:13px/1.55 system-ui}
 .bgMCP::backdrop{background:#0c122167}
 .park .bgMCP :is(h2,footer,.mcpAccess){display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0}

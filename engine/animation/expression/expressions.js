@@ -67,6 +67,10 @@ function liverExpressionList(state,button,query){
   state.list.append(note)
  }
 }
+function clearLiverExpression(session){
+ session.r.surface.setPreset('');
+ session.intensity=0
+}
 function inspectExpression(state,inspect){
  const s=state.session,m=s.expression,surf=s.r.surface,box=state.settings;
  function line(tag,text){
@@ -81,7 +85,7 @@ function inspectExpression(state,inspect){
  }
  line('small',[...new Set([m.name,m.english].filter(Boolean))].join(' / ')+' · #'+m.id);
  if(!m.key){
-  surf.setPreset('');state.redraw=true;
+  clearLiverExpression(s);state.redraw=true;
   line('small','当前仅预览顶点变形及可展开的顶点组。此项可能是内部项、空项、其他类型或超出解析预算。');return
  }
  line('small',m.group+' · '+(m.slot||'自定义')+(m.slot&&!m.primary&&m.slot!=='mask'?' · 变体':''));
@@ -91,9 +95,12 @@ function inspectExpression(state,inspect){
  const note=line('small','');
  slider.oninput=()=>{
   const requested=+slider.value;
-  const ok=surf.setPreset(requested?m.key:'',requested/100);
-  if(!ok){surf.setPreset('');slider.value=0}
-  s.intensity=+slider.value;value.textContent=s.intensity+'%';
+  // Clearing always succeeds. Validate the selected key even at zero so
+  // rebuilding the inspector cannot enable a favorite that failed to load.
+  const ok=surf.setPreset(m.key,requested/100);
+  if(!ok||!requested)clearLiverExpression(s);
+  else s.intensity=requested;
+  slider.value=s.intensity;value.textContent=s.intensity+'%';
   note.textContent=ok?'强度只用于当前预览。保存后，收藏会显示在角色右键菜单。':'此项的位移不在预览范围内。';
   pin.disabled=!ok;state.redraw=true
  };

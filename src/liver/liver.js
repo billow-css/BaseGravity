@@ -77,7 +77,7 @@ function liverPreview(win,panel){
   set draft(value){draft=value},
   set redraw(value){redraw=value},
   set tab(value){
-   if(tab===4&&value!==4){session.r.surface.setPreset('');view=session.prevView}
+   if(tab===4&&value!==4){clearLiverExpression(session);view=session.prevView}
    tab=value
   },
   set scope(value){scope=value}

@@ -44,9 +44,6 @@ function liverInspection({win,session,canvas,steps,playing,tab,label,busy,draw,p
   actor:{model,r,title:$('assetTitle').value},time:steps/120,running:playing,
   canvas,draw,tab:behavior?'行为':label,
   expression:tab===4&&expression?.key?{id:expression.id,intensity:r.surface.presetName===expression.key?intensity:0}:null,
-  setExpression(id,value){
-   if(behavior||busy||win.querySelector(':active'))throw Error('请先结束行为调试、编辑或手动操作');
-   return previewExpression(id,value)
-  }
+  setExpression:behavior||busy||win.querySelector(':active')?null:previewExpression
  }
 }

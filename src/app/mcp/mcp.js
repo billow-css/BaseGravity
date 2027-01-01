@@ -156,23 +156,25 @@ function installWorkMCP(work){
   if(liver&&!preview)throw Error('Liver 预览尚未准备好');
   const info=preview?{workspace:'liver',time:preview.time,running:preview.running,selected:0,
    tab:preview.tab,preview:preview.expression}:player?worldState():state();
+  const manual=!liver&&!player&&(drag||pointer||fingerDrag||jawDrag||carry);
   const tools=Object.keys(inspect);
-  if(preview&&expressions)tools.push('expression_preview');
+  if(preview?.setExpression&&expressions)tools.push('expression_preview');
   if(!liver&&!player){
    tools.push(...Object.keys(read));
-   if(control)tools.push(...Object.keys(write))
+   if(control&&!manual)tools.push(...Object.keys(write))
   }
   if(Object.hasOwn(inspect,tool))return inspect[tool](args,{preview,info,tools});
   if(tool==='expression_preview'){
    if(!preview)throw Error('请先打开 Liver 并用 expression_list 查询当前角色');
    if(!expressions)throw Error('请先在 MCP 面板允许 Liver 临时表情预览');
+   if(!preview.setExpression)throw Error('请先结束行为调试、编辑或手动操作');
    return preview.setExpression(args.id,args.intensity)
   }
   if(liver||player)throw Error('此工具仅适用于 Work，请用 scene_read 查看当前可用工具');
   if(Object.hasOwn(read,tool))return read[tool](args);
   if(!control)throw Error('当前仅允许读取。如需操作，请在 Work 的 MCP 面板开启控制权限');
   if(!Object.hasOwn(write,tool))throw Error('未知工具');
-  if(drag||pointer||fingerDrag||jawDrag||carry)throw Error('请先结束手动操作');
+  if(manual)throw Error('请先结束手动操作');
   return write[tool](args)
  }
  mountMCP(dispatch,release);
@@ -195,7 +197,7 @@ function mountMCP(dispatch,release){
  document.body.append(box);
  const close=box.querySelector('h2 button'),action=box.querySelector('footer button');
  const [access,shared,expressions]=box.querySelectorAll('input[type=checkbox]');
- const liver=el('button'),explore=el('button');
+ const liver=el('button','mcpStatus'),explore=el('button','mcpStatus');
  const status=box.querySelector('[role=status]'),pair=box.querySelector('section input'),details=box.querySelector('div');
  close.append(lvIcon('close'));close.onclick=()=>box.close();
  button.onclick=liver.onclick=explore.onclick=()=>box.showModal();

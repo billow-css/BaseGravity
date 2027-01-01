@@ -157,6 +157,11 @@ test('MCP keeps Work controls and scripts out of Explore and revokes access with
   await assert.rejects(call('actor_read'), /允许读取/);
   env.player = false;
   assert((await call('scene_read')).tools.includes('simulation'));
+  env.drag = {};
+  assert(!(await call('scene_read')).tools.includes('simulation'));
+  await assert.rejects(call('simulation', { action: 'pause' }), /手动操作/);
+  env.drag = null;
+  assert((await call('scene_read')).tools.includes('simulation'));
   studio.busy = true;
   await assert.rejects(call('scene_read'), /载入/);
 });
@@ -199,6 +204,25 @@ test('MCP uses the independent Liver clock, actor and canvas, even when entered 
   await assert.rejects(call('scene_read'), /载入/);
 });
 
+test('Liver only advertises expression_preview when the inspector can accept it', async () => {
+  const { studio, grants, call } = workspace();
+  studio.editing = studio.busy = grants.shared = grants.expressions = true;
+  const { inspect, win, entry } = previewTree();
+  const args = { id: entry('jawOpen').id, intensity: 40 };
+  for (const blocked of ['behavior', 'editing', 'pointer']) {
+    win.classList.contains = () => blocked === 'behavior';
+    win.querySelector = () => blocked === 'pointer' ? {} : null;
+    studio.preview = inspect(blocked === 'editing');
+    assert(!(await call('scene_read')).tools.includes('expression_preview'), blocked);
+    await assert.rejects(call('expression_preview', args), /手动操作/);
+    assert.equal((await call('actor_read')).actor, 0);
+  }
+  win.querySelector = () => null;
+  studio.preview = inspect();
+  assert((await call('scene_read')).tools.includes('expression_preview'));
+  assert.equal((await call('expression_preview', args)).intensity, 40);
+});
+
 function previewTree() {
   const element = () => ({
     children: [], dataset: {}, classList: { remove() {} },
@@ -209,7 +233,7 @@ function previewTree() {
   const api = new Function('document', '$', [
     kernel(), read('engine/formats/pmx/pmx'), read('engine/animation/expression/expressions'),
     read('src/liver/tree'), read('src/liver/preview'),
-    'return {parsePMX,rig,hybridSurface,createLiverTree,inspectExpression,liverExpressionList,liverInspection}'
+    'return {parsePMX,rig,hybridSurface,createLiverTree,inspectExpression,liverExpressionList,liverInspection,clearLiverExpression}'
   ].join('\n'))({ createElement: element }, () => ({ disabled: false, value: 'fixture' }));
   const model = api.parsePMX(fixture(1, 1, 0, 2, [
     ['jawOpen', 3, 1, 1, [0, -.02, 0]], ['tooFar', 3, 1, 1, [0, 2, 0]]
@@ -230,8 +254,9 @@ function previewTree() {
     api.liverExpressionList(state, tree.button, query);
   }
   const win = { open: true, classList: { contains: () => false }, querySelector: () => null };
-  const inspect = () => api.liverInspection({ win, session, tab: state.tab, previewExpression: tree.previewExpression });
-  return { tree, state, session, surface, search, inspect, entry: name => model.expressionCatalog.find(m => m.name === name) };
+  const inspect = busy => api.liverInspection({ win, session, busy, tab: state.tab, previewExpression: tree.previewExpression });
+  const clear = () => api.clearLiverExpression(session);
+  return { tree, state, session, surface, search, inspect, win, clear, entry: name => model.expressionCatalog.find(m => m.name === name) };
 }
 
 test('Liver previews use the inspector and original PMX ids without changing favorites or bindings', () => {
@@ -274,6 +299,33 @@ test('A rejected PMX preset resets the slider, percentage, session and deformati
   tree.previewExpression(entry('jawOpen').id, 25);
   assert.equal(session.intensity, 25);
   assert.equal(surface.presetName, entry('jawOpen').key);
+});
+
+test('Clearing or rebuilding the inspector cannot make an out-of-range preset a valid favorite', () => {
+  const { tree, state, entry } = previewTree();
+  const id = entry('tooFar').id;
+  const pin = () => state.settings.children.find(el => el.textContent === '收藏到右键菜单');
+  assert.throws(() => tree.previewExpression(id, 75), /位移/);
+  state.inspect(); // The play/pause button rebuilds the inspector.
+  assert.equal(pin().disabled, true);
+  assert(state.settings.children.some(el => el.textContent?.includes('位移不在预览范围')));
+  tree.previewExpression(id, 0);
+  assert.equal(pin().disabled, true);
+  tree.previewExpression(entry('jawOpen').id, 0);
+  assert.equal(pin().disabled, false);
+});
+
+test('Leaving the expression page resets intensity without losing the selected row', () => {
+  const { state, surface, inspect, entry, clear } = previewTree();
+  const id = entry('jawOpen').id;
+  inspect().setExpression(id, 67);
+  clear();
+  state.inspect();
+  assert.equal(surface.presetName, '');
+  assert.deepEqual(inspect().expression, { id, intensity: 0 });
+  const [output, slider] = state.settings.children.find(el => el.textContent === '预览强度').children;
+  assert.equal(Number(slider.value), 0);
+  assert.equal(output.textContent, '0%');
 });
 
 test('GLB-style presets stay selected by id across search, clear and inspector refresh', () => {
